@@ -1,6 +1,6 @@
 {
   "source": "src/config.py",
-  "generatedAt": "2026-12-16 12:43:43",
+  "generatedAt": "2026-12-16 14:41:36",
   "fieldCount": 86,
   "lockedCount": 6,
   "hotCount": 29,
@@ -92,6 +92,7 @@
       "title": "识别模型",
       "desc": "模型文件、置信度、推理尺寸与设备；决定「看见什么」。",
       "feature": "model",
+      "type": "electric",
       "fieldCount": 10,
       "lockedCount": 0,
       "keys": [
@@ -112,6 +113,7 @@
       "title": "类别映射",
       "desc": "与 best.pt 的类名/类别 ID 绑定，只读保护，不参与导出。",
       "feature": "model",
+      "type": "psychic",
       "fieldCount": 6,
       "lockedCount": 6,
       "keys": [
@@ -128,6 +130,7 @@
       "title": "输入后端",
       "desc": "Interception 驱动注入或 SendInput 回退；启动时创建，改后需重启。",
       "feature": "backend",
+      "type": "steel",
       "fieldCount": 2,
       "lockedCount": 0,
       "keys": [
@@ -140,6 +143,7 @@
       "title": "游戏键位",
       "desc": "移动、跳跃、攻击、喝药等按键名；支持键盘后端已收录的键名。",
       "feature": "keys",
+      "type": "fighting",
       "fieldCount": 6,
       "lockedCount": 0,
       "keys": [
@@ -156,6 +160,7 @@
       "title": "战斗与移动",
       "desc": "攻击/停止半径、同层判断、目标迟滞、跳跃接近与攻击节奏。",
       "feature": "combat",
+      "type": "fire",
       "fieldCount": 13,
       "lockedCount": 0,
       "keys": [
@@ -179,6 +184,7 @@
       "title": "群攻与单攻",
       "desc": "按周边怪数切换群攻键；半径按角色中心统计。",
       "feature": "groupatk",
+      "type": "dragon",
       "fieldCount": 3,
       "lockedCount": 0,
       "keys": [
@@ -192,6 +198,7 @@
       "title": "Buff 技能",
       "desc": "Buff 键位与冷却表；同一帧最多补一个，避免互相顶掉。",
       "feature": "buff",
+      "type": "fairy",
       "fieldCount": 1,
       "lockedCount": 0,
       "keys": [
@@ -203,6 +210,7 @@
       "title": "拾取",
       "desc": "拾取键、拾取间隔与「不打断攻击」的间隙条件。",
       "feature": "pickup",
+      "type": "ground",
       "fieldCount": 3,
       "lockedCount": 0,
       "keys": [
@@ -216,6 +224,7 @@
       "title": "拟人化",
       "desc": "按键保持时长、冷却随机抖动与分布，降低机械感。",
       "feature": "humanize",
+      "type": "normal",
       "fieldCount": 5,
       "lockedCount": 0,
       "keys": [
@@ -231,6 +240,7 @@
       "title": "巡逻与爬梯",
       "desc": "视野无怪时左右巡逻，并按概率走向梯子尝试换层。",
       "feature": "patrol",
+      "type": "grass",
       "fieldCount": 8,
       "lockedCount": 0,
       "keys": [
@@ -249,6 +259,7 @@
       "title": "脱困与黑名单",
       "desc": "同一目标打太久或想走走不动时临时拉黑并跳跃脱困。",
       "feature": "escape",
+      "type": "ghost",
       "fieldCount": 5,
       "lockedCount": 0,
       "keys": [
@@ -264,6 +275,7 @@
       "title": "安全下跳",
       "desc": "「按住下 → 点跳 → 保持 → 松开」的时序、冷却与超时退避。",
       "feature": "downjump",
+      "type": "flying",
       "fieldCount": 6,
       "lockedCount": 0,
       "keys": [
@@ -280,6 +292,7 @@
       "title": "本体识别",
       "desc": "多个 Player 中用画面锚点 + 上一帧位置选出「我」。",
       "feature": "player",
+      "type": "water",
       "fieldCount": 5,
       "lockedCount": 0,
       "keys": [
@@ -295,6 +308,7 @@
       "title": "推理与显示",
       "desc": "推理间隔、主循环帧率、调试输出、预览窗与日志。",
       "feature": "runtime",
+      "type": "ice",
       "fieldCount": 6,
       "lockedCount": 0,
       "keys": [
@@ -311,6 +325,7 @@
       "title": "血蓝条与补药",
       "desc": "血/蓝条 ROI、缩放基准、补药阈值、冷却与无效读数保护。",
       "feature": "potion",
+      "type": "poison",
       "fieldCount": 7,
       "lockedCount": 0,
       "keys": [
