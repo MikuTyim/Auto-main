@@ -1,13 +1,13 @@
 {
   "source": "src/config.py",
   "generatedAt": "",
-  "fieldCount": 275,
+  "fieldCount": 280,
   "lockedCount": 6,
-  "hotCount": 196,
+  "hotCount": 201,
   "unusedCount": 5,
   "sourceCounts": {
     "spec": 89,
-    "table": 186,
+    "table": 191,
     "auto": 0
   },
   "riskUnknownCount": 93,
@@ -415,7 +415,7 @@
       "desc": "内联拓扑或 JSON 路径；拓扑字段见 src/map_topology.py。",
       "feature": "topology",
       "type": "dragon",
-      "fieldCount": 8,
+      "fieldCount": 13,
       "lockedCount": 0,
       "keys": [
         "MAP_TOPOLOGY",
@@ -425,6 +425,11 @@
         "PLATFORM_EDGE_MIN_WIDTH",
         "TOPOLOGY_STEP_TIMEOUT",
         "TOPOLOGY_STEP_RETRY_SEC",
+        "NAV_EDGE_PENALTY_ENABLED",
+        "NAV_EDGE_PENALTY_CAP",
+        "NAV_STATE_ENABLED",
+        "NAV_STATE_FILENAME",
+        "NAV_STATE_RELOAD_SEC",
         "MAP_TOPOLOGY_REF_SIZE"
       ]
     },
@@ -1005,9 +1010,9 @@
       "name": "平台拓扑",
       "kind": "config",
       "note": "内联拓扑或 JSON 路径，以及边界防掉台与单段超时。",
-      "fieldCount": 8,
-      "editableCount": 8,
-      "hotCount": 8
+      "fieldCount": 13,
+      "editableCount": 13,
+      "hotCount": 13
     },
     {
       "id": "watchdog",
@@ -6332,7 +6337,7 @@
       },
       "refs": [
         "combat_fsm.py:787",
-        "map_topology.py:244",
+        "map_topology.py:644",
         "monster_state.py:45"
       ],
       "refCount": 3,
@@ -6643,7 +6648,7 @@
       "refs": [
         "calib_image.py:156",
         "main.py:311",
-        "map_topology.py:250",
+        "map_topology.py:650",
         "minimap_tracker.py:93"
       ],
       "refCount": 5,
@@ -7212,7 +7217,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "map_topology.py:252",
+        "map_topology.py:652",
         "minimap_tracker.py:562"
       ],
       "refCount": 2,
@@ -7251,7 +7256,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "map_topology.py:249",
+        "map_topology.py:649",
         "minimap_tracker.py:564"
       ],
       "refCount": 2,
@@ -7472,7 +7477,7 @@
         "combat_fsm.py:1018",
         "main.py:309",
         "main.py:1026",
-        "map_topology.py:257"
+        "map_topology.py:657"
       ],
       "refCount": 5,
       "line": 288
@@ -7659,7 +7664,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "map_topology.py:386"
+        "map_topology.py:796"
       ],
       "refCount": 1,
       "line": 303
@@ -7697,7 +7702,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "map_topology.py:389"
+        "map_topology.py:799"
       ],
       "refCount": 1,
       "line": 304
@@ -7892,6 +7897,191 @@
       "line": 309
     },
     {
+      "key": "NAV_EDGE_PENALTY_ENABLED",
+      "label": "失败边惩罚",
+      "type": "bool",
+      "default": true,
+      "group": "平台拓扑与换台路径（第五阶段）",
+      "groupTitle": "平台拓扑",
+      "feature": "topology",
+      "featureName": "平台拓扑",
+      "control": "switch",
+      "options": null,
+      "min": null,
+      "max": null,
+      "step": null,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "规划时把失败过的边按 1/3/7 阶梯加价，避免反复撞同一条走不通的边。",
+      "inline": "False=规划不看历史失败，只按边数最短",
+      "locked": false,
+      "lockReason": "",
+      "risk": {
+        "level": "low",
+        "text": "只影响选路偏好；关闭后按边数最短规划。"
+      },
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "map_topology.py:438"
+      ],
+      "refCount": 1,
+      "line": 313
+    },
+    {
+      "key": "NAV_EDGE_PENALTY_CAP",
+      "label": "失败边惩罚上限",
+      "type": "int",
+      "default": 7,
+      "group": "平台拓扑与换台路径（第五阶段）",
+      "groupTitle": "平台拓扑",
+      "feature": "topology",
+      "featureName": "平台拓扑",
+      "control": "number",
+      "options": null,
+      "min": 1,
+      "max": 63,
+      "step": 2,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "惩罚阶梯 2^n-1（1/3/7…）的封顶值；达到上限后不再增加。",
+      "inline": "惩罚阶梯 2^n-1（1/3/7）的封顶值",
+      "locked": false,
+      "lockReason": "",
+      "risk": {
+        "level": "low",
+        "text": "只影响选路偏好，不会把边变成不可走。"
+      },
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "map_topology.py:443"
+      ],
+      "refCount": 1,
+      "line": 314
+    },
+    {
+      "key": "NAV_STATE_ENABLED",
+      "label": "导航状态 sidecar",
+      "type": "bool",
+      "default": true,
+      "group": "平台拓扑与换台路径（第五阶段）",
+      "groupTitle": "平台拓扑",
+      "feature": "topology",
+      "featureName": "平台拓扑",
+      "control": "switch",
+      "options": null,
+      "min": null,
+      "max": null,
+      "step": null,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "读写拓扑同目录的 nav_state.json（禁用边）；关闭后既不读也不写。",
+      "inline": "False=既不读也不写 nav_state.json",
+      "locked": false,
+      "lockReason": "",
+      "risk": {
+        "level": "medium",
+        "text": "关闭后已拉黑的边不再生效，可能重新撞上走不通的连接点。"
+      },
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "map_topology.py:517"
+      ],
+      "refCount": 1,
+      "line": 316
+    },
+    {
+      "key": "NAV_STATE_FILENAME",
+      "label": "导航状态文件名",
+      "type": "str",
+      "default": "nav_state.json",
+      "group": "平台拓扑与换台路径（第五阶段）",
+      "groupTitle": "平台拓扑",
+      "feature": "topology",
+      "featureName": "平台拓扑",
+      "control": "text",
+      "options": null,
+      "min": null,
+      "max": null,
+      "step": null,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "禁用边 sidecar 文件名，固定与拓扑 JSON 同目录；带路径会被拍平成文件名。",
+      "inline": "sidecar 文件名（不允许带路径）",
+      "locked": false,
+      "lockReason": "",
+      "risk": null,
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "map_topology.py:130",
+        "topology_manager.py:447"
+      ],
+      "refCount": 2,
+      "line": 317
+    },
+    {
+      "key": "NAV_STATE_RELOAD_SEC",
+      "label": "导航状态热重载间隔",
+      "type": "float",
+      "default": 1.0,
+      "group": "平台拓扑与换台路径（第五阶段）",
+      "groupTitle": "平台拓扑",
+      "feature": "topology",
+      "featureName": "平台拓扑",
+      "control": "number",
+      "options": null,
+      "min": 0,
+      "max": 60,
+      "step": 0.5,
+      "unit": "秒",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "规划时最多每该秒数检查一次 nav_state.json 是否变化；0=每次规划都检查。",
+      "inline": "规划时最多每该秒数检查一次 sidecar 变化；0=每次",
+      "locked": false,
+      "lockReason": "",
+      "risk": null,
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "map_topology.py:540"
+      ],
+      "refCount": 1,
+      "line": 318
+    },
+    {
       "key": "MAP_TOPOLOGY_REF_SIZE",
       "label": "拓扑参考分辨率",
       "type": "tuple",
@@ -7924,10 +8114,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "map_topology.py:237"
+        "map_topology.py:637"
       ],
       "refCount": 1,
-      "line": 314
+      "line": 323
     },
     {
       "key": "STUCK_WATCHDOG_ENABLED",
@@ -7962,7 +8152,7 @@
         "stuck_watchdog.py:62"
       ],
       "refCount": 1,
-      "line": 317
+      "line": 326
     },
     {
       "key": "STUCK_NO_MOVE_SEC",
@@ -8000,7 +8190,7 @@
         "stuck_watchdog.py:98"
       ],
       "refCount": 1,
-      "line": 318
+      "line": 327
     },
     {
       "key": "STUCK_MIN_MOVE_PX",
@@ -8038,7 +8228,7 @@
         "stuck_watchdog.py:93"
       ],
       "refCount": 1,
-      "line": 319
+      "line": 328
     },
     {
       "key": "STUCK_LADDER_FAIL_LIMIT",
@@ -8076,7 +8266,7 @@
         "stuck_watchdog.py:69"
       ],
       "refCount": 1,
-      "line": 320
+      "line": 329
     },
     {
       "key": "STUCK_ESCAPE_MAX",
@@ -8114,7 +8304,7 @@
         "stuck_watchdog.py:113"
       ],
       "refCount": 1,
-      "line": 321
+      "line": 330
     },
     {
       "key": "STUCK_ESCAPE_WINDOW_SEC",
@@ -8153,7 +8343,7 @@
         "stuck_watchdog.py:111"
       ],
       "refCount": 2,
-      "line": 322
+      "line": 331
     },
     {
       "key": "STUCK_ESCAPE_MOVE_SEC",
@@ -8191,7 +8381,7 @@
         "combat_fsm.py:1105"
       ],
       "refCount": 1,
-      "line": 323
+      "line": 332
     },
     {
       "key": "STUCK_PAUSE_SEC",
@@ -8230,7 +8420,7 @@
         "combat_fsm.py:1096"
       ],
       "refCount": 2,
-      "line": 324
+      "line": 333
     },
     {
       "key": "STUCK_ENGAGED_ATTACK_SEC",
@@ -8265,7 +8455,7 @@
         "combat_fsm.py:389"
       ],
       "refCount": 1,
-      "line": 327
+      "line": 336
     },
     {
       "key": "CALIB_DEFAULT_BOX",
@@ -8308,7 +8498,7 @@
         "calib_image.py:93"
       ],
       "refCount": 1,
-      "line": 331
+      "line": 340
     },
     {
       "key": "OVERRIDE_ENABLED",
@@ -8346,7 +8536,7 @@
         "override_bridge.py:252"
       ],
       "refCount": 4,
-      "line": 335
+      "line": 344
     },
     {
       "key": "OVERRIDE_SOURCE",
@@ -8389,7 +8579,7 @@
         "override_bridge.py:210"
       ],
       "refCount": 2,
-      "line": 336
+      "line": 345
     },
     {
       "key": "OVERRIDE_FILE_PATH",
@@ -8427,7 +8617,7 @@
         "override_bridge.py:102"
       ],
       "refCount": 1,
-      "line": 337
+      "line": 346
     },
     {
       "key": "OVERRIDE_SHARED_STATE_PATH",
@@ -8465,7 +8655,7 @@
         "override_bridge.py:188"
       ],
       "refCount": 1,
-      "line": 338
+      "line": 347
     },
     {
       "key": "OVERRIDE_HTTP_URL",
@@ -8503,7 +8693,7 @@
         "override_bridge.py:120"
       ],
       "refCount": 1,
-      "line": 339
+      "line": 348
     },
     {
       "key": "OVERRIDE_TCP_HOST",
@@ -8541,7 +8731,7 @@
         "override_bridge.py:141"
       ],
       "refCount": 1,
-      "line": 340
+      "line": 349
     },
     {
       "key": "OVERRIDE_TCP_PORT",
@@ -8579,7 +8769,7 @@
         "override_bridge.py:142"
       ],
       "refCount": 1,
-      "line": 341
+      "line": 350
     },
     {
       "key": "OVERRIDE_HTTP_TIMEOUT",
@@ -8618,7 +8808,7 @@
         "override_bridge.py:143"
       ],
       "refCount": 2,
-      "line": 342
+      "line": 351
     },
     {
       "key": "OVERRIDE_POLL_INTERVAL_SEC",
@@ -8654,7 +8844,7 @@
       },
       "refs": [],
       "refCount": 0,
-      "line": 345
+      "line": 354
     },
     {
       "key": "OVERRIDE_TIMEOUT_SEC",
@@ -8692,7 +8882,7 @@
         "main.py:1535"
       ],
       "refCount": 6,
-      "line": 346
+      "line": 355
     },
     {
       "key": "OVERRIDE_STALE_ACTION",
@@ -8733,7 +8923,7 @@
         "main.py:1532"
       ],
       "refCount": 7,
-      "line": 347
+      "line": 356
     },
     {
       "key": "OVERRIDE_IDLE_SLEEP_SEC",
@@ -8768,7 +8958,7 @@
         "main.py:1558"
       ],
       "refCount": 1,
-      "line": 348
+      "line": 357
     },
     {
       "key": "RECORD_DROP_HALF_WIDTH",
@@ -8806,7 +8996,7 @@
         "topology_recorder.py:92"
       ],
       "refCount": 1,
-      "line": 351
+      "line": 360
     },
     {
       "key": "RECORD_SAVE_ON_EXIT",
@@ -8841,7 +9031,7 @@
         "main.py:1831"
       ],
       "refCount": 1,
-      "line": 352
+      "line": 361
     },
     {
       "key": "HUMANIZE_PM_RATIO",
@@ -8876,7 +9066,7 @@
         "controller.py:115"
       ],
       "refCount": 1,
-      "line": 355
+      "line": 364
     },
     {
       "key": "ATTACK_INTERVAL_JITTER_RATIO",
@@ -8911,7 +9101,7 @@
         "controller.py:305"
       ],
       "refCount": 1,
-      "line": 356
+      "line": 365
     },
     {
       "key": "DOWN_JUMP_HOLD_JITTER_RATIO",
@@ -8946,7 +9136,7 @@
         "controller.py:430"
       ],
       "refCount": 1,
-      "line": 357
+      "line": 366
     },
     {
       "key": "PATROL_TURN_PAUSE_SEC",
@@ -8981,7 +9171,7 @@
         "combat_fsm.py:1159"
       ],
       "refCount": 1,
-      "line": 358
+      "line": 367
     },
     {
       "key": "BUFF_WINDUP_SEC",
@@ -9016,7 +9206,7 @@
         "combat_fsm.py:1304"
       ],
       "refCount": 1,
-      "line": 359
+      "line": 368
     },
     {
       "key": "PICKUP_WINDUP_SEC",
@@ -9051,7 +9241,7 @@
         "combat_fsm.py:1330"
       ],
       "refCount": 1,
-      "line": 360
+      "line": 369
     },
     {
       "key": "LADDER_LANDING_BUFFER_SEC",
@@ -9087,7 +9277,7 @@
         "combat_fsm.py:807"
       ],
       "refCount": 2,
-      "line": 363
+      "line": 372
     },
     {
       "key": "CROWD_ESCALATE_TRIGGERS",
@@ -9122,7 +9312,7 @@
         "monitor.py:163"
       ],
       "refCount": 1,
-      "line": 366
+      "line": 375
     },
     {
       "key": "CROWD_ESCALATE_AFTER_SEC",
@@ -9158,7 +9348,7 @@
         "monitor.py:162"
       ],
       "refCount": 2,
-      "line": 367
+      "line": 376
     },
     {
       "key": "CROWD_ESCALATE_ACTION",
@@ -9196,7 +9386,7 @@
         "main.py:1402"
       ],
       "refCount": 1,
-      "line": 368
+      "line": 377
     },
     {
       "key": "CHANNEL_ACTION_ENABLED",
@@ -9237,7 +9427,7 @@
         "preflight.py:417"
       ],
       "refCount": 4,
-      "line": 372
+      "line": 381
     },
     {
       "key": "KEY_MENU",
@@ -9351,10 +9541,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "config.py（步骤表）:381"
+        "config.py（步骤表）:390"
       ],
       "refCount": 1,
-      "line": 373
+      "line": 382
     },
     {
       "key": "KEY_CHANNEL_SELECT",
@@ -9470,10 +9660,10 @@
       },
       "refs": [
         "preflight.py:415",
-        "config.py（步骤表）:381"
+        "config.py（步骤表）:390"
       ],
       "refCount": 2,
-      "line": 374
+      "line": 383
     },
     {
       "key": "KEY_CONFIRM",
@@ -9587,10 +9777,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "config.py（步骤表）:381"
+        "config.py（步骤表）:390"
       ],
       "refCount": 1,
-      "line": 375
+      "line": 384
     },
     {
       "key": "KEY_TOWN_SCROLL",
@@ -9706,10 +9896,10 @@
       },
       "refs": [
         "preflight.py:416",
-        "config.py（步骤表）:388"
+        "config.py（步骤表）:397"
       ],
       "refCount": 2,
-      "line": 376
+      "line": 385
     },
     {
       "key": "CHANNEL_SWITCH_STEPS",
@@ -9776,7 +9966,7 @@
         "main.py:893"
       ],
       "refCount": 2,
-      "line": 381
+      "line": 390
     },
     {
       "key": "TOWN_RETURN_STEPS",
@@ -9827,7 +10017,7 @@
         "main.py:894"
       ],
       "refCount": 2,
-      "line": 388
+      "line": 397
     },
     {
       "key": "MAP_CHANGE_MIN_DIFF",
@@ -9862,10 +10052,10 @@
         "line_switch.py:149",
         "main.py:394",
         "main.py:1099",
-        "topology_manager.py:299"
+        "topology_manager.py:305"
       ],
       "refCount": 4,
-      "line": 393
+      "line": 402
     },
     {
       "key": "MAP_CHANGE_TIMEOUT",
@@ -9900,7 +10090,7 @@
         "line_switch.py:153"
       ],
       "refCount": 1,
-      "line": 394
+      "line": 403
     },
     {
       "key": "CHANNEL_SEQUENCE_TIMEOUT",
@@ -9935,7 +10125,7 @@
         "line_switch.py:140"
       ],
       "refCount": 1,
-      "line": 395
+      "line": 404
     },
     {
       "key": "MAP_STABLE_SEC",
@@ -9970,10 +10160,10 @@
         "line_switch.py:152",
         "main.py:393",
         "main.py:1100",
-        "topology_manager.py:303"
+        "topology_manager.py:309"
       ],
       "refCount": 4,
-      "line": 396
+      "line": 405
     },
     {
       "key": "CUSTOM_CONFIG_PATH",
@@ -10013,7 +10203,7 @@
         "preflight.py:553"
       ],
       "refCount": 3,
-      "line": 399
+      "line": 408
     },
     {
       "key": "CUSTOM_CONFIG_STRICT",
@@ -10051,7 +10241,7 @@
         "main.py:1887"
       ],
       "refCount": 1,
-      "line": 400
+      "line": 409
     },
     {
       "key": "MAP_TOPOLOGY_DIR",
@@ -10087,11 +10277,11 @@
       },
       "refs": [
         "preflight.py:207",
-        "topology_manager.py:168",
-        "topology_manager.py:423"
+        "topology_manager.py:174",
+        "topology_manager.py:429"
       ],
       "refCount": 3,
-      "line": 401
+      "line": 410
     },
     {
       "key": "MAP_TOPOLOGY_NAME",
@@ -10132,7 +10322,7 @@
         "main.py:386"
       ],
       "refCount": 4,
-      "line": 402
+      "line": 411
     },
     {
       "key": "MAP_HOTKEY_RELOAD",
@@ -10249,7 +10439,7 @@
         "main.py:416"
       ],
       "refCount": 1,
-      "line": 403
+      "line": 412
     },
     {
       "key": "MAP_HOTKEY_NEXT",
@@ -10366,7 +10556,7 @@
         "main.py:418"
       ],
       "refCount": 1,
-      "line": 404
+      "line": 413
     },
     {
       "key": "DIAGNOSE_INTERVAL_SEC",
@@ -10402,7 +10592,7 @@
         "main.py:1799"
       ],
       "refCount": 2,
-      "line": 407
+      "line": 416
     },
     {
       "key": "MAP_AUTO_SWITCH_ENABLED",
@@ -10440,7 +10630,7 @@
         "main.py:1282"
       ],
       "refCount": 4,
-      "line": 413
+      "line": 422
     },
     {
       "key": "MAP_FP_SIZE",
@@ -10478,10 +10668,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "topology_manager.py:87"
+        "topology_manager.py:93"
       ],
       "refCount": 1,
-      "line": 416
+      "line": 425
     },
     {
       "key": "MAP_FP_DIR",
@@ -10516,10 +10706,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "topology_manager.py:165"
+        "topology_manager.py:171"
       ],
       "refCount": 1,
-      "line": 418
+      "line": 427
     },
     {
       "key": "MAP_FP_MIN_SCORE",
@@ -10555,10 +10745,10 @@
       },
       "refs": [
         "main.py:395",
-        "topology_manager.py:590"
+        "topology_manager.py:622"
       ],
       "refCount": 2,
-      "line": 420
+      "line": 429
     },
     {
       "key": "MAP_FP_MARGIN",
@@ -10593,11 +10783,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "topology_manager.py:595",
-        "topology_manager.py:604"
+        "topology_manager.py:627",
+        "topology_manager.py:636"
       ],
       "refCount": 2,
-      "line": 422
+      "line": 431
     },
     {
       "key": "MAP_STABLE_DIFF",
@@ -10633,10 +10823,10 @@
       },
       "refs": [
         "main.py:393",
-        "topology_manager.py:301"
+        "topology_manager.py:307"
       ],
       "refCount": 2,
-      "line": 424
+      "line": 433
     },
     {
       "key": "MAP_CHANGE_SETTLE_MAX_SEC",
@@ -10672,10 +10862,10 @@
       },
       "refs": [
         "main.py:1105",
-        "topology_manager.py:305"
+        "topology_manager.py:311"
       ],
       "refCount": 2,
-      "line": 426
+      "line": 435
     },
     {
       "key": "MAP_SWITCH_COOLDOWN_SEC",
@@ -10713,7 +10903,7 @@
         "main.py:1139"
       ],
       "refCount": 1,
-      "line": 428
+      "line": 437
     },
     {
       "key": "MAP_OCR_ENABLED",
@@ -10745,10 +10935,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "topology_manager.py:606"
+        "topology_manager.py:638"
       ],
       "refCount": 1,
-      "line": 430
+      "line": 439
     },
     {
       "key": "PLAYER_ANCHOR_X",
@@ -10787,7 +10977,7 @@
         "main.py:81"
       ],
       "refCount": 2,
-      "line": 434
+      "line": 443
     },
     {
       "key": "PLAYER_ANCHOR_Y",
@@ -10826,7 +11016,7 @@
         "main.py:81"
       ],
       "refCount": 2,
-      "line": 435
+      "line": 444
     },
     {
       "key": "PLAYER_ANCHOR_RADIUS",
@@ -10861,7 +11051,7 @@
         "detector.py:47"
       ],
       "refCount": 1,
-      "line": 436
+      "line": 445
     },
     {
       "key": "PLAYER_TRACK_MAX_DIST",
@@ -10896,7 +11086,7 @@
         "detector.py:47"
       ],
       "refCount": 1,
-      "line": 437
+      "line": 446
     },
     {
       "key": "PLAYER_GRACE_SEC",
@@ -10932,7 +11122,7 @@
         "player_lost.py:51"
       ],
       "refCount": 2,
-      "line": 438
+      "line": 447
     },
     {
       "key": "PLAYER_LOST_SEC",
@@ -10968,7 +11158,7 @@
         "player_lost.py:53"
       ],
       "refCount": 2,
-      "line": 442
+      "line": 451
     },
     {
       "key": "PLAYER_RETRY_CONF",
@@ -11004,7 +11194,7 @@
         "player_lost.py:55"
       ],
       "refCount": 2,
-      "line": 443
+      "line": 452
     },
     {
       "key": "PLAYER_RETRY_INTERVAL_SEC",
@@ -11040,7 +11230,7 @@
         "player_lost.py:57"
       ],
       "refCount": 2,
-      "line": 444
+      "line": 453
     },
     {
       "key": "PLAYER_RETRY_ROI_W",
@@ -11076,7 +11266,7 @@
         "player_lost.py:60"
       ],
       "refCount": 2,
-      "line": 445
+      "line": 454
     },
     {
       "key": "PLAYER_RETRY_ROI_H",
@@ -11111,7 +11301,7 @@
         "player_lost.py:62"
       ],
       "refCount": 1,
-      "line": 446
+      "line": 455
     },
     {
       "key": "PLAYER_LOST_WARN_INTERVAL_SEC",
@@ -11147,7 +11337,7 @@
         "player_lost.py:64"
       ],
       "refCount": 2,
-      "line": 447
+      "line": 456
     },
     {
       "key": "PLAYER_LOST_RECOVER_HOOK",
@@ -11188,7 +11378,7 @@
         "player_lost.py:191"
       ],
       "refCount": 3,
-      "line": 448
+      "line": 457
     },
     {
       "key": "INFERENCE_INTERVAL",
@@ -11223,7 +11413,7 @@
         "main.py:81"
       ],
       "refCount": 1,
-      "line": 451
+      "line": 460
     },
     {
       "key": "MAX_FPS",
@@ -11258,7 +11448,7 @@
         "main.py:81"
       ],
       "refCount": 1,
-      "line": 452
+      "line": 461
     },
     {
       "key": "DEBUG_MODE",
@@ -11293,7 +11483,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 453
+      "line": 462
     },
     {
       "key": "SHOW_WINDOW",
@@ -11328,7 +11518,7 @@
         "main.py:81"
       ],
       "refCount": 1,
-      "line": 454
+      "line": 463
     },
     {
       "key": "LOG_DIR",
@@ -11363,7 +11553,7 @@
         "main.py:81"
       ],
       "refCount": 1,
-      "line": 455
+      "line": 464
     },
     {
       "key": "LOG_LEVEL",
@@ -11404,7 +11594,7 @@
         "main.py:81"
       ],
       "refCount": 1,
-      "line": 456
+      "line": 465
     },
     {
       "key": "DEBUG_HUD",
@@ -11440,7 +11630,7 @@
         "main.py:870"
       ],
       "refCount": 2,
-      "line": 459
+      "line": 468
     },
     {
       "key": "DEBUG_SAVE_DIR",
@@ -11480,7 +11670,7 @@
         "main.py:729"
       ],
       "refCount": 3,
-      "line": 460
+      "line": 469
     },
     {
       "key": "DEBUG_SAVE_INTERVAL_SEC",
@@ -11520,7 +11710,7 @@
         "main.py:1880"
       ],
       "refCount": 3,
-      "line": 461
+      "line": 470
     },
     {
       "key": "CALIB_LOG_INTERVAL_SEC",
@@ -11558,7 +11748,7 @@
         "main.py:1795"
       ],
       "refCount": 1,
-      "line": 462
+      "line": 471
     },
     {
       "key": "HP_BAR_REGION",
@@ -11602,7 +11792,7 @@
         "ui_detector.py:7"
       ],
       "refCount": 2,
-      "line": 465
+      "line": 474
     },
     {
       "key": "MP_BAR_REGION",
@@ -11645,7 +11835,7 @@
         "ui_detector.py:7"
       ],
       "refCount": 1,
-      "line": 466
+      "line": 475
     },
     {
       "key": "BAR_BASE_SIZE",
@@ -11686,7 +11876,7 @@
         "ui_detector.py:7"
       ],
       "refCount": 4,
-      "line": 467
+      "line": 476
     },
     {
       "key": "HP_THRESHOLD",
@@ -11725,7 +11915,7 @@
         "ui_detector.py:7"
       ],
       "refCount": 2,
-      "line": 468
+      "line": 477
     },
     {
       "key": "MP_THRESHOLD",
@@ -11761,7 +11951,7 @@
         "ui_detector.py:7"
       ],
       "refCount": 2,
-      "line": 469
+      "line": 478
     },
     {
       "key": "HEAL_COOLDOWN",
@@ -11796,7 +11986,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 470
+      "line": 479
     },
     {
       "key": "POTION_MIN_VALID",
@@ -11831,7 +12021,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 471
+      "line": 480
     },
     {
       "key": "DASH_ENABLED",
@@ -11870,7 +12060,7 @@
         "preflight.py:440"
       ],
       "refCount": 2,
-      "line": 478
+      "line": 487
     },
     {
       "key": "KEY_DASH",
@@ -11991,7 +12181,7 @@
         "dash.py:163"
       ],
       "refCount": 5,
-      "line": 479
+      "line": 488
     },
     {
       "key": "DASH_COOLDOWN_SEC",
@@ -12028,7 +12218,7 @@
         "dash.py:106"
       ],
       "refCount": 3,
-      "line": 480
+      "line": 489
     },
     {
       "key": "DASH_MIN_DISTANCE",
@@ -12065,7 +12255,7 @@
         "dash.py:90"
       ],
       "refCount": 3,
-      "line": 481
+      "line": 490
     },
     {
       "key": "DASH_BRAKE_DISTANCE",
@@ -12101,7 +12291,7 @@
         "dash.py:87"
       ],
       "refCount": 2,
-      "line": 482
+      "line": 491
     },
     {
       "key": "DASH_ALLOW_DOUBLE",
@@ -12138,7 +12328,7 @@
         "dash.py:155"
       ],
       "refCount": 3,
-      "line": 483
+      "line": 492
     },
     {
       "key": "DASH_DOUBLE_GAP_SEC",
@@ -12173,7 +12363,7 @@
         "dash.py:147"
       ],
       "refCount": 1,
-      "line": 484
+      "line": 493
     },
     {
       "key": "DASH_MAX_CONSECUTIVE",
@@ -12210,7 +12400,7 @@
         "dash.py:105"
       ],
       "refCount": 3,
-      "line": 485
+      "line": 494
     },
     {
       "key": "DASH_CHAIN_RESET_SEC",
@@ -12245,7 +12435,7 @@
         "dash.py:102"
       ],
       "refCount": 1,
-      "line": 486
+      "line": 495
     },
     {
       "key": "DASH_KEY_GAP_SEC",
@@ -12280,7 +12470,7 @@
         "dash.py:112"
       ],
       "refCount": 1,
-      "line": 487
+      "line": 496
     },
     {
       "key": "LOGIN_GUARD_ENABLED",
@@ -12316,7 +12506,7 @@
         "preflight.py:402"
       ],
       "refCount": 2,
-      "line": 490
+      "line": 499
     },
     {
       "key": "LOGIN_GUARD_ROI",
@@ -12355,7 +12545,7 @@
         "preflight.py:403"
       ],
       "refCount": 2,
-      "line": 491
+      "line": 500
     },
     {
       "key": "LOGIN_GUARD_TEMPLATE_PATH",
@@ -12394,7 +12584,7 @@
         "preflight.py:404"
       ],
       "refCount": 2,
-      "line": 492
+      "line": 501
     },
     {
       "key": "LOGIN_GUARD_TEMPLATE_THRESHOLD",
@@ -12429,7 +12619,7 @@
         "login_guard.py:198"
       ],
       "refCount": 1,
-      "line": 493
+      "line": 502
     },
     {
       "key": "LOGIN_GUARD_HSV_LOW",
@@ -12471,7 +12661,7 @@
         "login_guard.py:48"
       ],
       "refCount": 1,
-      "line": 496
+      "line": 505
     },
     {
       "key": "LOGIN_GUARD_HSV_HIGH",
@@ -12513,7 +12703,7 @@
         "login_guard.py:49"
       ],
       "refCount": 1,
-      "line": 497
+      "line": 506
     },
     {
       "key": "LOGIN_GUARD_MIN_RATIO",
@@ -12548,7 +12738,7 @@
         "login_guard.py:50"
       ],
       "refCount": 1,
-      "line": 498
+      "line": 507
     },
     {
       "key": "LOGIN_GUARD_CONFIRM_FRAMES",
@@ -12583,7 +12773,7 @@
         "login_guard.py:52"
       ],
       "refCount": 1,
-      "line": 499
+      "line": 508
     },
     {
       "key": "LOGIN_GUARD_CLEAR_FRAMES",
@@ -12618,7 +12808,7 @@
         "login_guard.py:54"
       ],
       "refCount": 1,
-      "line": 500
+      "line": 509
     },
     {
       "key": "LOGIN_GUARD_ACTION",
@@ -12657,7 +12847,7 @@
         "main.py:365"
       ],
       "refCount": 2,
-      "line": 501
+      "line": 510
     },
     {
       "key": "PREFLIGHT_STRICT",
@@ -12696,7 +12886,7 @@
         "preflight.py:462"
       ],
       "refCount": 2,
-      "line": 506
+      "line": 515
     },
     {
       "key": "LOW_HP_FALLBACK_ENABLED",
@@ -12733,7 +12923,7 @@
         "preflight.py:425"
       ],
       "refCount": 3,
-      "line": 509
+      "line": 518
     },
     {
       "key": "LOW_HP_SAFE_THRESHOLD",
@@ -12769,7 +12959,7 @@
         "main.py:368"
       ],
       "refCount": 2,
-      "line": 510
+      "line": 519
     },
     {
       "key": "LOW_HP_FAIL_WINDOW_SEC",
@@ -12806,7 +12996,7 @@
         "main.py:369"
       ],
       "refCount": 3,
-      "line": 511
+      "line": 520
     },
     {
       "key": "LOW_HP_FAIL_MAX_TRIGGERS",
@@ -12842,7 +13032,7 @@
         "main.py:370"
       ],
       "refCount": 2,
-      "line": 512
+      "line": 521
     },
     {
       "key": "LOW_HP_FALLBACK_ACTION",
@@ -12882,7 +13072,7 @@
         "preflight.py:387"
       ],
       "refCount": 3,
-      "line": 513
+      "line": 522
     }
   ],
   "constraints": [

@@ -307,6 +307,15 @@ PLATFORM_EDGE_MARGIN = 40       # 距平台 x_min/x_max 的安全边距（像素
 PLATFORM_EDGE_MIN_WIDTH = 80    # 平台窄到 2*边距都放不下时不留边距
 TOPOLOGY_STEP_TIMEOUT = 4.0     # 单段路径（走到梯子/下跳点）超时（秒）
 TOPOLOGY_STEP_RETRY_SEC = 6.0   # 受阻目标平台的暂时避让时长
+# 规划层状态（第一步：失败惩罚 / 禁用边）——归在本分节下，不单开新分组：
+# 失败边惩罚参与“代价 = 1 + 惩罚”的 Dijkstra 选路；惩罚只存内存，
+# 换图/换线必须清空（见 MapTopology.clear_edge_penalties）。
+NAV_EDGE_PENALTY_ENABLED = True  # False=规划不看历史失败，只按边数最短
+NAV_EDGE_PENALTY_CAP = 7        # 惩罚阶梯 2^n-1（1/3/7）的封顶值
+# 禁用边 sidecar：固定与拓扑 JSON 同目录，只写文件名；不写回地图 JSON。
+NAV_STATE_ENABLED = True        # False=既不读也不写 nav_state.json
+NAV_STATE_FILENAME = "nav_state.json"   # sidecar 文件名（不允许带路径）
+NAV_STATE_RELOAD_SEC = 1.0      # 规划时最多每该秒数检查一次 sidecar 变化；0=每次
 # 拓扑坐标参考分辨率（窗口客户区宽, 高）。parse_topology 用它校验 y_band 是否
 # 落在当前分层坐标系、edge.x 是否在窗口内；窗口不是 1366×768 时必须先改这里，
 # 否则校验会把“按别的分辨率标定的拓扑”判成不可用（这是刻意的 fail-closed：

@@ -789,6 +789,23 @@ FIELDS.update({
         "受阻平台避让时长", "受阻目标平台的暂时避让时长。",
         "_SPEC 未登记；与地图切换节奏相关，代码不做范围校验。",
         step=0.5, unit="秒"),
+    "NAV_EDGE_PENALTY_ENABLED": F(
+        "失败边惩罚", "规划时把失败过的边按 1/3/7 阶梯加价，避免反复撞同一条走不通的边。",
+        risk={"level": "low", "text": "只影响选路偏好；关闭后按边数最短规划。"}),
+    "NAV_EDGE_PENALTY_CAP": F(
+        "失败边惩罚上限", "惩罚阶梯 2^n-1（1/3/7…）的封顶值；达到上限后不再增加。",
+        min=1, max=63, step=2,
+        risk={"level": "low", "text": "只影响选路偏好，不会把边变成不可走。"}),
+    "NAV_STATE_ENABLED": F(
+        "导航状态 sidecar", "读写拓扑同目录的 nav_state.json（禁用边）；关闭后既不读也不写。",
+        risk={"level": "medium",
+              "text": "关闭后已拉黑的边不再生效，可能重新撞上走不通的连接点。"}),
+    "NAV_STATE_FILENAME": F(
+        "导航状态文件名", "禁用边 sidecar 文件名，固定与拓扑 JSON 同目录；带路径会被拍平成文件名。",
+        control="text"),
+    "NAV_STATE_RELOAD_SEC": F(
+        "导航状态热重载间隔", "规划时最多每该秒数检查一次 nav_state.json 是否变化；0=每次规划都检查。",
+        min=0, max=60, step=0.5, unit="秒"),
     "MAP_TOPOLOGY_REF_SIZE": F(
         "拓扑参考分辨率", "拓扑 JSON 的坐标参考（窗口客户区宽, 高）；"
         "y_band 与 edge.x 的校验都按它，窗口不是 1366×768 时必须同步改。",
