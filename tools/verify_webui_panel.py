@@ -4,7 +4,7 @@
 
 覆盖：
   · file:// 离线加载，断言不发起任何非 file:// 请求（含控制后端轮询）；
-  · 280 张字段卡 / 36 个分组 / 6 个只读字段 / 36 个属性色卡；
+  · 289 张字段卡 / 36 个分组 / 6 个只读字段 / 36 个属性色卡；
   · 开关、数字、区间、区域、Buff 列表等控件；
   · 可编辑 / 已修改 / 启动时读取 / 需重启 / 有风险 / 只读筛选与搜索；
   · 默认值与当前值、单项/全部重置、越界校验禁止导出；
@@ -42,10 +42,12 @@ VIEWPORT = {"width": 1600, "height": 1000}
 # 是只读列表展示，字段数 271→275、hot 188→196、restart 79→74。
 # 规划层新增 5 个 NAV_* 键（失败惩罚/禁用边 sidecar），字段数 275→280、
 # 可编辑 247→252、hot 196→201。
-EXPECTED_FIELDS = 280
-EXPECTED_EDITABLE = 252
+# 姿态估计接线新增 9 个 POSE_ESTIMATOR_* 键（开关/Q/门限/外推/平滑/吸附/
+# 急停两参数/瞬移阈值），字段数 280→289、可编辑 252→261、restart 74→83。
+EXPECTED_FIELDS = 289
+EXPECTED_EDITABLE = 261
 EXPECTED_HOT = 201
-EXPECTED_RESTART = 74
+EXPECTED_RESTART = 83
 
 
 def _safe_name(name: str, limit: int = 60) -> str:

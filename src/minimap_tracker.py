@@ -591,6 +591,7 @@ class MinimapTracker:
             "stale": self.stale,
             "age": self.age(),
             "point": self.point,
+            "raw": self.raw,
             "error": self.error,
             "layer_key": self.layer_key(),
             "band_key": self.last_band_key,

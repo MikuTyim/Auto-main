@@ -287,6 +287,21 @@ MINIMAP_CANVAS_DARK_LEVEL = 60     # 灰度低于该值算“暗像素”
 # minimap=强制只用小地图，失效时 band()=(None,"minimap") 且报 error=minimap_required
 PLATFORM_LAYER_SOURCE = "auto"
 
+# 姿态估计接线（PoseEstimator）：用 4 状态匀速卡尔曼替换“5 帧中位数”定位输出。
+# 5 帧中位数在 10Hz 检出下最坏滞后约 0.3s（主循环 60fps 反复读同一个旧点）；
+# 开启后每帧用速度外推，把滞后压到一个检出周期（0.1s）以内。
+# 关闭时 update() 原样返回中位数点，主循环行为与改造前一致；层 key 仍只由
+# 真实小地图检出产生（LayerResolver.band 不变），预测值不会改换层判定。
+POSE_ESTIMATOR_ENABLED = True     # 总开关；False=完全回退 5 帧中位数
+POSE_ESTIMATOR_Q = 8.0            # 过程噪声（px²/s³），越大越信观测
+POSE_ESTIMATOR_GATE_SIGMA = 3.0   # 新息门限；超限判离群，连续 4 帧后按观测重置
+POSE_ESTIMATOR_COAST_MAX_SEC = 0.5  # 无观测外推上限；超过即回退中位数
+POSE_ESTIMATOR_OBS_SIGMA = 1.5    # 单帧小地图点观测标准差（px），平滑强度
+POSE_ESTIMATOR_SNAP_ENABLED = False  # 平台/绳梯吸附；只影响拓扑查表，默认关
+POSE_ESTIMATOR_STOP_EPS_PX = 1.0  # 相邻两次检出位移≤该值且仍有速度 → 判真停
+POSE_ESTIMATOR_STOP_MIN_V = 5.0   # 急停判定用的最小估计速度（px/s）
+POSE_ESTIMATOR_JUMP_PX = 40.0     # 相邻两次检出位移≥该值 → 判瞬移/重生并重置
+
 # ----- 打不动拉黑（第三阶段）-----
 # 只对“确实显血”的目标生效：未显血用约定值 1.0，不代表真的没掉血。
 TARGET_NO_DAMAGE_SEC = 2.5      # 持续锁定超过该时长

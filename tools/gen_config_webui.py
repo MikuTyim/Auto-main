@@ -747,6 +747,37 @@ FIELDS.update({
         min=0, max=128, step=1),
     "PLATFORM_LAYER_SOURCE": S("层基准来源", "auto=小地图可用就用、无效回退屏幕；screen=强制屏幕 Y；minimap=优先小地图。",
                                control="select", options=["auto", "screen", "minimap"]),
+    # 姿态估计接线：用 4 状态卡尔曼替换 5 帧中位数；关闭态与改造前一致。
+    "POSE_ESTIMATOR_ENABLED": F(
+        "姿态估计开关",
+        "开启后每帧用匀速卡尔曼预测小地图位置，把 5 帧中位数的定位滞后压到一个检出周期内；"
+        "关闭时完全回退中位数。",
+        risk={"level": "medium", "text": "开启后位置会外推；真机需确认抖动/急停在可接受范围。"}),
+    "POSE_ESTIMATOR_Q": S(
+        "过程噪声 Q", "匀速模型的过程噪声（px²/s³）；越大越信观测，越小越平滑但急停反应慢。",
+        min=1, max=1000, step=1, unit="px²/s³"),
+    "POSE_ESTIMATOR_GATE_SIGMA": S(
+        "新息门限", "单帧观测与预测的马氏距离超过该倍数判离群；连续 4 帧后按观测重置。",
+        min=0, max=8, step=0.5, unit="σ"),
+    "POSE_ESTIMATOR_COAST_MAX_SEC": S(
+        "无观测外推上限", "超过该时长没有真实检出就停止外推并回退中位数，避免拿旧速度硬撑。",
+        min=0, max=3, step=0.05, unit="秒"),
+    "POSE_ESTIMATOR_OBS_SIGMA": S(
+        "观测标准差", "单帧小地图点的观测标准差（px），越大越平滑、越不信单帧检出。",
+        min=0.2, max=10, step=0.1, unit="px"),
+    "POSE_ESTIMATOR_SNAP_ENABLED": F(
+        "平台/绳梯吸附",
+        "把接近的平台 Y / 梯子 X 吸到拓扑中心线；只影响位置输出，不影响 band() 的层判定。",
+        risk={"level": "medium", "text": "吸错平台会让边界保护张冠李戴；需先核对拓扑 y_band。"}),
+    "POSE_ESTIMATOR_STOP_EPS_PX": S(
+        "急停判定位移", "相邻两次真实检出位移不超过该值、且估计器仍有速度时判真停并清速度。",
+        min=0, max=10, step=0.1, unit="px"),
+    "POSE_ESTIMATOR_STOP_MIN_V": S(
+        "急停判定速度", "估计速度达到该值才做急停判定；0=关闭急停清速度（会出现一个检出周期的超调）。",
+        min=0, max=100, step=0.5, unit="px/s"),
+    "POSE_ESTIMATOR_JUMP_PX": S(
+        "瞬移/重生判定", "相邻两次检出位移达到该值判瞬移/重生，立即按观测重置（1 帧收敛）。",
+        min=1, max=200, step=1, unit="px"),
 
     # 打不动拉黑（第三阶段）
     "TARGET_NO_DAMAGE_SEC": S("无掉血判定时长", "持续锁定超过该时长才检查是否掉血。",
