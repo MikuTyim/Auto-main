@@ -1,13 +1,13 @@
 {
   "source": "src/config.py",
   "generatedAt": "",
-  "fieldCount": 269,
+  "fieldCount": 271,
   "lockedCount": 6,
-  "hotCount": 186,
+  "hotCount": 188,
   "unusedCount": 4,
   "sourceCounts": {
     "spec": 89,
-    "table": 180,
+    "table": 182,
     "auto": 0
   },
   "riskUnknownCount": 93,
@@ -411,7 +411,7 @@
       "desc": "内联拓扑或 JSON 路径；拓扑字段见 src/map_topology.py。",
       "feature": "topology",
       "type": "dragon",
-      "fieldCount": 7,
+      "fieldCount": 8,
       "lockedCount": 0,
       "keys": [
         "MAP_TOPOLOGY",
@@ -420,7 +420,8 @@
         "PLATFORM_EDGE_MARGIN",
         "PLATFORM_EDGE_MIN_WIDTH",
         "TOPOLOGY_STEP_TIMEOUT",
-        "TOPOLOGY_STEP_RETRY_SEC"
+        "TOPOLOGY_STEP_RETRY_SEC",
+        "MAP_TOPOLOGY_REF_SIZE"
       ]
     },
     {
@@ -429,7 +430,7 @@
       "desc": "小地图黄点长时间无位移或爬梯连续失败时脱困/暂停。",
       "feature": "watchdog",
       "type": "fighting",
-      "fieldCount": 8,
+      "fieldCount": 9,
       "lockedCount": 0,
       "keys": [
         "STUCK_WATCHDOG_ENABLED",
@@ -439,7 +440,8 @@
         "STUCK_ESCAPE_MAX",
         "STUCK_ESCAPE_WINDOW_SEC",
         "STUCK_ESCAPE_MOVE_SEC",
-        "STUCK_PAUSE_SEC"
+        "STUCK_PAUSE_SEC",
+        "STUCK_ENGAGED_ATTACK_SEC"
       ]
     },
     {
@@ -999,18 +1001,18 @@
       "name": "平台拓扑",
       "kind": "config",
       "note": "内联拓扑或 JSON 路径，以及边界防掉台与单段超时。",
-      "fieldCount": 7,
-      "editableCount": 7,
-      "hotCount": 7
+      "fieldCount": 8,
+      "editableCount": 8,
+      "hotCount": 8
     },
     {
       "id": "watchdog",
       "name": "卡死看门狗",
       "kind": "config",
       "note": "小地图黄点无位移或爬梯连续失败时脱困/暂停。",
-      "fieldCount": 8,
-      "editableCount": 8,
-      "hotCount": 8
+      "fieldCount": 9,
+      "editableCount": 9,
+      "hotCount": 9
     },
     {
       "id": "calib",
@@ -1523,8 +1525,8 @@
       },
       "refs": [
         "detector.py:23",
-        "preflight.py:480",
-        "preflight.py:482"
+        "preflight.py:486",
+        "preflight.py:488"
       ],
       "refCount": 3,
       "line": 29
@@ -1566,7 +1568,7 @@
       },
       "refs": [
         "detector.py:23",
-        "preflight.py:485"
+        "preflight.py:491"
       ],
       "refCount": 2,
       "line": 30
@@ -2949,7 +2951,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:532"
+        "combat_fsm.py:573"
       ],
       "refCount": 1,
       "line": 62
@@ -3075,7 +3077,7 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:112"
+        "combat_fsm.py:115"
       ],
       "refCount": 1,
       "line": 66
@@ -3110,7 +3112,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1175"
+        "combat_fsm.py:1293"
       ],
       "refCount": 1,
       "line": 72
@@ -3145,7 +3147,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1178"
+        "combat_fsm.py:1296"
       ],
       "refCount": 1,
       "line": 73
@@ -3180,7 +3182,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1085"
+        "combat_fsm.py:1203"
       ],
       "refCount": 1,
       "line": 76
@@ -3215,7 +3217,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1095"
+        "combat_fsm.py:1213"
       ],
       "refCount": 1,
       "line": 77
@@ -3250,10 +3252,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:810",
-        "combat_fsm.py:1094",
+        "combat_fsm.py:888",
+        "combat_fsm.py:1212",
         "diagnose.py:75",
-        "diagnose.py:127"
+        "diagnose.py:150"
       ],
       "refCount": 4,
       "line": 78
@@ -3288,8 +3290,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:880",
-        "combat_fsm.py:1090"
+        "combat_fsm.py:958",
+        "combat_fsm.py:1208"
       ],
       "refCount": 2,
       "line": 79
@@ -3362,7 +3364,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:833",
+        "combat_fsm.py:911",
         "controller.py:466"
       ],
       "refCount": 2,
@@ -3539,10 +3541,11 @@
         "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:583",
+        "combat_fsm.py:378",
+        "combat_fsm.py:624",
         "controller.py:27"
       ],
-      "refCount": 2,
+      "refCount": 3,
       "line": 90
     },
     {
@@ -3645,8 +3648,8 @@
         "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:516",
-        "combat_fsm.py:546",
+        "combat_fsm.py:557",
+        "combat_fsm.py:587",
         "utils.py:15"
       ],
       "refCount": 3,
@@ -3682,8 +3685,8 @@
         "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:518",
-        "combat_fsm.py:547",
+        "combat_fsm.py:559",
+        "combat_fsm.py:588",
         "utils.py:15"
       ],
       "refCount": 3,
@@ -3757,8 +3760,8 @@
         "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:497",
-        "combat_fsm.py:548",
+        "combat_fsm.py:538",
+        "combat_fsm.py:589",
         "utils.py:15"
       ],
       "refCount": 3,
@@ -3829,7 +3832,7 @@
         "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:844",
+        "combat_fsm.py:922",
         "controller.py:27"
       ],
       "refCount": 2,
@@ -4151,8 +4154,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:704",
-        "combat_fsm.py:1019"
+        "combat_fsm.py:745",
+        "combat_fsm.py:1141"
       ],
       "refCount": 2,
       "line": 117
@@ -4190,8 +4193,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1035",
-        "combat_fsm.py:1102"
+        "combat_fsm.py:1157",
+        "combat_fsm.py:1220"
       ],
       "refCount": 2,
       "line": 118
@@ -4226,8 +4229,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:961",
-        "combat_fsm.py:1044"
+        "combat_fsm.py:1068",
+        "combat_fsm.py:1166"
       ],
       "refCount": 2,
       "line": 119
@@ -4262,7 +4265,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:577"
+        "combat_fsm.py:618"
       ],
       "refCount": 1,
       "line": 123
@@ -4297,7 +4300,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:595"
+        "combat_fsm.py:636"
       ],
       "refCount": 1,
       "line": 124
@@ -4332,7 +4335,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:591"
+        "combat_fsm.py:632"
       ],
       "refCount": 1,
       "line": 125
@@ -4367,7 +4370,7 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:71"
+        "combat_fsm.py:74"
       ],
       "refCount": 1,
       "line": 126
@@ -4402,9 +4405,9 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:72",
-        "combat_fsm.py:574",
-        "combat_fsm.py:616"
+        "combat_fsm.py:75",
+        "combat_fsm.py:615",
+        "combat_fsm.py:657"
       ],
       "refCount": 3,
       "line": 127
@@ -4474,7 +4477,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1598",
+        "main.py:1676",
         "monitor.py:97"
       ],
       "refCount": 2,
@@ -4917,7 +4920,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:706",
+        "main.py:712",
         "monitor.py:326"
       ],
       "refCount": 2,
@@ -5143,7 +5146,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:750"
+        "main.py:756"
       ],
       "refCount": 1,
       "line": 157
@@ -5995,7 +5998,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:666"
+        "combat_fsm.py:707"
       ],
       "refCount": 1,
       "line": 197
@@ -6030,9 +6033,9 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:669",
-        "main.py:671",
-        "main.py:828"
+        "combat_fsm.py:710",
+        "main.py:677",
+        "main.py:853"
       ],
       "refCount": 3,
       "line": 198
@@ -6067,7 +6070,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:689"
+        "combat_fsm.py:730"
       ],
       "refCount": 1,
       "line": 199
@@ -6175,10 +6178,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:725",
+        "combat_fsm.py:783",
+        "map_topology.py:244",
         "monster_state.py:45"
       ],
-      "refCount": 2,
+      "refCount": 3,
       "line": 202
     },
     {
@@ -6211,7 +6215,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:694"
+        "combat_fsm.py:735"
       ],
       "refCount": 1,
       "line": 203
@@ -6249,7 +6253,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:696"
+        "combat_fsm.py:737"
       ],
       "refCount": 1,
       "line": 204
@@ -6287,8 +6291,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:697",
-        "combat_fsm.py:740"
+        "combat_fsm.py:738",
+        "combat_fsm.py:798"
       ],
       "refCount": 2,
       "line": 205
@@ -6326,7 +6330,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:647"
+        "combat_fsm.py:688"
       ],
       "refCount": 1,
       "line": 206
@@ -6364,8 +6368,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:643",
-        "combat_fsm.py:655"
+        "combat_fsm.py:684",
+        "combat_fsm.py:696"
       ],
       "refCount": 2,
       "line": 207
@@ -6403,8 +6407,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:820",
-        "combat_fsm.py:1097"
+        "combat_fsm.py:898",
+        "combat_fsm.py:1215"
       ],
       "refCount": 2,
       "line": 208
@@ -6439,7 +6443,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:306",
+        "main.py:311",
         "minimap_tracker.py:361",
         "minimap_tracker.py:512"
       ],
@@ -6485,11 +6489,11 @@
       },
       "refs": [
         "calib_image.py:156",
-        "main.py:307",
-        "minimap_tracker.py:93",
-        "topology_manager.py:231"
+        "main.py:312",
+        "map_topology.py:250",
+        "minimap_tracker.py:93"
       ],
-      "refCount": 4,
+      "refCount": 5,
       "line": 216
     },
     {
@@ -6531,7 +6535,7 @@
       },
       "refs": [
         "calib_image.py:156",
-        "main.py:307",
+        "main.py:312",
         "minimap_tracker.py:94"
       ],
       "refCount": 3,
@@ -7055,9 +7059,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
+        "map_topology.py:252",
         "minimap_tracker.py:562"
       ],
-      "refCount": 1,
+      "refCount": 2,
       "line": 245
     },
     {
@@ -7093,9 +7098,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
+        "map_topology.py:249",
         "minimap_tracker.py:564"
       ],
-      "refCount": 1,
+      "refCount": 2,
       "line": 246
     },
     {
@@ -7310,10 +7316,12 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:305",
-        "minimap_tracker.py:674"
+        "combat_fsm.py:1013",
+        "main.py:310",
+        "main.py:1031",
+        "map_topology.py:257"
       ],
-      "refCount": 2,
+      "refCount": 5,
       "line": 266
     },
     {
@@ -7346,9 +7354,9 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:342",
-        "combat_fsm.py:625",
-        "main.py:675"
+        "combat_fsm.py:353",
+        "combat_fsm.py:666",
+        "main.py:681"
       ],
       "refCount": 3,
       "line": 270
@@ -7386,7 +7394,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:631"
+        "combat_fsm.py:672"
       ],
       "refCount": 1,
       "line": 271
@@ -7424,8 +7432,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:333",
-        "main.py:676"
+        "combat_fsm.py:344",
+        "main.py:682"
       ],
       "refCount": 2,
       "line": 272
@@ -7460,7 +7468,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1123"
+        "combat_fsm.py:1241"
       ],
       "refCount": 1,
       "line": 276
@@ -7498,7 +7506,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "map_topology.py:254"
+        "map_topology.py:386"
       ],
       "refCount": 1,
       "line": 281
@@ -7536,7 +7544,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "map_topology.py:257"
+        "map_topology.py:389"
       ],
       "refCount": 1,
       "line": 282
@@ -7571,7 +7579,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:893"
+        "combat_fsm.py:971"
       ],
       "refCount": 1,
       "line": 283
@@ -7609,7 +7617,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:902",
+        "combat_fsm.py:985",
         "dash.py:93"
       ],
       "refCount": 2,
@@ -7648,7 +7656,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:904"
+        "combat_fsm.py:987"
       ],
       "refCount": 1,
       "line": 285
@@ -7686,7 +7694,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:852"
+        "combat_fsm.py:930"
       ],
       "refCount": 1,
       "line": 286
@@ -7724,11 +7732,49 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:787",
-        "combat_fsm.py:867"
+        "combat_fsm.py:865",
+        "combat_fsm.py:945"
       ],
       "refCount": 2,
       "line": 287
+    },
+    {
+      "key": "MAP_TOPOLOGY_REF_SIZE",
+      "label": "拓扑参考分辨率",
+      "type": "tuple",
+      "default": [
+        1366,
+        768
+      ],
+      "group": "平台拓扑与换台路径（第五阶段）",
+      "groupTitle": "平台拓扑",
+      "feature": "topology",
+      "featureName": "平台拓扑",
+      "control": "size",
+      "options": null,
+      "min": 0,
+      "max": 4096,
+      "step": 1,
+      "unit": "px",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "拓扑 JSON 的坐标参考（窗口客户区宽, 高）；y_band 与 edge.x 的校验都按它，窗口不是 1366×768 时必须同步改。",
+      "inline": "",
+      "locked": false,
+      "lockReason": "",
+      "risk": null,
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "map_topology.py:237"
+      ],
+      "refCount": 1,
+      "line": 292
     },
     {
       "key": "STUCK_WATCHDOG_ENABLED",
@@ -7760,10 +7806,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "stuck_watchdog.py:53"
+        "stuck_watchdog.py:62"
       ],
       "refCount": 1,
-      "line": 290
+      "line": 295
     },
     {
       "key": "STUCK_NO_MOVE_SEC",
@@ -7798,10 +7844,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "stuck_watchdog.py:83"
+        "stuck_watchdog.py:98"
       ],
       "refCount": 1,
-      "line": 291
+      "line": 296
     },
     {
       "key": "STUCK_MIN_MOVE_PX",
@@ -7836,10 +7882,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "stuck_watchdog.py:78"
+        "stuck_watchdog.py:93"
       ],
       "refCount": 1,
-      "line": 292
+      "line": 297
     },
     {
       "key": "STUCK_LADDER_FAIL_LIMIT",
@@ -7874,10 +7920,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "stuck_watchdog.py:60"
+        "stuck_watchdog.py:69"
       ],
       "refCount": 1,
-      "line": 293
+      "line": 298
     },
     {
       "key": "STUCK_ESCAPE_MAX",
@@ -7912,10 +7958,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "stuck_watchdog.py:98"
+        "stuck_watchdog.py:113"
       ],
       "refCount": 1,
-      "line": 294
+      "line": 299
     },
     {
       "key": "STUCK_ESCAPE_WINDOW_SEC",
@@ -7950,11 +7996,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "stuck_watchdog.py:43",
-        "stuck_watchdog.py:96"
+        "stuck_watchdog.py:45",
+        "stuck_watchdog.py:111"
       ],
       "refCount": 2,
-      "line": 295
+      "line": 300
     },
     {
       "key": "STUCK_ESCAPE_MOVE_SEC",
@@ -7989,10 +8035,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:985"
+        "combat_fsm.py:1100"
       ],
       "refCount": 1,
-      "line": 296
+      "line": 301
     },
     {
       "key": "STUCK_PAUSE_SEC",
@@ -8027,11 +8073,46 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:976",
-        "combat_fsm.py:982"
+        "combat_fsm.py:1085",
+        "combat_fsm.py:1091"
       ],
       "refCount": 2,
-      "line": 297
+      "line": 302
+    },
+    {
+      "key": "STUCK_ENGAGED_ATTACK_SEC",
+      "label": "战斗期无位移宽限",
+      "type": "float",
+      "default": 2.0,
+      "group": "卡死看门狗（第五阶段）",
+      "groupTitle": "卡死看门狗",
+      "feature": "watchdog",
+      "featureName": "卡死看门狗",
+      "control": "number",
+      "options": null,
+      "min": 0,
+      "max": 10,
+      "step": 0.1,
+      "unit": "秒",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "最近出过手的该秒数内，小地图不动不算卡死（站桩打怪的正常现象）；0=只认「有目标且在停止半径内」。",
+      "inline": "",
+      "locked": false,
+      "lockReason": "",
+      "risk": null,
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "combat_fsm.py:385"
+      ],
+      "refCount": 1,
+      "line": 305
     },
     {
       "key": "CALIB_DEFAULT_BOX",
@@ -8074,7 +8155,7 @@
         "calib_image.py:93"
       ],
       "refCount": 1,
-      "line": 301
+      "line": 309
     },
     {
       "key": "OVERRIDE_ENABLED",
@@ -8106,13 +8187,13 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:329",
-        "main.py:1175",
+        "main.py:335",
+        "main.py:1251",
         "override_bridge.py:246",
         "override_bridge.py:252"
       ],
       "refCount": 4,
-      "line": 305
+      "line": 313
     },
     {
       "key": "OVERRIDE_SOURCE",
@@ -8151,11 +8232,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:336",
+        "main.py:342",
         "override_bridge.py:210"
       ],
       "refCount": 2,
-      "line": 306
+      "line": 314
     },
     {
       "key": "OVERRIDE_FILE_PATH",
@@ -8193,7 +8274,7 @@
         "override_bridge.py:102"
       ],
       "refCount": 1,
-      "line": 307
+      "line": 315
     },
     {
       "key": "OVERRIDE_SHARED_STATE_PATH",
@@ -8231,7 +8312,7 @@
         "override_bridge.py:188"
       ],
       "refCount": 1,
-      "line": 308
+      "line": 316
     },
     {
       "key": "OVERRIDE_HTTP_URL",
@@ -8269,7 +8350,7 @@
         "override_bridge.py:120"
       ],
       "refCount": 1,
-      "line": 309
+      "line": 317
     },
     {
       "key": "OVERRIDE_TCP_HOST",
@@ -8307,7 +8388,7 @@
         "override_bridge.py:141"
       ],
       "refCount": 1,
-      "line": 310
+      "line": 318
     },
     {
       "key": "OVERRIDE_TCP_PORT",
@@ -8345,7 +8426,7 @@
         "override_bridge.py:142"
       ],
       "refCount": 1,
-      "line": 311
+      "line": 319
     },
     {
       "key": "OVERRIDE_HTTP_TIMEOUT",
@@ -8384,7 +8465,7 @@
         "override_bridge.py:143"
       ],
       "refCount": 2,
-      "line": 312
+      "line": 320
     },
     {
       "key": "OVERRIDE_POLL_INTERVAL_SEC",
@@ -8420,7 +8501,7 @@
       },
       "refs": [],
       "refCount": 0,
-      "line": 315
+      "line": 323
     },
     {
       "key": "OVERRIDE_TIMEOUT_SEC",
@@ -8452,13 +8533,13 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:332",
-        "main.py:1447",
-        "main.py:1457",
-        "main.py:1462"
+        "main.py:338",
+        "main.py:1525",
+        "main.py:1535",
+        "main.py:1540"
       ],
       "refCount": 6,
-      "line": 316
+      "line": 324
     },
     {
       "key": "OVERRIDE_STALE_ACTION",
@@ -8493,13 +8574,13 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:333",
-        "main.py:1448",
-        "main.py:1458",
-        "main.py:1459"
+        "main.py:339",
+        "main.py:1526",
+        "main.py:1536",
+        "main.py:1537"
       ],
       "refCount": 7,
-      "line": 317
+      "line": 325
     },
     {
       "key": "OVERRIDE_IDLE_SLEEP_SEC",
@@ -8531,10 +8612,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1485"
+        "main.py:1563"
       ],
       "refCount": 1,
-      "line": 318
+      "line": 326
     },
     {
       "key": "RECORD_DROP_HALF_WIDTH",
@@ -8572,7 +8653,7 @@
         "topology_recorder.py:92"
       ],
       "refCount": 1,
-      "line": 321
+      "line": 329
     },
     {
       "key": "RECORD_SAVE_ON_EXIT",
@@ -8604,10 +8685,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1751"
+        "main.py:1836"
       ],
       "refCount": 1,
-      "line": 322
+      "line": 330
     },
     {
       "key": "HUMANIZE_PM_RATIO",
@@ -8642,7 +8723,7 @@
         "controller.py:115"
       ],
       "refCount": 1,
-      "line": 325
+      "line": 333
     },
     {
       "key": "ATTACK_INTERVAL_JITTER_RATIO",
@@ -8677,7 +8758,7 @@
         "controller.py:305"
       ],
       "refCount": 1,
-      "line": 326
+      "line": 334
     },
     {
       "key": "DOWN_JUMP_HOLD_JITTER_RATIO",
@@ -8712,7 +8793,7 @@
         "controller.py:430"
       ],
       "refCount": 1,
-      "line": 327
+      "line": 335
     },
     {
       "key": "PATROL_TURN_PAUSE_SEC",
@@ -8744,10 +8825,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1032"
+        "combat_fsm.py:1154"
       ],
       "refCount": 1,
-      "line": 328
+      "line": 336
     },
     {
       "key": "BUFF_WINDUP_SEC",
@@ -8779,10 +8860,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1154"
+        "combat_fsm.py:1272"
       ],
       "refCount": 1,
-      "line": 329
+      "line": 337
     },
     {
       "key": "PICKUP_WINDUP_SEC",
@@ -8814,10 +8895,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1180"
+        "combat_fsm.py:1298"
       ],
       "refCount": 1,
-      "line": 330
+      "line": 338
     },
     {
       "key": "LADDER_LANDING_BUFFER_SEC",
@@ -8849,11 +8930,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:468",
-        "combat_fsm.py:745"
+        "combat_fsm.py:509",
+        "combat_fsm.py:803"
       ],
       "refCount": 2,
-      "line": 333
+      "line": 341
     },
     {
       "key": "CROWD_ESCALATE_TRIGGERS",
@@ -8888,7 +8969,7 @@
         "monitor.py:124"
       ],
       "refCount": 1,
-      "line": 336
+      "line": 344
     },
     {
       "key": "CROWD_ESCALATE_AFTER_SEC",
@@ -8920,11 +9001,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1325",
+        "main.py:1403",
         "monitor.py:123"
       ],
       "refCount": 2,
-      "line": 337
+      "line": 345
     },
     {
       "key": "CROWD_ESCALATE_ACTION",
@@ -8959,10 +9040,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1329"
+        "main.py:1407"
       ],
       "refCount": 1,
-      "line": 338
+      "line": 346
     },
     {
       "key": "CHANNEL_ACTION_ENABLED",
@@ -8998,12 +9079,12 @@
       },
       "refs": [
         "line_switch.py:86",
-        "main.py:341",
-        "preflight.py:384",
-        "preflight.py:411"
+        "main.py:347",
+        "preflight.py:390",
+        "preflight.py:417"
       ],
       "refCount": 4,
-      "line": 342
+      "line": 350
     },
     {
       "key": "KEY_MENU",
@@ -9117,10 +9198,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "config.py（步骤表）:351"
+        "config.py（步骤表）:359"
       ],
       "refCount": 1,
-      "line": 343
+      "line": 351
     },
     {
       "key": "KEY_CHANNEL_SELECT",
@@ -9235,11 +9316,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "preflight.py:409",
-        "config.py（步骤表）:351"
+        "preflight.py:415",
+        "config.py（步骤表）:359"
       ],
       "refCount": 2,
-      "line": 344
+      "line": 352
     },
     {
       "key": "KEY_CONFIRM",
@@ -9353,10 +9434,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "config.py（步骤表）:351"
+        "config.py（步骤表）:359"
       ],
       "refCount": 1,
-      "line": 345
+      "line": 353
     },
     {
       "key": "KEY_TOWN_SCROLL",
@@ -9471,11 +9552,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "preflight.py:410",
-        "config.py（步骤表）:358"
+        "preflight.py:416",
+        "config.py（步骤表）:366"
       ],
       "refCount": 2,
-      "line": 346
+      "line": 354
     },
     {
       "key": "CHANNEL_SWITCH_STEPS",
@@ -9539,10 +9620,10 @@
       },
       "refs": [
         "main.py:239",
-        "main.py:873"
+        "main.py:898"
       ],
       "refCount": 2,
-      "line": 351
+      "line": 359
     },
     {
       "key": "TOWN_RETURN_STEPS",
@@ -9589,11 +9670,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:350",
-        "main.py:874"
+        "main.py:356",
+        "main.py:899"
       ],
       "refCount": 2,
-      "line": 358
+      "line": 366
     },
     {
       "key": "MAP_CHANGE_MIN_DIFF",
@@ -9626,12 +9707,12 @@
       },
       "refs": [
         "line_switch.py:149",
-        "main.py:385",
-        "main.py:1053",
+        "main.py:395",
+        "main.py:1104",
         "topology_manager.py:299"
       ],
       "refCount": 4,
-      "line": 363
+      "line": 371
     },
     {
       "key": "MAP_CHANGE_TIMEOUT",
@@ -9666,7 +9747,7 @@
         "line_switch.py:153"
       ],
       "refCount": 1,
-      "line": 364
+      "line": 372
     },
     {
       "key": "CHANNEL_SEQUENCE_TIMEOUT",
@@ -9701,7 +9782,7 @@
         "line_switch.py:140"
       ],
       "refCount": 1,
-      "line": 365
+      "line": 373
     },
     {
       "key": "MAP_STABLE_SEC",
@@ -9734,12 +9815,12 @@
       },
       "refs": [
         "line_switch.py:152",
-        "main.py:384",
-        "main.py:1054",
+        "main.py:394",
+        "main.py:1105",
         "topology_manager.py:303"
       ],
       "refCount": 4,
-      "line": 366
+      "line": 374
     },
     {
       "key": "CUSTOM_CONFIG_PATH",
@@ -9774,12 +9855,12 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "custom_config.py:154",
-        "main.py:1801",
-        "preflight.py:531"
+        "custom_config.py:156",
+        "main.py:1886",
+        "preflight.py:537"
       ],
       "refCount": 3,
-      "line": 369
+      "line": 377
     },
     {
       "key": "CUSTOM_CONFIG_STRICT",
@@ -9814,10 +9895,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1807"
+        "main.py:1892"
       ],
       "refCount": 1,
-      "line": 370
+      "line": 378
     },
     {
       "key": "MAP_TOPOLOGY_DIR",
@@ -9857,7 +9938,7 @@
         "topology_manager.py:423"
       ],
       "refCount": 3,
-      "line": 371
+      "line": 379
     },
     {
       "key": "MAP_TOPOLOGY_NAME",
@@ -9892,12 +9973,13 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:372",
-        "main.py:373",
-        "main.py:377"
+        "main.py:378",
+        "main.py:379",
+        "main.py:383",
+        "main.py:387"
       ],
-      "refCount": 3,
-      "line": 372
+      "refCount": 4,
+      "line": 380
     },
     {
       "key": "MAP_HOTKEY_RELOAD",
@@ -10011,10 +10093,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:411"
+        "main.py:417"
       ],
       "refCount": 1,
-      "line": 373
+      "line": 381
     },
     {
       "key": "MAP_HOTKEY_NEXT",
@@ -10128,10 +10210,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:413"
+        "main.py:419"
       ],
       "refCount": 1,
-      "line": 374
+      "line": 382
     },
     {
       "key": "DIAGNOSE_INTERVAL_SEC",
@@ -10163,11 +10245,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:401",
-        "main.py:1719"
+        "main.py:407",
+        "main.py:1804"
       ],
       "refCount": 2,
-      "line": 377
+      "line": 385
     },
     {
       "key": "MAP_AUTO_SWITCH_ENABLED",
@@ -10199,13 +10281,13 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:381",
-        "main.py:1041",
-        "main.py:1147",
-        "main.py:1209"
+        "main.py:391",
+        "main.py:1092",
+        "main.py:1223",
+        "main.py:1287"
       ],
       "refCount": 4,
-      "line": 383
+      "line": 391
     },
     {
       "key": "MAP_FP_SIZE",
@@ -10246,7 +10328,7 @@
         "topology_manager.py:87"
       ],
       "refCount": 1,
-      "line": 386
+      "line": 394
     },
     {
       "key": "MAP_FP_DIR",
@@ -10284,7 +10366,7 @@
         "topology_manager.py:165"
       ],
       "refCount": 1,
-      "line": 388
+      "line": 396
     },
     {
       "key": "MAP_FP_MIN_SCORE",
@@ -10319,11 +10401,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:386",
-        "topology_manager.py:567"
+        "main.py:396",
+        "topology_manager.py:590"
       ],
       "refCount": 2,
-      "line": 390
+      "line": 398
     },
     {
       "key": "MAP_FP_MARGIN",
@@ -10358,11 +10440,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "topology_manager.py:572",
-        "topology_manager.py:581"
+        "topology_manager.py:595",
+        "topology_manager.py:604"
       ],
       "refCount": 2,
-      "line": 392
+      "line": 400
     },
     {
       "key": "MAP_STABLE_DIFF",
@@ -10397,11 +10479,11 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:384",
+        "main.py:394",
         "topology_manager.py:301"
       ],
       "refCount": 2,
-      "line": 394
+      "line": 402
     },
     {
       "key": "MAP_CHANGE_SETTLE_MAX_SEC",
@@ -10436,11 +10518,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1059",
+        "main.py:1110",
         "topology_manager.py:305"
       ],
       "refCount": 2,
-      "line": 396
+      "line": 404
     },
     {
       "key": "MAP_SWITCH_COOLDOWN_SEC",
@@ -10475,10 +10557,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1071"
+        "main.py:1144"
       ],
       "refCount": 1,
-      "line": 398
+      "line": 406
     },
     {
       "key": "MAP_OCR_ENABLED",
@@ -10510,10 +10592,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "topology_manager.py:583"
+        "topology_manager.py:606"
       ],
       "refCount": 1,
-      "line": 400
+      "line": 408
     },
     {
       "key": "PLAYER_ANCHOR_X",
@@ -10552,7 +10634,7 @@
         "main.py:82"
       ],
       "refCount": 2,
-      "line": 404
+      "line": 412
     },
     {
       "key": "PLAYER_ANCHOR_Y",
@@ -10591,7 +10673,7 @@
         "main.py:82"
       ],
       "refCount": 2,
-      "line": 405
+      "line": 413
     },
     {
       "key": "PLAYER_ANCHOR_RADIUS",
@@ -10626,7 +10708,7 @@
         "detector.py:23"
       ],
       "refCount": 1,
-      "line": 406
+      "line": 414
     },
     {
       "key": "PLAYER_TRACK_MAX_DIST",
@@ -10661,7 +10743,7 @@
         "detector.py:23"
       ],
       "refCount": 1,
-      "line": 407
+      "line": 415
     },
     {
       "key": "PLAYER_GRACE_SEC",
@@ -10693,11 +10775,11 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:311",
+        "main.py:316",
         "player_lost.py:51"
       ],
       "refCount": 2,
-      "line": 408
+      "line": 416
     },
     {
       "key": "PLAYER_LOST_SEC",
@@ -10729,11 +10811,11 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:311",
+        "main.py:316",
         "player_lost.py:53"
       ],
       "refCount": 2,
-      "line": 412
+      "line": 420
     },
     {
       "key": "PLAYER_RETRY_CONF",
@@ -10765,11 +10847,11 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:312",
+        "main.py:317",
         "player_lost.py:55"
       ],
       "refCount": 2,
-      "line": 413
+      "line": 421
     },
     {
       "key": "PLAYER_RETRY_INTERVAL_SEC",
@@ -10801,11 +10883,11 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:313",
+        "main.py:318",
         "player_lost.py:57"
       ],
       "refCount": 2,
-      "line": 414
+      "line": 422
     },
     {
       "key": "PLAYER_RETRY_ROI_W",
@@ -10837,11 +10919,11 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:314",
+        "main.py:319",
         "player_lost.py:60"
       ],
       "refCount": 2,
-      "line": 415
+      "line": 423
     },
     {
       "key": "PLAYER_RETRY_ROI_H",
@@ -10876,7 +10958,7 @@
         "player_lost.py:62"
       ],
       "refCount": 1,
-      "line": 416
+      "line": 424
     },
     {
       "key": "PLAYER_LOST_WARN_INTERVAL_SEC",
@@ -10908,11 +10990,11 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:316",
+        "main.py:321",
         "player_lost.py:64"
       ],
       "refCount": 2,
-      "line": 417
+      "line": 425
     },
     {
       "key": "PLAYER_LOST_RECOVER_HOOK",
@@ -10948,12 +11030,12 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:315",
-        "main.py:625",
+        "main.py:320",
+        "main.py:631",
         "player_lost.py:191"
       ],
       "refCount": 3,
-      "line": 418
+      "line": 426
     },
     {
       "key": "INFERENCE_INTERVAL",
@@ -10988,7 +11070,7 @@
         "main.py:82"
       ],
       "refCount": 1,
-      "line": 421
+      "line": 429
     },
     {
       "key": "MAX_FPS",
@@ -11023,7 +11105,7 @@
         "main.py:82"
       ],
       "refCount": 1,
-      "line": 422
+      "line": 430
     },
     {
       "key": "DEBUG_MODE",
@@ -11058,7 +11140,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 423
+      "line": 431
     },
     {
       "key": "SHOW_WINDOW",
@@ -11093,7 +11175,7 @@
         "main.py:82"
       ],
       "refCount": 1,
-      "line": 424
+      "line": 432
     },
     {
       "key": "LOG_DIR",
@@ -11128,7 +11210,7 @@
         "main.py:82"
       ],
       "refCount": 1,
-      "line": 425
+      "line": 433
     },
     {
       "key": "LOG_LEVEL",
@@ -11169,7 +11251,7 @@
         "main.py:82"
       ],
       "refCount": 1,
-      "line": 426
+      "line": 434
     },
     {
       "key": "DEBUG_HUD",
@@ -11201,11 +11283,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:307",
-        "main.py:850"
+        "main.py:312",
+        "main.py:875"
       ],
       "refCount": 2,
-      "line": 429
+      "line": 437
     },
     {
       "key": "DEBUG_SAVE_DIR",
@@ -11241,11 +11323,11 @@
       },
       "refs": [
         "calib_image.py:165",
-        "main.py:722",
-        "main.py:724"
+        "main.py:728",
+        "main.py:730"
       ],
       "refCount": 3,
-      "line": 430
+      "line": 438
     },
     {
       "key": "DEBUG_SAVE_INTERVAL_SEC",
@@ -11280,12 +11362,12 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:308",
-        "main.py:717",
-        "main.py:1800"
+        "main.py:313",
+        "main.py:723",
+        "main.py:1885"
       ],
       "refCount": 3,
-      "line": 431
+      "line": 439
     },
     {
       "key": "CALIB_LOG_INTERVAL_SEC",
@@ -11320,10 +11402,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1715"
+        "main.py:1800"
       ],
       "refCount": 1,
-      "line": 432
+      "line": 440
     },
     {
       "key": "HP_BAR_REGION",
@@ -11367,7 +11449,7 @@
         "ui_detector.py:7"
       ],
       "refCount": 2,
-      "line": 435
+      "line": 443
     },
     {
       "key": "MP_BAR_REGION",
@@ -11410,7 +11492,7 @@
         "ui_detector.py:7"
       ],
       "refCount": 1,
-      "line": 436
+      "line": 444
     },
     {
       "key": "BAR_BASE_SIZE",
@@ -11451,7 +11533,7 @@
         "ui_detector.py:7"
       ],
       "refCount": 4,
-      "line": 437
+      "line": 445
     },
     {
       "key": "HP_THRESHOLD",
@@ -11490,7 +11572,7 @@
         "ui_detector.py:7"
       ],
       "refCount": 2,
-      "line": 438
+      "line": 446
     },
     {
       "key": "MP_THRESHOLD",
@@ -11526,7 +11608,7 @@
         "ui_detector.py:7"
       ],
       "refCount": 2,
-      "line": 439
+      "line": 447
     },
     {
       "key": "HEAL_COOLDOWN",
@@ -11561,7 +11643,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 440
+      "line": 448
     },
     {
       "key": "POTION_MIN_VALID",
@@ -11596,7 +11678,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 441
+      "line": 449
     },
     {
       "key": "DASH_ENABLED",
@@ -11632,10 +11714,10 @@
       },
       "refs": [
         "dash.py:46",
-        "preflight.py:434"
+        "preflight.py:440"
       ],
       "refCount": 2,
-      "line": 448
+      "line": 456
     },
     {
       "key": "KEY_DASH",
@@ -11756,7 +11838,7 @@
         "dash.py:163"
       ],
       "refCount": 5,
-      "line": 449
+      "line": 457
     },
     {
       "key": "DASH_COOLDOWN_SEC",
@@ -11793,7 +11875,7 @@
         "dash.py:106"
       ],
       "refCount": 3,
-      "line": 450
+      "line": 458
     },
     {
       "key": "DASH_MIN_DISTANCE",
@@ -11830,7 +11912,7 @@
         "dash.py:90"
       ],
       "refCount": 3,
-      "line": 451
+      "line": 459
     },
     {
       "key": "DASH_BRAKE_DISTANCE",
@@ -11866,7 +11948,7 @@
         "dash.py:87"
       ],
       "refCount": 2,
-      "line": 452
+      "line": 460
     },
     {
       "key": "DASH_ALLOW_DOUBLE",
@@ -11903,7 +11985,7 @@
         "dash.py:155"
       ],
       "refCount": 3,
-      "line": 453
+      "line": 461
     },
     {
       "key": "DASH_DOUBLE_GAP_SEC",
@@ -11938,7 +12020,7 @@
         "dash.py:147"
       ],
       "refCount": 1,
-      "line": 454
+      "line": 462
     },
     {
       "key": "DASH_MAX_CONSECUTIVE",
@@ -11975,7 +12057,7 @@
         "dash.py:105"
       ],
       "refCount": 3,
-      "line": 455
+      "line": 463
     },
     {
       "key": "DASH_CHAIN_RESET_SEC",
@@ -12010,7 +12092,7 @@
         "dash.py:102"
       ],
       "refCount": 1,
-      "line": 456
+      "line": 464
     },
     {
       "key": "DASH_KEY_GAP_SEC",
@@ -12045,7 +12127,7 @@
         "dash.py:112"
       ],
       "refCount": 1,
-      "line": 457
+      "line": 465
     },
     {
       "key": "LOGIN_GUARD_ENABLED",
@@ -12078,10 +12160,10 @@
       },
       "refs": [
         "login_guard.py:75",
-        "preflight.py:396"
+        "preflight.py:402"
       ],
       "refCount": 2,
-      "line": 460
+      "line": 468
     },
     {
       "key": "LOGIN_GUARD_ROI",
@@ -12117,10 +12199,10 @@
       },
       "refs": [
         "login_guard.py:45",
-        "preflight.py:397"
+        "preflight.py:403"
       ],
       "refCount": 2,
-      "line": 461
+      "line": 469
     },
     {
       "key": "LOGIN_GUARD_TEMPLATE_PATH",
@@ -12156,10 +12238,10 @@
       },
       "refs": [
         "login_guard.py:46",
-        "preflight.py:398"
+        "preflight.py:404"
       ],
       "refCount": 2,
-      "line": 462
+      "line": 470
     },
     {
       "key": "LOGIN_GUARD_TEMPLATE_THRESHOLD",
@@ -12194,7 +12276,7 @@
         "login_guard.py:198"
       ],
       "refCount": 1,
-      "line": 463
+      "line": 471
     },
     {
       "key": "LOGIN_GUARD_HSV_LOW",
@@ -12236,7 +12318,7 @@
         "login_guard.py:48"
       ],
       "refCount": 1,
-      "line": 466
+      "line": 474
     },
     {
       "key": "LOGIN_GUARD_HSV_HIGH",
@@ -12278,7 +12360,7 @@
         "login_guard.py:49"
       ],
       "refCount": 1,
-      "line": 467
+      "line": 475
     },
     {
       "key": "LOGIN_GUARD_MIN_RATIO",
@@ -12313,7 +12395,7 @@
         "login_guard.py:50"
       ],
       "refCount": 1,
-      "line": 468
+      "line": 476
     },
     {
       "key": "LOGIN_GUARD_CONFIRM_FRAMES",
@@ -12348,7 +12430,7 @@
         "login_guard.py:52"
       ],
       "refCount": 1,
-      "line": 469
+      "line": 477
     },
     {
       "key": "LOGIN_GUARD_CLEAR_FRAMES",
@@ -12383,7 +12465,7 @@
         "login_guard.py:54"
       ],
       "refCount": 1,
-      "line": 470
+      "line": 478
     },
     {
       "key": "LOGIN_GUARD_ACTION",
@@ -12419,10 +12501,10 @@
       },
       "refs": [
         "login_guard.py:56",
-        "main.py:360"
+        "main.py:366"
       ],
       "refCount": 2,
-      "line": 471
+      "line": 479
     },
     {
       "key": "PREFLIGHT_STRICT",
@@ -12458,10 +12540,10 @@
       },
       "refs": [
         "preflight.py:202",
-        "preflight.py:455"
+        "preflight.py:461"
       ],
       "refCount": 2,
-      "line": 476
+      "line": 484
     },
     {
       "key": "LOW_HP_FALLBACK_ENABLED",
@@ -12494,11 +12576,11 @@
       },
       "refs": [
         "low_hp_guard.py:45",
-        "preflight.py:383",
-        "preflight.py:419"
+        "preflight.py:389",
+        "preflight.py:425"
       ],
       "refCount": 3,
-      "line": 479
+      "line": 487
     },
     {
       "key": "LOW_HP_SAFE_THRESHOLD",
@@ -12531,10 +12613,10 @@
       },
       "refs": [
         "low_hp_guard.py:90",
-        "main.py:363"
+        "main.py:369"
       ],
       "refCount": 2,
-      "line": 480
+      "line": 488
     },
     {
       "key": "LOW_HP_FAIL_WINDOW_SEC",
@@ -12568,10 +12650,10 @@
       "refs": [
         "low_hp_guard.py:57",
         "low_hp_guard.py:114",
-        "main.py:364"
+        "main.py:370"
       ],
       "refCount": 3,
-      "line": 481
+      "line": 489
     },
     {
       "key": "LOW_HP_FAIL_MAX_TRIGGERS",
@@ -12604,10 +12686,10 @@
       },
       "refs": [
         "low_hp_guard.py:101",
-        "main.py:365"
+        "main.py:371"
       ],
       "refCount": 2,
-      "line": 482
+      "line": 490
     },
     {
       "key": "LOW_HP_FALLBACK_ACTION",
@@ -12643,11 +12725,11 @@
       },
       "refs": [
         "low_hp_guard.py:107",
-        "main.py:366",
-        "preflight.py:381"
+        "main.py:372",
+        "preflight.py:387"
       ],
       "refCount": 3,
-      "line": 483
+      "line": 491
     }
   ],
   "constraints": [

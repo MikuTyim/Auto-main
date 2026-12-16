@@ -79,6 +79,8 @@ _SPEC = {
     "CROWD_ACTION": ("choice", ("pause", "avoid", "alert")),
     "CROWD_ESCALATE_ACTION": ("choice", ("pause", "exit")),
     "PLATFORM_LAYER_SOURCE": ("choice", ("auto", "screen", "minimap")),
+    "MAP_TOPOLOGY_REF_SIZE": ("list", 0, 4096),
+    "STUCK_ENGAGED_ATTACK_SEC": ("float", 0.0, 10.0),
     # 第八阶段：三项挂机增强（默认关闭，这里只补范围/取值校验）
     "DASH_COOLDOWN_SEC": ("float", 0.0, 60.0),
     "DASH_MIN_DISTANCE": ("float", 0.0, 2000.0),

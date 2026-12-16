@@ -4476,6 +4476,432 @@ def test_channel_start_rejects_concurrent_sequence():
         logger.setLevel(old_level)
 
 
+# ───────────────── 第二步：拓扑 / FSM / 看门狗 P0+P1 ─────────────────
+
+def _step_fsm(topo, band=1001, path=None, goal=None):
+    """造一个“换台进行中”的 FSM：路径/层基准/超时手动摆好，只测执行。"""
+    clock = FakeClock(0.0)
+    c, events = make_controller(clock, stub_press=True)
+    _fresh_controller(c)
+    fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+    fsm.topology = topo
+    fsm.state = "switch"
+    fsm._path = list(path or [])
+    fsm._path_goal = goal
+    fsm._switch_until = 99.0
+    fsm._switch_from_layer = band
+    fsm._switch_from_feet_y = 400.0
+    fsm._switch_from_layer_source = "minimap"
+    return fsm, c, events, clock
+
+
+def _multi_topo():
+    return parse_topology({
+        "platforms": [
+            {"platform_id": 1, "y_band": 1001, "x_min": 100, "x_max": 1200},
+            {"platform_id": 2, "y_band": 1004, "x_min": 50, "x_max": 1300},
+            {"platform_id": 3, "y_band": 1007, "x_min": 200, "x_max": 1100}],
+        "edges": [
+            {"from": 1, "to": 2, "type": "ladder", "x": 900},
+            {"from": 2, "to": 3, "type": "drop", "x_min": 900, "x_max": 1020},
+            {"from": 3, "to": 2, "type": "jump", "x": 980}]})
+
+
+def test_watchdog_combat_gate():
+    print("\n【55】看门狗战斗门禁：站桩不判卡死 / 无目标静止仍判 / 巡逻方向脱困")
+    player = det("Player", 500, 400, 50, 80, 0.9, 4)
+    point = (10.0, 20.0)
+
+    clock = FakeClock(0.0)
+    c, _events = make_controller(clock, stub_press=True)
+    _fresh_controller(c)
+    fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+    for t in (0.0, 1.0, 3.0, 5.6):
+        fsm.update(player, [mob_at(520)], [], now=t, frame_width=1366,
+                   minimap_point=point, minimap_valid=True)
+    check("有目标站桩超过 STUCK_NO_MOVE_SEC 不判卡死",
+          not fsm.state.startswith("stuck") and fsm.watchdog.escapes == [],
+          f"{fsm.state} {fsm.watchdog.escapes}")
+    check("站桩期间没有触发脱困", fsm.last_stuck is None, fsm.last_stuck)
+
+    clock2 = FakeClock(0.0)
+    c2, _e2 = make_controller(clock2, stub_press=True)
+    _fresh_controller(c2)
+    fsm2 = CombatFSM(c2, clock=clock2, rng=random.Random(0))
+    for t in (0.0, 5.6):
+        fsm2.update(player, [], [], now=t, frame_width=1366,
+                    minimap_point=point, minimap_valid=True)
+    check("无目标静止仍判卡死（语义不放宽）",
+          fsm2.state == "stuck_escape", fsm2.state)
+
+    clock3 = FakeClock(0.0)
+    c3, _e3 = make_controller(clock3, stub_press=True)
+    _fresh_controller(c3)
+    fsm3 = CombatFSM(c3, clock=clock3, rng=random.Random(0))
+    fsm3._patrol_dir = "right"
+    c3.held_dir = None
+    fsm3._on_stuck(1.0, {"reason": "测试", "severity": "soft"})
+    check("held_dir 为空时按巡逻方向反向微移",
+          c3.held_dir == "left", f"{c3.held_dir}")
+
+    check("看门狗 engaged=True 时只对齐锚点",
+          StuckWatchdog().update(0.0, point, engaged=True)["stuck"] is False)
+    # 红线：engaged 只压“无位移”这一条，爬梯/换台失败必须照旧报卡死
+    check("engaged=True 不抑制爬梯连续失败",
+          StuckWatchdog().update(
+              0.0, point, engaged=True,
+              ladder_failures=int(cfg.STUCK_LADDER_FAIL_LIMIT))["stuck"] is True)
+
+    # 门禁本身的边界：近目标（已在停止半径内）= 站桩；远目标 = 想走走不动
+    near = det("Player", 500, 400, 50, 80, 0.9, 4)
+    clock4 = FakeClock(100.0)
+    c4, _e4 = make_controller(clock4, stub_press=True)
+    _fresh_controller(c4)
+    fsm4 = CombatFSM(c4, clock=clock4, rng=random.Random(0))
+    fsm4.update(near, [mob_at(520)], [], now=100.0, frame_width=1366,
+                minimap_point=point, minimap_valid=True)
+    check("目标在停止半径内 → engaged=True", fsm4._in_combat_window(100.0),
+          fsm4.target_dist)
+
+    clock5 = FakeClock(100.0)
+    c5, _e5 = make_controller(clock5, stub_press=True)
+    _fresh_controller(c5)
+    fsm5 = CombatFSM(c5, clock=clock5, rng=random.Random(0))
+    fsm5.update(near, [mob_at(1200, feet=430)], [], now=100.0,
+                frame_width=1366, minimap_point=point, minimap_valid=True)
+    check("目标拉远 → engaged=False（不被“有目标”豁免）",
+          fsm5._in_combat_window(100.0) is False, fsm5.target_dist)
+
+    # 目标一直在但走不过去：小地图不动超过阈值仍要判卡死
+    clock6 = FakeClock(0.0)
+    c6, _e6 = make_controller(clock6, stub_press=True)
+    _fresh_controller(c6)
+    fsm6 = CombatFSM(c6, clock=clock6, rng=random.Random(0))
+    far = mob_at(1200, feet=430)
+    for t in (0.0, 2.0, 4.0, 6.0):
+        fsm6.update(near, [far], [], now=t, frame_width=1366,
+                    minimap_point=point, minimap_valid=True)
+    check("有目标但走不动仍判卡死", fsm6.state == "stuck_escape"
+          and fsm6.watchdog.escapes, f"{fsm6.state} {fsm6.watchdog.escapes}")
+
+
+def test_topology_frame_validation():
+    print("\n【56】拓扑坐标校验 / 示例拒载 / reload 不兜底 / layer_hit")
+    old = cfg.PLATFORM_LAYER_SOURCE
+    cfg.PLATFORM_LAYER_SOURCE = "screen"
+    try:
+        bad_band = parse_topology({"platforms": [
+            {"platform_id": 1, "y_band": 1004, "x_min": 0, "x_max": 500}]})
+        check("screen 模式下填小地图 y_band → 明确报错且不激活",
+              not bad_band.active
+              and any("拓扑在该分层模式下不可用" in e
+                      for e in bad_band.errors), bad_band.errors)
+
+        dup = parse_topology({"platforms": [
+            {"platform_id": 1, "y_band": 3, "x_min": 0, "x_max": 500},
+            {"platform_id": 2, "y_band": 3, "x_min": 200, "x_max": 800}]})
+        check("同 y_band 且 x 重叠 → 无法消歧，不激活",
+              not dup.active and any("重复" in e for e in dup.errors),
+              dup.errors)
+
+        edge_bad = parse_topology({
+            "platforms": [
+                {"platform_id": 1, "y_band": 3, "x_min": 0, "x_max": 500},
+                {"platform_id": 2, "y_band": 5, "x_min": 600, "x_max": 900}],
+            "edges": [{"from": 1, "to": 2, "type": "ladder", "x": 800}]})
+        check("edge.x 越出 from 平台 → 明确报错且不激活",
+              not edge_bad.active
+              and any("x_min~x_max" in e for e in edge_bad.errors),
+              edge_bad.errors)
+
+        self_loop = parse_topology({
+            "platforms": [
+                {"platform_id": 1, "y_band": 3, "x_min": 0, "x_max": 500}],
+            "edges": [{"from": 1, "to": 1, "type": "ladder", "x": 100}]})
+        check("自环被丢弃并记录，但单平台仍可用",
+              self_loop.active and len(self_loop.edges) == 0
+              and any("自环" in e for e in self_loop.errors),
+              self_loop.errors)
+    finally:
+        cfg.PLATFORM_LAYER_SOURCE = old
+
+    demo = parse_topology({
+        "platforms": [
+            {"platform_id": 1, "y_band": 1001, "x_min": 0, "x_max": 1000},
+            {"platform_id": 2, "y_band": 1004, "x_min": 0, "x_max": 1200}],
+        "edges": [{"from": 1, "to": 2, "type": "ladder", "x": 900}]})
+    hit_text = "\n".join(build_diagnose_lines(
+        layer_source="minimap", layer_band=1004, topology=demo,
+        extra={"feet_y": "400", "x": 500}))
+    check("诊断行含 layer_hit 平台 id", "layer_hit=2" in hit_text, hit_text)
+    miss_text = "\n".join(build_diagnose_lines(
+        layer_source="minimap", layer_band=1088, topology=demo,
+        extra={"feet_y": "400", "x": 500}))
+    check("y_band 填错时 layer_hit=none", "layer_hit=none" in miss_text,
+          miss_text)
+
+    import shutil
+    import tempfile
+    from src import preflight
+    sample_dir = tempfile.mkdtemp(prefix="auto_sample_")
+    shutil.copyfile("map_data/topologies/example_map.json",
+                    os.path.join(sample_dir, "example_map.json"))
+    manager = TopologyManager(sample_dir)
+    check("示例拓扑被 load() 拒绝",
+          manager.load("example_map") is None and manager.current == ""
+          and any("示例" in e for e in manager.errors), manager.errors[-2:])
+    check("示例目录 reload() 不再兜底 names[0]",
+          manager.reload()[0] is None, manager.reload()[1])
+
+    report = preflight.Report()
+    preflight._check_topology(report, sample_dir)
+    check("preflight 把示例标成 WARN（不可用于挂机，不误报可用）",
+          not report.has_fail
+          and any("示例" in line for line in report.warn_lines()),
+          report.lines())
+
+    real_dir = tempfile.mkdtemp(prefix="auto_reload_")
+    shutil.copyfile("map_data/topologies/example_map.json",
+                    os.path.join(real_dir, "example_map.json"))
+    with open(os.path.join(real_dir, "real.json"), "w",
+              encoding="utf-8") as fh:
+        fh.write('{"platforms": [{"platform_id": 1, "y_band": 1001, '
+                 '"x_min": 0, "x_max": 900}]}')
+    manager2 = TopologyManager(real_dir)
+    check("可加载真实拓扑", manager2.load("real") is not None,
+          manager2.errors[-2:])
+    # 首次加载（previous 为空）兜底时也只能选中合法拓扑：示例在前也会被跳过
+    manager3 = TopologyManager(real_dir)
+    first_topo, first_msg = manager3.reload()
+    check("首次加载只挑合法拓扑（跳过示例）",
+          first_topo is not None and manager3.current == "real"
+          and "首次加载 real" in first_msg, first_msg)
+    os.remove(os.path.join(real_dir, "real.json"))
+    topo_after, message2 = manager2.reload()
+    check("原拓扑消失后 reload 不兜底其它文件",
+          topo_after is None and "未自动" in message2, message2)
+
+
+def test_node_for_x_disambiguation():
+    print("\n【57】同 y_band 双平台：按 x 选边界 / 选不出降级不做保护")
+    topo = parse_topology({"platforms": [
+        {"platform_id": 1, "y_band": 1004, "x_min": 0, "x_max": 300},
+        {"platform_id": 2, "y_band": 1004, "x_min": 700, "x_max": 1300}]})
+    check("双平台同层仍视为合法拓扑", topo.active and not topo.errors,
+          topo.errors)
+    check("x=100 命中平台 1", topo.node_for(1004, x=100).platform_id == 1)
+    check("x=1000 命中平台 2", topo.node_for(1004, x=1000).platform_id == 2)
+    check("x 落在两段之间无法消歧 → None",
+          topo.node_for(1004, x=500) is None)
+
+    clock = FakeClock(0.0)
+    c, _ = make_controller(clock, stub_press=True)
+    _fresh_controller(c)
+    fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+    fsm.topology = topo
+    fsm.update(det("Player", 1000, 400, 50, 80, 0.9, 4), [], [], now=0.0,
+               frame_width=1366, layer_band=1004, layer_source="minimap")
+    check("x=1000 用平台 2 的边界（不是平台 1 的 40~260）",
+          fsm.x_bounds == (740.0, 1260.0), fsm.x_bounds)
+    fsm.update(det("Player", 500, 400, 50, 80, 0.9, 4), [], [], now=0.1,
+               frame_width=1366, layer_band=1004, layer_source="minimap")
+    check("选不出平台时降级不做边界保护", fsm.x_bounds is None, fsm.x_bounds)
+
+
+def test_switch_step_execution():
+    print("\n【58】换台段执行：ladder → drop（按住下+点跳）→ jump / 多段 pop / 超时重规划")
+    topo = _multi_topo()
+    player = det("Player", 900, 400, 50, 80, 0.9, 4)
+
+    steps = topo.plan(1, 3)
+    check("1→3 最短路是爬梯再下跳",
+          [s["action"] for s in steps] == ["ladder", "drop"], steps)
+    fsm, c, events, _clock = _step_fsm(topo, band=1001, path=steps, goal=3)
+    fsm.update(player, [], [], now=0.1, frame_width=1366,
+               layer_band=1001, layer_source="minimap")
+    check("到梯子 x 按抓梯", presses(events, cfg.KEY_LADDER_GRAB) == 1, events)
+    fsm.update(player, [], [], now=0.2, frame_width=1366,
+               layer_band=1005, layer_source="minimap")
+    check("层 key 抖动（1005≠目标段 1004）不 pop 段",
+          len(fsm._path) == 2 and fsm.state == "switch", fsm._path)
+    fsm.update(player, [], [], now=0.3, frame_width=1366,
+               layer_band=1004, layer_source="minimap")
+    check("到达本段目标层后 pop(0) 只剩下一段",
+          [s["action"] for s in fsm._path] == ["drop"], fsm._path)
+
+    near = det("Player", 960, 400, 50, 80, 0.9, 4)
+    action = fsm.update(near, [], [], now=0.4, frame_width=1366,
+                        layer_band=1004, layer_source="minimap")
+    check("下跳区执行「按住下」", c.down_jump_active()
+          and ("down", cfg.KEY_DOWN) in events, f"{action} {events}")
+    fsm.update(near, [], [], now=0.4 + float(cfg.DOWN_JUMP_HOLD_SEC) + 0.02,
+               frame_width=1366, layer_band=1004, layer_source="minimap")
+    check("按住到时后点跳", presses(events, cfg.KEY_JUMP) == 1, events)
+    fsm.update(near, [], [], now=1.0, frame_width=1366,
+               layer_band=1007, layer_source="minimap")
+    check("下跳换层后完成换台并松掉下键",
+          fsm.state != "switch" and fsm._path == []
+          and ("up", cfg.KEY_DOWN) in events,
+          f"{fsm.state} {events[-4:]}")
+
+    jump_steps = topo.plan(3, 2)
+    fsm2, c2, ev2, _c2 = _step_fsm(topo, band=1007, path=jump_steps, goal=2)
+    jump_point = det("Player", 980, 400, 50, 80, 0.9, 4)
+    fsm2.update(jump_point, [], [], now=0.1, frame_width=1366,
+                layer_band=1007, layer_source="minimap")
+    check("跳跃点起跳", presses(ev2, cfg.KEY_JUMP) == 1, ev2)
+    fsm2.update(jump_point, [], [], now=0.2, frame_width=1366,
+                layer_band=1007, layer_source="minimap")
+    check("起跳后等待换层，不连按跳跃", presses(ev2, cfg.KEY_JUMP) == 1, ev2)
+    fsm2.update(jump_point, [], [], now=0.4, frame_width=1366,
+                layer_band=1004, layer_source="minimap")
+    check("跳跃换层后结束换台",
+          fsm2.state != "switch" and fsm2._path == [], fsm2.state)
+
+    # 同 y_band、x 不相交的两段路（校验期合法的用法）之间的换位：层 key 全程不变，
+    # 到达判据只能靠 x，否则第一帧就把没走的段 pop 掉。
+    same_band = parse_topology({"platforms": [
+        {"platform_id": 1, "y_band": 1004, "x_min": 0, "x_max": 300},
+        {"platform_id": 2, "y_band": 1004, "x_min": 700, "x_max": 1300}],
+        "edges": [{"from": 1, "to": 2, "type": "jump", "x": 280}]})
+    fsm5, _c5, _ev5, _clk5 = _step_fsm(
+        same_band, band=1004, path=same_band.plan(1, 2), goal=2)
+    fsm5.update(det("Player", 150, 400, 50, 80, 0.9, 4), [], [], now=0.1,
+                frame_width=1366, layer_band=1004, layer_source="minimap")
+    check("同 y_band 换位：没进目标平台 x 区间不算到",
+          fsm5.state == "switch" and len(fsm5._path) == 1, fsm5._path)
+    fsm5.update(det("Player", 900, 400, 50, 80, 0.9, 4), [], [], now=0.2,
+                frame_width=1366, layer_band=1004, layer_source="minimap")
+    check("同 y_band 换位：走进目标平台后完成",
+          fsm5.state != "switch" and fsm5._path == [], fsm5.state)
+
+    climb_topo = parse_topology({
+        "platforms": [
+            {"platform_id": 1, "y_band": 1001, "x_min": 100, "x_max": 1200},
+            {"platform_id": 3, "y_band": 1007, "x_min": 200, "x_max": 1100}],
+        "edges": [{"from": 1, "to": 3, "type": "ladder", "x": 640}]})
+    fsm3, _c3, _e3, _c3 = _step_fsm(
+        climb_topo, band=1001, path=climb_topo.plan(1, 3), goal=3)
+    fsm3.update(det("Player", 640, 400, 50, 80, 0.9, 4), [], [], now=0.1,
+                frame_width=1366, layer_band=1001, layer_source="minimap")
+    fsm3.update(det("Player", 640, 400, 50, 80, 0.9, 4), [], [], now=0.3,
+                frame_width=1366, layer_band=1003, layer_source="minimap")
+    check("跨两层梯子中途层 key 抖动不误判完成",
+          fsm3.state == "switch" and len(fsm3._path) == 1, fsm3._path)
+    fsm3.update(det("Player", 640, 300, 50, 80, 0.9, 4), [], [], now=0.5,
+                frame_width=1366, layer_band=1007, layer_source="minimap")
+    check("跨两层梯子到目标层才完成",
+          fsm3.state != "switch" and fsm3._path == [], fsm3.state)
+
+    replan_topo = parse_topology({
+        "platforms": [
+            {"platform_id": 1, "y_band": 1001, "x_min": 100, "x_max": 1200},
+            {"platform_id": 2, "y_band": 1004, "x_min": 50, "x_max": 1300},
+            {"platform_id": 3, "y_band": 1007, "x_min": 200, "x_max": 1100}],
+        "edges": [
+            {"from": 1, "to": 2, "type": "ladder", "x": 900},
+            {"from": 1, "to": 3, "type": "jump", "x": 300}]})
+    fsm4, _c4, _e4, _c4 = _step_fsm(
+        replan_topo, band=1001, path=replan_topo.plan(1, 2), goal=2)
+    fsm4._step_until = 0.05
+    fsm4.update(det("Player", 400, 400, 50, 80, 0.9, 4), [], [], now=0.1,
+                frame_width=1366, layer_band=1001, layer_source="minimap")
+    check("单段超时把受阻平台写进 _blocked_goals",
+          2 in fsm4._blocked_goals, fsm4._blocked_goals)
+    check("受阻后重规划到另一个目标平台",
+          fsm4._path_goal == 3 and fsm4._path
+          and fsm4._path[0]["action"] == "jump",
+          f"{fsm4._path_goal} {fsm4._path}")
+    check("受阻计数单独递增", fsm4.path_cache_breaks["blocked"] == 1,
+          fsm4.path_cache_breaks)
+
+
+def test_switch_reset_and_pause_bounds():
+    print("\n【59】换图复位 resolver/冷却 / 暂停边界刷新 / 路径计数分类")
+    topo = _multi_topo()
+
+    class _Resolver:
+        def __init__(self):
+            self.calls = 0
+
+        def reset(self):
+            self.calls += 1
+
+    clock = FakeClock(0.0)
+    c, _events = make_controller(clock, stub_press=True)
+    _fresh_controller(c)
+    fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+    fsm.topology = topo
+    fsm._switch_cooldown_until = 99.0
+    fsm._replan_at = 88.0
+    resolver = _Resolver()
+    fsm.reset_after_map_change(0.0, topo, resolver=resolver)
+    check("换图复位调用 resolver.reset()", resolver.calls == 1, resolver.calls)
+    check("换图清空换台冷却与重规划时刻",
+          fsm._switch_cooldown_until == 0.0 and fsm._replan_at == 0.0,
+          f"{fsm._switch_cooldown_until}/{fsm._replan_at}")
+
+    player = det("Player", 500, 400, 50, 80, 0.9, 4)
+    counter_fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+    counter_fsm.topology = topo
+    counter_fsm.reset_after_map_change(1.0, topo)      # plan +1
+    counter_fsm._path = [{"action": "ladder", "x": 900.0, "x_min": 0.0,
+                          "x_max": 0.0, "to": 2}]
+    counter_fsm._path_goal = 2
+    counter_fsm._on_step_timeout(2.0, player)          # blocked +1
+    counter_fsm._switch_until = 2.0
+    counter_fsm._switch_active(3.0, player)            # timeout +1
+    counter_fsm._on_stuck(4.0, {"severity": "soft", "reason": "测试"})  # stuck +1
+    check("四类路径清空计数各自递增",
+          counter_fsm.path_cache_breaks == {"plan": 1, "blocked": 1,
+                                            "timeout": 1, "stuck": 1},
+          counter_fsm.path_cache_breaks)
+    check("总计数等于四类之和", counter_fsm.path_cache_clears == 4,
+          counter_fsm.path_cache_clears)
+
+    main_mod, error = _import_main_for_test()
+    if main_mod is None:
+        check("可导入 src.main 验证暂停边界刷新", False, error)
+        return
+    # 主程序那一层：换图入口必须把 LayerResolver 真传下去（不是只测 FSM 接口）
+    app_r = _make_main_stub(main_mod, fsm, c, TopologyManager("."))
+    app_resolver = _Resolver()
+    app_r.layer = app_resolver
+    app_r._reset_after_map_change(0.0, topo)
+    check("主程序换图入口调用 layer.reset()", app_resolver.calls == 1,
+          app_resolver.calls)
+    edge_topo = parse_topology({"platforms": [
+        {"platform_id": 1, "y_band": 1004, "x_min": 300, "x_max": 1000}]})
+    fsm5 = CombatFSM(c, clock=clock, rng=random.Random(0))
+    fsm5.topology = edge_topo
+    fsm5.layer_band = 1004
+    fsm5.layer_source = "minimap"
+    fsm5.x_bounds = (0.0, 100.0)        # 上一个平台留下的旧边界
+    app = _make_main_stub(main_mod, fsm5, c, TopologyManager("."))
+    app._pause_keys_released = False
+    app.anomaly = types.SimpleNamespace(paused=False)
+    app.crowd_guard = types.SimpleNamespace(
+        action="avoid", pause_requested=True,
+        avoid_direction=lambda player, others, width: "right")
+    app._pause_step(0.0, det("Player", 960, 400, 50, 80, 0.9, 4), [], 1366)
+    check("暂停时按当前平台刷新边界",
+          fsm5.x_bounds == (340.0, 960.0), fsm5.x_bounds)
+    check("暂停避让用新边界折返", c.held_dir == "left", c.held_dir)
+
+    app2 = _make_main_stub(main_mod, fsm5, c,
+                           TopologyManager("."))
+    app2._pause_keys_released = False
+    app2.anomaly = types.SimpleNamespace(paused=False)
+    app2.crowd_guard = types.SimpleNamespace(
+        action="avoid", pause_requested=True,
+        avoid_direction=lambda player, others, width: "left")
+    fsm5.layer_band = 1088             # 拓扑里没有该层 → 不做保护
+    app2._pause_step(0.0, det("Player", 100, 400, 50, 80, 0.9, 4), [], 1366)
+    check("暂停时节点未命中则不做边界保护", fsm5.x_bounds is None,
+          fsm5.x_bounds)
+    check("没有边界保护时保持原避让方向", c.held_dir == "left", c.held_dir)
+
+
 def main():
     test_parse_excludes_player()
     test_select_player()
@@ -4545,6 +4971,11 @@ def main():
     test_preflight_after_model()
     test_skip_preflight_flag()
     test_channel_start_rejects_concurrent_sequence()
+    test_watchdog_combat_gate()
+    test_topology_frame_validation()
+    test_node_for_x_disambiguation()
+    test_switch_step_execution()
+    test_switch_reset_and_pause_bounds()
     print("-" * 60)
     print(f"通过 {PASS}，失败 {FAIL}，跳过 {SKIP}，待验证 {PENDING}")
     return 0 if FAIL == 0 else 1

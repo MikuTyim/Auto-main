@@ -1,5 +1,6 @@
 {
-  "_comment": "最小示例：把本文件复制成你自己的地图拓扑，再在 config.MAP_TOPOLOGY_PATH 填路径。y_band 必须等于运行时 layer key（小地图分层时看 HUD/标定日志的 layer=1004 这种值；屏幕分层时是 floor(脚底Y/90)）。坐标系为游戏窗口像素（1366x768 基准），所有数值都需要真机标定。",
+  "_comment": "最小示例：把本文件复制成你自己的地图名（去掉 sample），再在 config.MAP_TOPOLOGY_DIR 里按文件名索引。y_band 必须等于运行时 layer key（小地图分层时看 HUD/标定日志的 layer=1004 这种值；屏幕分层时是 floor(脚底Y/90)）。坐标系为游戏窗口像素（1366x768 基准），所有数值都需要真机标定。",
+  "sample": true,
   "map_name": "example",
   "platforms": [
     {"platform_id": 1, "y_band": 1001, "x_min": 120, "x_max": 1180},

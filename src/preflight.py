@@ -270,7 +270,13 @@ def _check_topology(report, directory):
     for name in files:
         path = os.path.join(directory, name)
         topo = load_topology(path=path, data={})
-        if not topo.active:
+        if getattr(topo, "sample", False):
+            # 示例拓扑不可用于挂机：只告警不拒绝启动（默认 PREFLIGHT_STRICT=False
+            # 时仍能进纯分层模式），但绝不能显示成“可用拓扑”。
+            report.add(LEVEL_WARN, f"拓扑文件 {name}",
+                       "这是示例拓扑（sample=true），不可用于挂机",
+                       "复制成自己的地图名并真机标定 y_band/x 后再用")
+        elif not topo.active:
             reason = topo.error_text() or "没有 platforms 字段（不是本项目的拓扑 JSON）"
             report.add(LEVEL_FAIL, f"拓扑文件 {name}", reason,
                        "修正字段（platforms/edges）或把非拓扑 JSON 移出该目录")

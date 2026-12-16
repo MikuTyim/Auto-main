@@ -4,7 +4,7 @@
 
 覆盖：
   · file:// 离线加载，断言不发起任何非 file:// 请求（含控制后端轮询）；
-  · 269 张字段卡 / 36 个分组 / 6 个只读字段 / 36 个属性色卡；
+  · 271 张字段卡 / 36 个分组 / 6 个只读字段 / 36 个属性色卡；
   · 开关、数字、区间、区域、Buff 列表等控件；
   · 可编辑 / 已修改 / 启动时读取 / 需重启 / 有风险 / 只读筛选与搜索；
   · 默认值与当前值、单项/全部重置、越界校验禁止导出；
@@ -38,9 +38,9 @@ DEFAULT_ARTIFACTS = ROOT / "ci-logs" / "webui-panel"
 VIEWPORT = {"width": 1600, "height": 1000}
 # 与 tools/gen_config_webui.py 生成物保持同步：字段总数 / 可编辑数（非 locked 且非 readonly）
 # / 启动时读取数（apply.mode=hot）。
-EXPECTED_FIELDS = 269
-EXPECTED_EDITABLE = 245
-EXPECTED_HOT = 186
+EXPECTED_FIELDS = 271
+EXPECTED_EDITABLE = 247
+EXPECTED_HOT = 188
 
 
 def _safe_name(name: str, limit: int = 60) -> str:
