@@ -4,7 +4,7 @@
 
 覆盖：
   · file:// 离线加载，断言不发起任何非 file:// 请求（含控制后端轮询）；
-  · 265 张字段卡 / 36 个分组 / 6 个只读字段 / 36 个属性色卡；
+  · 269 张字段卡 / 36 个分组 / 6 个只读字段 / 36 个属性色卡；
   · 开关、数字、区间、区域、Buff 列表等控件；
   · 可编辑 / 已修改 / 启动时读取 / 需重启 / 有风险 / 只读筛选与搜索；
   · 默认值与当前值、单项/全部重置、越界校验禁止导出；
@@ -36,6 +36,11 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_HTML = ROOT / "webui" / "config_panel.html"
 DEFAULT_ARTIFACTS = ROOT / "ci-logs" / "webui-panel"
 VIEWPORT = {"width": 1600, "height": 1000}
+# 与 tools/gen_config_webui.py 生成物保持同步：字段总数 / 可编辑数（非 locked 且非 readonly）
+# / 启动时读取数（apply.mode=hot）。
+EXPECTED_FIELDS = 269
+EXPECTED_EDITABLE = 245
+EXPECTED_HOT = 186
 
 
 def _safe_name(name: str, limit: int = 60) -> str:
@@ -192,7 +197,8 @@ def run(args) -> int:
 
                 # ── 结构与离线 ─────────────────────────────────────
                 fields = page.locator(".field").count()
-                checker.check("渲染 265 个字段卡片", fields == 265, fields, 265)
+                checker.check(f"渲染 {EXPECTED_FIELDS} 个字段卡片", fields == EXPECTED_FIELDS,
+                              fields, EXPECTED_FIELDS)
 
                 groups = page.locator(".group").count()
                 navs = page.locator("[data-nav]").count()
@@ -241,10 +247,11 @@ def run(args) -> int:
                 sb_export = page.locator("#sbExport").inner_text().strip()
                 checker.check(
                     "状态栏初始汇总正确",
-                    (sb_total, sb_editable, sb_modified, sb_errors) == ("265", "241", "0", "0")
+                    (sb_total, sb_editable, sb_modified, sb_errors)
+                    == (str(EXPECTED_FIELDS), str(EXPECTED_EDITABLE), "0", "0")
                     and "可用" in sb_export,
                     f"{sb_total}/{sb_editable}/{sb_modified}/{sb_errors}/{sb_export}",
-                    "265/241/0/0/可用",
+                    f"{EXPECTED_FIELDS}/{EXPECTED_EDITABLE}/0/0/可用",
                 )
 
                 box = page.locator(".statusbar").bounding_box()
@@ -391,9 +398,12 @@ def run(args) -> int:
                 page.click('[data-chip="risk"]')
                 risk_shown = page.locator(".field").count()
                 page.click('[data-chip="all"]')
-                checker.check("可编辑筛选 241 项", editable_shown == 241, editable_shown, 241)
+                checker.check(f"可编辑筛选 {EXPECTED_EDITABLE} 项",
+                              editable_shown == EXPECTED_EDITABLE,
+                              editable_shown, EXPECTED_EDITABLE)
                 checker.check("只读筛选 6 项", locked_shown == 6, locked_shown, 6)
-                checker.check("启动时读取筛选 182 项", hot_shown == 182, hot_shown, 182)
+                checker.check(f"启动时读取筛选 {EXPECTED_HOT} 项",
+                              hot_shown == EXPECTED_HOT, hot_shown, EXPECTED_HOT)
                 checker.check("需重启筛选 79 项", restart_shown == 79, restart_shown, 79)
                 checker.check("有风险筛选大于 0 项", risk_shown > 0, risk_shown, ">0")
 

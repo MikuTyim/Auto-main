@@ -3,7 +3,7 @@
 """配置面板语义一致性自检（纯离线，不需要浏览器）。
 
 覆盖：
-  · 键集合与 src/config.py 完全相等、无重复、共 265 个，且语义表无漏项；
+  · 键集合与 src/config.py 完全相等、无重复、共 269 个，且语义表无漏项；
   · 控件都在模板白名单内；
   · number / range / size 的上下界与默认值自洽；
   · select / key 的默认值在 options 内（空键位 allowEmpty 例外）；
@@ -39,9 +39,9 @@ SPEC_PATH = ROOT / "src" / "custom_config.py"
 SCHEMA_PATH = ROOT / "webui" / "config_schema.json"
 HTML_PATH = ROOT / "webui" / "config_panel.html"
 
-EXPECTED_FIELDS = 265
+EXPECTED_FIELDS = 269
 EXPECTED_GROUPS = 36
-EXPECTED_SPEC_FIELDS = 85
+EXPECTED_SPEC_FIELDS = 89
 EXPECTED_UNKNOWN = 93
 
 # 评审确认的 7 处冲突：_SPEC 是运行时校验上限，UI 保持更保守/历史值，
@@ -104,17 +104,17 @@ def main() -> int:
     spec = load_spec()
 
     # ── 1. 键集合 ───────────────────────────────────────────────
-    c.check("config.py 解析出 265 个键", len(names) == EXPECTED_FIELDS,
+    c.check(f"config.py 解析出 {EXPECTED_FIELDS} 个键", len(names) == EXPECTED_FIELDS,
             len(names), EXPECTED_FIELDS)
     c.check("config.py 键名无重复", len(names) == len(set(names)),
             f"{len(names)} vs {len(set(names))}", "相等")
-    c.check("schema 字段数等于 265", len(fields) == EXPECTED_FIELDS,
+    c.check(f"schema 字段数等于 {EXPECTED_FIELDS}", len(fields) == EXPECTED_FIELDS,
             len(fields), EXPECTED_FIELDS)
     c.check("schema 键集合与 config.py 完全相等",
             set(field_map) == set(names),
             sorted(set(names) - set(field_map))[:5], "[]")
     missing = [n for n in names if n not in gen.FIELDS]
-    c.check("语义表 0 缺失（265/265）", not missing, missing[:5], "[]")
+    c.check(f"语义表 0 缺失（{EXPECTED_FIELDS}/{EXPECTED_FIELDS}）", not missing, missing[:5], "[]")
 
     # ── 2. 控件白名单 ───────────────────────────────────────────
     bad_control = [(f["key"], f["control"]) for f in fields
@@ -262,10 +262,10 @@ def main() -> int:
             "未找到 changedFields 的 locked/readonly 过滤", "存在")
 
     # ── 9. 语义补全分布 ─────────────────────────────────────────
-    c.check("机械补全 85 条（source=spec）",
+    c.check(f"机械补全 {EXPECTED_SPEC_FIELDS} 条（source=spec）",
             schema["sourceCounts"]["spec"] == EXPECTED_SPEC_FIELDS,
             schema["sourceCounts"]["spec"], EXPECTED_SPEC_FIELDS)
-    c.check("risk=unknown 93 条",
+    c.check(f"risk=unknown {EXPECTED_UNKNOWN} 条",
             schema["riskUnknownCount"] == EXPECTED_UNKNOWN,
             schema["riskUnknownCount"], EXPECTED_UNKNOWN)
     unknown_without_note = [f["key"] for f in fields
@@ -325,7 +325,7 @@ def main() -> int:
     c.check("没有解析出未登记分组",
             all(e["group"] in gen.GROUP_MAP for e in entries),
             [e["group"] for e in entries if e["group"] not in gen.GROUP_MAP][:3], "[]")
-    c.check("分组字段数之和为 265",
+    c.check(f"分组字段数之和为 {EXPECTED_FIELDS}",
             sum(g["fieldCount"] for g in groups) == EXPECTED_FIELDS,
             sum(g["fieldCount"] for g in groups), EXPECTED_FIELDS)
 
@@ -351,8 +351,9 @@ def main() -> int:
         html = HTML_PATH.read_text(encoding="utf-8")
         external = re.findall(r'(?:src|href)\s*=\s*["\']https?://', html, re.I)
         c.check("面板 HTML 无外链引用", not external, external[:3], "[]")
-        c.check("面板 HTML 内嵌 265 个字段的 schema",
-                '"fieldCount":265' in html, "未找到 fieldCount:265", "存在")
+        c.check(f"面板 HTML 内嵌 {EXPECTED_FIELDS} 个字段的 schema",
+                f'"fieldCount":{EXPECTED_FIELDS}' in html,
+                f"未找到 fieldCount:{EXPECTED_FIELDS}", "存在")
 
     total = c.passed + c.failed
     print("-" * 60)
