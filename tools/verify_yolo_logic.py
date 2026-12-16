@@ -83,6 +83,7 @@ from src.utils import is_on_same_platform, select_nearest_monster  # noqa: E402
 
 PASS = 0
 FAIL = 0
+SKIP = 0
 PENDING = 0
 
 
@@ -94,6 +95,13 @@ def check(name, cond, detail=""):
     else:
         FAIL += 1
         print(f"  [FAIL] {name}  {detail}")
+
+
+def skip(name, detail=""):
+    """环境不满足的用例（Windows 专属依赖/驱动/真机截图）：不计通过也不算失败。"""
+    global SKIP
+    SKIP += 1
+    print(f"  [SKIP] {name}  {detail}")
 
 
 def pending(name, detail=""):
@@ -3364,8 +3372,16 @@ def test_map_switch_no_topology():
     import tempfile
     try:
         from src import main as main_mod
+    except ModuleNotFoundError as e:
+        # pywin32（win32gui/win32con/pywintypes）/winsound 只有 Windows 有轮子：
+        # Linux CI 上属于环境不满足，标 skip，不当成回归也不假装通过
+        if sys.platform != "win32" and (e.name or "").startswith(("win32", "pywintypes", "winsound")):
+            skip("可导入 src.main（pywin32/mss 齐全）", f"Windows 专属依赖缺失：{e.name}")
+            return
+        check("可导入 src.main（pywin32/mss 齐全）", False, f"{e}")
+        return
     except Exception as e:                                       # noqa: BLE001
-        # 依赖缺失就是回归（主循环模块必须可导入），不做静默跳过
+        # 其它依赖缺失就是回归（主循环模块必须可导入），不做静默跳过
         check("可导入 src.main（pywin32/mss 齐全）", False, f"{e}")
         return
     old = (cfg.MAP_TOPOLOGY, cfg.MAP_TOPOLOGY_PATH,
@@ -3526,7 +3542,7 @@ def main():
     test_map_switch_no_topology()
     test_foreign_map_json_rejected()
     print("-" * 60)
-    print(f"通过 {PASS}，失败 {FAIL}，待验证 {PENDING}")
+    print(f"通过 {PASS}，失败 {FAIL}，跳过 {SKIP}，待验证 {PENDING}")
     return 0 if FAIL == 0 else 1
 
 
