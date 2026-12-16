@@ -43,7 +43,9 @@ from src.controller import (  # noqa: E402
     GameController, hold_seconds, jitter_seconds,
 )
 from src.detector import (  # noqa: E402
-    Detection, FrameDetections, YoloDetector, resolve_class_ids,
+    LEGACY_CLASS_NAMES, Detection, FrameDetections, YoloDetector,
+    parse_data_yaml_names_text, read_classes_txt, read_data_yaml_names,
+    resolve_class_ids, resolve_name_table, resolve_roles, usable_names,
 )
 from src.hp_bar_detector import (  # noqa: E402
     MonsterHPBarDetector, hp_ratio_from_width, is_dying_ratio, monster_hp_roi,
@@ -4902,6 +4904,473 @@ def test_switch_reset_and_pause_bounds():
     check("没有边界保护时保持原避让方向", c.held_dir == "left", c.held_dir)
 
 
+# ──────────── 通用类别映射（第一步）：换训练集不改代码就能跑 ────────────
+
+def _write_text(path, text, encoding="utf-8"):
+    with open(path, "w", encoding=encoding) as handle:
+        handle.write(text)
+
+
+class _DetectorLogSink:
+    """收集 auto-maple.detector 的日志，断言“说清来源 / 兜底 WARN / 无 ERROR”。"""
+
+    def __init__(self):
+        import logging
+        self.logging = logging
+        self.records = []
+        self.logger = logging.getLogger("auto-maple.detector")
+        sink = self
+
+        class _Handler(logging.Handler):
+            def emit(self, record):
+                sink.records.append(record)
+
+        self.handler = _Handler()
+
+    def __enter__(self):
+        self.old_level = self.logger.level
+        self.old_propagate = self.logger.propagate
+        self.logger.addHandler(self.handler)
+        self.logger.setLevel(self.logging.INFO)
+        # 不向外传播：其它用例会捕获 auto-maple 根 logger，别互相污染
+        self.logger.propagate = False
+        return self
+
+    def __exit__(self, *exc):
+        self.logger.removeHandler(self.handler)
+        self.logger.setLevel(self.old_level)
+        self.logger.propagate = self.old_propagate
+        return False
+
+    def texts(self):
+        return [record.getMessage() for record in self.records]
+
+    def errors(self):
+        return [record.getMessage() for record in self.records
+                if record.levelno >= self.logging.ERROR]
+
+    def warnings(self):
+        return [record.getMessage() for record in self.records
+                if record.levelno >= self.logging.WARNING]
+
+
+def _fake_detector(names=None, boxes=None, model_path="models/fake.pt"):
+    """离线 YoloDetector：注入只带 names + 一次推理结果的假模型。
+
+    走的是和真实加载同一条 __init__（名字表/角色解析/日志），只是不加载权重。
+    """
+    class _FakeYOLO:
+        def __init__(self):
+            self.names = dict(names or {})
+            self.boxes = list(boxes or [])
+
+        def __call__(self, img, **kwargs):
+            return [types.SimpleNamespace(boxes=list(self.boxes))]
+
+    return YoloDetector(model_path, model=_FakeYOLO())
+
+
+def _blank_frame(width=640, height=480):
+    return np.zeros((height, width, 3), dtype=np.uint8)
+
+
+def test_class_mapping_chinese_model():
+    print("\n【60】通用类别映射：中文三类模型（无 Ground/Ladder、无英文 8 类）")
+    boxes = [Box(0, 0.90, [10, 10, 50, 90]),
+             Box(1, 0.85, [100, 10, 140, 90]),
+             Box(2, 0.80, [200, 10, 240, 90])]
+    restore = _with_cfg(PLAYER_CLASS_NAMES=["Player"], OTHER_PLAYER_CLASS_NAMES=[],
+                        IGNORED_CLASS_NAMES=[], MONSTER_CLASS_NAMES="*")
+    try:
+        with _DetectorLogSink() as sink:
+            d = _fake_detector({0: "主角色", 1: "绿水灵", 2: "蓝蘑菇"}, boxes)
+            check("主角解析出 1 个（按内置别名认出「主角色」）",
+                  sorted(d.player_ids) == [0], sorted(d.player_ids))
+            check("怪物解析出 2 个",
+                  sorted(d.monster_ids) == [1, 2], sorted(d.monster_ids))
+            check("梯子为空（模型没有 Ladder 类，属正常状态）",
+                  d.ladder_ids == set(), sorted(d.ladder_ids))
+            check("名字来源=模型元数据",
+                  d.class_name_source == "model", d.class_name_source)
+            check("主角依据=内置别名（没改代码也没配中文名）",
+                  d.player_name_source == "alias", d.player_name_source)
+            check("通配模式标记为 True", d.wildcard_monsters is True)
+            frame = d.detect(_blank_frame())
+            check("detect 不抛异常且无 error", frame.error == "", frame.error)
+            check("players=1 / monsters=2 / ladders=0",
+                  len(frame.players) == 1 and len(frame.monsters) == 2
+                  and not frame.ladders,
+                  f"{len(frame.players)}/{len(frame.monsters)}"
+                  f"/{len(frame.ladders)}")
+            check("Detection.class_name 带出中文类名",
+                  frame.players[0].class_name == "主角色",
+                  frame.players[0].class_name)
+            check("没有 ERROR 级日志", not sink.errors(), sink.errors()[:3])
+            check("加载日志写清来源与类别数",
+                  any("来源=模型元数据（3 类）" in text for text in sink.texts()),
+                  sink.texts()[:3])
+            check("没有梯子类只打提示，不报错",
+                  any("没有梯子类" in text for text in sink.texts())
+                  and not sink.errors(), sink.texts()[:3])
+    finally:
+        restore()
+
+
+def test_class_mapping_two_sides():
+    print("\n【61】一个模型把左右朝向拆成两类：都并进 players")
+    boxes = [Box(0, 0.90, [10, 10, 50, 90]),
+             Box(1, 0.85, [60, 10, 100, 90]),
+             Box(2, 0.80, [200, 10, 240, 90])]
+    restore = _with_cfg(PLAYER_CLASS_NAMES=["Player_L", "Player_R"],
+                        OTHER_PLAYER_CLASS_NAMES=[], IGNORED_CLASS_NAMES=[],
+                        MONSTER_CLASS_NAMES="*")
+    try:
+        d = _fake_detector({0: "Player_L", 1: "Player_R", 2: "Slime"}, boxes)
+        check("两个朝向类都进主角集合",
+              sorted(d.player_ids) == [0, 1], sorted(d.player_ids))
+        check("怪物集合只剩非主角类",
+              sorted(d.monster_ids) == [2], sorted(d.monster_ids))
+        frame = d.detect(_blank_frame())
+        check("frame.players 合并成 2 个", len(frame.players) == 2,
+              len(frame.players))
+        check("player_raw/kept 按合并后计数",
+              frame.player_raw == 2 and frame.player_kept == 2,
+              f"raw={frame.player_raw} kept={frame.player_kept}")
+        player = d.select_player(frame)
+        check("select_player 仍能在合并列表里选出本体", player is not None,
+              f"{player}")
+    finally:
+        restore()
+
+
+def test_class_mapping_wildcard():
+    print("\n【62】怪物通配：除主角/路人/忽略/梯子外全部算怪")
+    names = {0: "Player", 1: "Guest", 2: "宠物", 3: "掉落",
+             4: "绿水灵", 5: "Ladder"}
+    boxes = [Box(index, 0.90, [10 + 60 * index, 10, 50 + 60 * index, 90])
+             for index in range(6)]
+    restore = _with_cfg(PLAYER_CLASS_NAMES=["Player"],
+                        OTHER_PLAYER_CLASS_NAMES=["Guest"],
+                        IGNORED_CLASS_NAMES=["宠物", "掉落"],
+                        MONSTER_CLASS_NAMES="*")
+    try:
+        d = _fake_detector(names, boxes)
+        check("主角={0}", d.player_ids == {0}, sorted(d.player_ids))
+        check("路人单独成组", d.other_player_ids == {1},
+              sorted(d.other_player_ids))
+        check("忽略类不参与任何分组", sorted(d.ignored_ids) == [2, 3],
+              sorted(d.ignored_ids))
+        check("梯子仍是梯子（不被通配成怪）", d.ladder_ids == {5},
+              sorted(d.ladder_ids))
+        check("怪物=除四组之外的全部", sorted(d.monster_ids) == [4],
+              sorted(d.monster_ids))
+        check("推理过滤不含忽略类、含梯子",
+              d.class_filter == [0, 1, 4, 5], d.class_filter)
+        frame = d.detect(_blank_frame())
+        check("frame.other_players 单独输出", len(frame.other_players) == 1,
+              len(frame.other_players))
+        check("忽略类连 detections 都不进", len(frame.detections) == 4,
+              [det.cls_id for det in frame.detections])
+        check("怪物/梯子/主角计数正确",
+              len(frame.monsters) == 1 and len(frame.ladders) == 1
+              and len(frame.players) == 1,
+              f"{len(frame.players)}/{len(frame.monsters)}"
+              f"/{len(frame.ladders)}")
+    finally:
+        restore()
+
+
+def test_class_mapping_explicit_list():
+    print("\n【63】指定列表模式：只取列表内的怪；None 等价于通配")
+    boxes = [Box(0, 0.90, [10, 10, 50, 90]),
+             Box(1, 0.85, [100, 10, 140, 90]),
+             Box(2, 0.80, [200, 10, 240, 90])]
+    names = {0: "主角色", 1: "绿水灵", 2: "蓝蘑菇"}
+    restore = _with_cfg(PLAYER_CLASS_NAMES=["主角色"],
+                        OTHER_PLAYER_CLASS_NAMES=[],
+                        IGNORED_CLASS_NAMES=[],
+                        MONSTER_CLASS_NAMES=["绿水灵"])
+    try:
+        d = _fake_detector(names, boxes)
+        check("主角由配置显式命中", d.player_ids == {0}
+              and d.player_name_source == "config",
+              f"{sorted(d.player_ids)}/{d.player_name_source}")
+        check("未列出的怪不进 monsters", sorted(d.monster_ids) == [1],
+              sorted(d.monster_ids))
+        frame = d.detect(_blank_frame())
+        check("推理结果只有列表内的怪", len(frame.monsters) == 1
+              and frame.monsters[0].cls_id == 1,
+              [m.cls_id for m in frame.monsters])
+    finally:
+        restore()
+
+    restore = _with_cfg(PLAYER_CLASS_NAMES=["Player"],
+                        OTHER_PLAYER_CLASS_NAMES=[],
+                        IGNORED_CLASS_NAMES=[],
+                        MONSTER_CLASS_NAMES=None)
+    try:
+        d = _fake_detector({0: "Player", 1: "甲", 2: "乙"})
+        check("None 与 \"*\" 等价（通配）", d.wildcard_monsters is True
+              and sorted(d.monster_ids) == [1, 2],
+              f"{d.wildcard_monsters}/{sorted(d.monster_ids)}")
+    finally:
+        restore()
+
+
+def test_class_name_source_priority():
+    print("\n【64】类名来源优先级：配置 > 模型 names > classes.txt > data.yaml > 旧兜底")
+    import tempfile
+
+    # 1) 配置显式列表最优先：模型里同时有 Player 和 主角色，取配置写的那个
+    roles = resolve_roles({0: "Player", 1: "主角色", 2: "小怪"},
+                          player_names=["主角色"], other_player_names=[],
+                          ignored_names=[], monster_names="*",
+                          ladder_names=("Ladder",))
+    check("配置显式列表压过模型 names 的原生 Player",
+          roles["player_ids"] == {1} and roles["player_source"] == "config",
+          f"{sorted(roles['player_ids'])}/{roles['player_source']}")
+
+    restore = _with_cfg(PLAYER_CLASS_NAMES=["Player"],
+                        OTHER_PLAYER_CLASS_NAMES=[],
+                        IGNORED_CLASS_NAMES=[], MONSTER_CLASS_NAMES="*")
+    try:
+        # 2) 模型元数据优先于 classes.txt
+        with tempfile.TemporaryDirectory() as tmp:
+            _write_text(os.path.join(tmp, "classes.txt"), "甲\n乙\n")
+            model_path = os.path.join(tmp, "best.pt")
+            d = _fake_detector({0: "Player", 1: "Mob"}, model_path=model_path)
+            check("模型 names 有效时不读 classes.txt",
+                  d.class_name_source == "model"
+                  and d.names == {0: "Player", 1: "Mob"},
+                  f"{d.class_name_source}/{d.names}")
+
+        # 3) 模型只有 class0.. 占位名 → classes.txt 优先于 data.yaml
+        with tempfile.TemporaryDirectory() as tmp:
+            _write_text(os.path.join(tmp, "classes.txt"), "Player\n甲\n")
+            _write_text(os.path.join(tmp, "data.yaml"),
+                        "names: [某某, 另一只]\n")
+            d = _fake_detector({0: "class0", 1: "class1"},
+                               model_path=os.path.join(tmp, "best.pt"))
+            check("class0.. 占位名视为无名字（不当成真类名）",
+                  d.class_name_source == "classes.txt", d.class_name_source)
+            check("classes.txt 优先于 data.yaml",
+                  d.names == {0: "Player", 1: "甲"}, d.names)
+
+        # 4) 没有 classes.txt 时才用 data.yaml
+        with tempfile.TemporaryDirectory() as tmp:
+            _write_text(os.path.join(tmp, "data.yaml"),
+                        "names:\n  0: Player\n  1: 绿水灵\n")
+            d = _fake_detector({}, model_path=os.path.join(tmp, "best.pt"))
+            check("只有 data.yaml 时用它兜底",
+                  d.class_name_source == "data.yaml"
+                  and d.names == {0: "Player", 1: "绿水灵"},
+                  f"{d.class_name_source}/{d.names}")
+
+        # 5) 什么都没有 → 旧 8 类兜底 ID
+        with _DetectorLogSink() as sink:
+            d = _fake_detector(
+                {}, model_path=os.path.join(tempfile.gettempdir(),
+                                            "auto-main-no-model", "best.pt"))
+            check("来源标记为旧 8 类兜底",
+                  d.class_name_source == "legacy", d.class_name_source)
+            check("兜底主角=CLASS_PLAYER",
+                  d.player_ids == {int(cfg.CLASS_PLAYER)}, sorted(d.player_ids))
+            check("兜底怪物=CLASS_MONSTER",
+                  d.monster_ids == {int(x) for x in cfg.CLASS_MONSTER},
+                  sorted(d.monster_ids))
+            check("兜底梯子=CLASS_LADDER",
+                  d.ladder_ids == {int(cfg.CLASS_LADDER)}, sorted(d.ladder_ids))
+            check("兜底时打 WARN 说明改哪",
+                  any("旧 8 类" in text for text in sink.warnings()),
+                  sink.warnings()[:2])
+        check("占位名过滤函数本身有效（class0..class3 全丢）",
+              usable_names({"0": "class0", "1": "class1", "2": "class2",
+                            "3": "class3"}) == {}, usable_names(
+                                {"0": "class0", "1": "class1"}))
+    finally:
+        restore()
+
+
+def test_class_name_files_utf8():
+    print("\n【65】UTF-8 中文类名 / data.yaml 的 list 与 dict 两种写法")
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        txt = os.path.join(tmp, "classes.txt")
+        _write_text(txt, "主角\n绿水灵\n蓝蘑菇\n")
+        check("classes.txt 中文按行号解析",
+              read_classes_txt(txt) == {0: "主角", 1: "绿水灵", 2: "蓝蘑菇"},
+              read_classes_txt(txt))
+        _write_text(txt, "主角\n\n绿水灵\n", encoding="utf-8-sig")
+        check("BOM 与空行不让后面的 ID 前移",
+              read_classes_txt(txt) == {0: "主角", 2: "绿水灵"},
+              read_classes_txt(txt))
+
+        yaml_path = os.path.join(tmp, "data.yaml")
+        _write_text(yaml_path, "path: .\ntrain: images\nnames: [主角色, 绿水灵]\n")
+        check("data.yaml 列表写法",
+              read_data_yaml_names(yaml_path) == {0: "主角色", 1: "绿水灵"},
+              read_data_yaml_names(yaml_path))
+        _write_text(yaml_path,
+                    "names:\n  0: 主角色\n  1: 绿水灵\n  2: 蓝蘑菇\n")
+        check("data.yaml 映射写法",
+              read_data_yaml_names(yaml_path)
+              == {0: "主角色", 1: "绿水灵", 2: "蓝蘑菇"},
+              read_data_yaml_names(yaml_path))
+
+        # 没装 PyYAML 时走最小解析：直接测文本入口，避免依赖环境
+        check("最小解析支持 `- 类名` 列表",
+              parse_data_yaml_names_text("names:\n  - 主角色\n  - 绿水灵\n")
+              == {0: "主角色", 1: "绿水灵"},
+              parse_data_yaml_names_text("names:\n  - 主角色\n  - 绿水灵\n"))
+        check("最小解析支持 `0: 类名` 映射",
+              parse_data_yaml_names_text("names:\n  0: 主角色\n  1: 绿水灵\n")
+              == {0: "主角色", 1: "绿水灵"},
+              parse_data_yaml_names_text("names:\n  0: 主角色\n  1: 绿水灵\n"))
+        check("最小解析遇到同级键立即停止",
+              parse_data_yaml_names_text("names:\n  0: 甲\npath: .\n")
+              == {0: "甲"},
+              parse_data_yaml_names_text("names:\n  0: 甲\npath: .\n"))
+
+        # 端到端：中文 data.yaml 驱动整套解析（先删掉 classes.txt，避免抢优先级）
+        os.remove(txt)
+        restore = _with_cfg(PLAYER_CLASS_NAMES=["主角色"],
+                            OTHER_PLAYER_CLASS_NAMES=[],
+                            IGNORED_CLASS_NAMES=[], MONSTER_CLASS_NAMES="*")
+        try:
+            d = _fake_detector({}, model_path=os.path.join(tmp, "best.pt"))
+            check("中文 data.yaml 端到端解析出主角",
+                  d.class_name_source == "data.yaml"
+                  and d.player_ids == {0}
+                  and sorted(d.monster_ids) == [1, 2],
+                  f"{d.class_name_source}/{sorted(d.player_ids)}"
+                  f"/{sorted(d.monster_ids)}")
+        finally:
+            restore()
+
+
+def test_class_mapping_preflight():
+    print("\n【66】兜底 WARN / preflight 新语义（主角+怪物必需，梯子可空）")
+    from src import preflight
+
+    restore = _with_cfg(PLAYER_CLASS_NAMES=["Player"],
+                        OTHER_PLAYER_CLASS_NAMES=[],
+                        IGNORED_CLASS_NAMES=[], MONSTER_CLASS_NAMES="*")
+    try:
+        with _DetectorLogSink():
+            legacy = _fake_detector(
+                {}, model_path=os.path.join("/tmp", "auto-main-no-model-2",
+                                            "best.pt"))
+        report = preflight.after_model(legacy, warmup=False, strict=False)
+        check("兜底态只 WARN 不 FAIL",
+              report.has_warn and not report.has_fail, report.lines())
+        check("兜底提示里写清来源",
+              any("旧 8 类" in line for line in report.warn_lines()),
+              report.warn_lines())
+
+        no_player = _fake_detector({0: "甲", 1: "乙"})
+        report = preflight.after_model(no_player, warmup=False, strict=False)
+        check("解析不出主角 → FAIL",
+              report.has_fail
+              and any("主角" in line for line in report.fail_lines()),
+              report.lines())
+        check("主角缺失的提示给出 PLAYER_CLASS_NAMES 修法",
+              any("PLAYER_CLASS_NAMES" in line for line in report.fail_lines()),
+              report.fail_lines())
+
+        restore2 = _with_cfg(PLAYER_CLASS_NAMES=["甲"],
+                             MONSTER_CLASS_NAMES=["不存在的怪"])
+        try:
+            no_monster = _fake_detector({0: "甲", 1: "乙"})
+            report = preflight.after_model(no_monster, warmup=False,
+                                           strict=False)
+            check("解析不出怪物 → FAIL",
+                  report.has_fail
+                  and any("怪物" in line for line in report.fail_lines()),
+                  report.lines())
+        finally:
+            restore2()
+
+        restore3 = _with_cfg(PLAYER_CLASS_NAMES=["主角色"],
+                             MONSTER_CLASS_NAMES="*")
+        try:
+            no_ladder = _fake_detector({0: "主角色", 1: "绿水灵"})
+            report = preflight.after_model(no_ladder, warmup=False,
+                                           strict=False)
+            check("没有梯子类只是 WARN，不拦住启动",
+                  report.has_warn and not report.has_fail, report.lines())
+            check("梯子提示说明这是正常状态",
+                  any("正常状态" in line for line in report.warn_lines()),
+                  report.warn_lines())
+            check("类别来源按新语义展示（模型元数据 + 类别数）",
+                  any("模型元数据（2 类）" in line for line in report.lines()),
+                  report.lines())
+        finally:
+            restore3()
+    finally:
+        restore()
+
+
+def test_custom_config_class_names():
+    print("\n【68】外置 YAML：类名键支持 \"*\" / 列表 / 逗号分隔，非法类型报错")
+    from src.custom_config import apply_custom_config
+
+    restore = _with_cfg(PLAYER_CLASS_NAMES=["Player"],
+                        OTHER_PLAYER_CLASS_NAMES=[],
+                        IGNORED_CLASS_NAMES=[], MONSTER_CLASS_NAMES="*")
+    try:
+        report = apply_custom_config(data={
+            "MONSTER_CLASS_NAMES": ["绿水灵", "蓝蘑菇"],
+            "PLAYER_CLASS_NAMES": "主角色, 主角_L",
+            "IGNORED_CLASS_NAMES": ["宠物"],
+        }, strict=False)
+        check("YAML 列表写法被接受且无错误",
+              not report["errors"]
+              and cfg.MONSTER_CLASS_NAMES == ["绿水灵", "蓝蘑菇"],
+              report["errors"] or cfg.MONSTER_CLASS_NAMES)
+        check("逗号分隔字符串拆成列表",
+              cfg.PLAYER_CLASS_NAMES == ["主角色", "主角_L"],
+              cfg.PLAYER_CLASS_NAMES)
+        check("忽略类同样支持列表", cfg.IGNORED_CLASS_NAMES == ["宠物"],
+              cfg.IGNORED_CLASS_NAMES)
+
+        report = apply_custom_config(data={"MONSTER_CLASS_NAMES": "*"},
+                                     strict=False)
+        check("通配字符串原样保留",
+              not report["errors"] and cfg.MONSTER_CLASS_NAMES == "*",
+              report["errors"] or cfg.MONSTER_CLASS_NAMES)
+
+        report = apply_custom_config(data={"MONSTER_CLASS_NAMES": 3},
+                                     strict=False)
+        check("非法类型给中文错误提示",
+              bool(report["errors"]) and "类名列表" in report["errors"][0],
+              report["errors"])
+        check("非法值不落地（仍是上一次的 \"*\"）",
+              cfg.MONSTER_CLASS_NAMES == "*", cfg.MONSTER_CLASS_NAMES)
+    finally:
+        restore()
+
+
+def test_detector_single_backend_path():
+    print("\n【67】pt / onnx 统一走 YOLO(path)：不写后缀分支")
+    import inspect
+
+    from src import detector as detector_module
+
+    source = inspect.getsource(detector_module)
+    check("没有按 .pt/.onnx 后缀分支",
+          'endswith(".pt")' not in source
+          and "endswith('.pt')" not in source
+          and 'endswith(".onnx")' not in source
+          and "endswith('.onnx')" not in source)
+    check("构造统一走 YOLO(model_path)", "YOLO(model_path)" in source)
+    check("旧 8 类只作为兜底显示表保留",
+          LEGACY_CLASS_NAMES[4] == "Player" and LEGACY_CLASS_NAMES[1] == "Ladder")
+    check("模型 names 为空时 resolve_name_table 退回 legacy",
+          resolve_name_table({}, "models/best.pt") == ({}, "legacy"),
+          resolve_name_table({}, "models/best.pt"))
+
+
 def main():
     test_parse_excludes_player()
     test_select_player()
@@ -4976,6 +5445,15 @@ def main():
     test_node_for_x_disambiguation()
     test_switch_step_execution()
     test_switch_reset_and_pause_bounds()
+    test_class_mapping_chinese_model()
+    test_class_mapping_two_sides()
+    test_class_mapping_wildcard()
+    test_class_mapping_explicit_list()
+    test_class_name_source_priority()
+    test_class_name_files_utf8()
+    test_class_mapping_preflight()
+    test_detector_single_backend_path()
+    test_custom_config_class_names()
     print("-" * 60)
     print(f"通过 {PASS}，失败 {FAIL}，跳过 {SKIP}，待验证 {PENDING}")
     return 0 if FAIL == 0 else 1

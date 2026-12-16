@@ -20,6 +20,12 @@ from . import config as cfg
 
 # 数值范围/类型白名单：没列出的键按 config.py 里默认值的类型做基础校验
 _SPEC = {
+    # 通用类别映射（第一步）：list[str] 或 "*"/逗号分隔字符串都接受；
+    # 默认值类型是 list 与 str 混用，靠 "names" 分支统一校验，不能走类型推断。
+    "PLAYER_CLASS_NAMES": ("names",),
+    "OTHER_PLAYER_CLASS_NAMES": ("names",),
+    "IGNORED_CLASS_NAMES": ("names",),
+    "MONSTER_CLASS_NAMES": ("names",),
     "ATTACK_DELAY": ("float", 0.02, 5.0),
     "ATTACK_COOLDOWN_JITTER": ("float", 0.0, 2.0),
     "ATTACK_INTERVAL_JITTER_RATIO": ("float", 0.0, 0.9),
@@ -191,11 +197,38 @@ def load_config_file(path=None):
     return report
 
 
+def _check_class_names(key, value):
+    """类名列表校验：list[str]、逗号分隔字符串或 "*" 都接受。
+
+    YAML 里同一个键既可能写成 `MONSTER_CLASS_NAMES: "*"`，也可能写成
+    `MONSTER_CLASS_NAMES: [绿水灵, 蓝蘑菇]`；两种都必须生效，不能因为
+    类型不同就把整份外置配置判错。
+    """
+    if isinstance(value, str):
+        text = value.strip()
+        if text == "*":
+            return True, "*", ""
+        if not text:
+            return True, [], ""
+        return True, [part.strip() for part in text.split(",") if part.strip()], ""
+    if isinstance(value, (list, tuple)):
+        items = []
+        for item in value:
+            if not isinstance(item, str):
+                return False, None, f"{key} 的类名必须是字符串，收到 {item!r}"
+            if item.strip():
+                items.append(item.strip())
+        return True, items, ""
+    return False, None, (f"{key} 需要类名列表或 \"*\"，收到 {type(value).__name__}")
+
+
 def _check_value(key, value, default):
     """返回 (ok, casted_value, error_text)。"""
     spec = _SPEC.get(key)
     if spec is not None:
         kind = spec[0]
+        if kind == "names":
+            return _check_class_names(key, value)
         if kind == "choice":
             allowed = spec[1]
             if not isinstance(value, str) or value.lower() not in allowed:
