@@ -161,14 +161,32 @@ class YoloDetector:
             return -1.0
 
     # ── 对外的主入口 ─────────────────────────────────────────────────
-    def detect(self, img):
-        """返回 FrameDetections（不是原始 results）。"""
+    def detect(self, img, roi=None, conf=None, player_conf=None):
+        """返回 FrameDetections（不是原始 results）。
+
+        roi=(x, y, w, h) 时只在该区域推理并把框坐标映射回整帧，供玩家丢失后的
+        局部重试使用；conf 可临时调低推理阈值，player_conf 控制 Player 保留阈值
+        （默认 PLAYER_CONF_THRESHOLD，局部重试传 ≤0.12）。
+        """
         t0 = time.perf_counter()
         if img is None or getattr(img, "size", 0) == 0:
             return FrameDetections(error="empty image")
+        work = img
+        offset = (0, 0)
+        if roi is not None:
+            roi_box = self._clip_roi(roi, img.shape[1], img.shape[0])
+            if roi_box is None:
+                return FrameDetections(
+                    width=img.shape[1], height=img.shape[0],
+                    error="invalid roi %r" % (roi,))
+            x, y, w, h = roi_box
+            work = img[y:y + h, x:x + w]
+            offset = (x, y)
         base_conf = min(float(CONF_THRESHOLD),
                         float(PLAYER_CONF_THRESHOLD),
                         float(MONSTER_CONF_THRESHOLD))
+        if conf is not None:
+            base_conf = min(base_conf, float(conf))
         kwargs = {
             "conf": base_conf,
             "iou": float(IOU_THRESHOLD),
@@ -182,7 +200,7 @@ class YoloDetector:
         if USE_HALF:
             kwargs["half"] = True
         try:
-            results = self.model(img, **kwargs)
+            results = self.model(work, **kwargs)
         except Exception as e:                                  # noqa: BLE001
             self.last_frame = FrameDetections(
                 width=img.shape[1], height=img.shape[0],
@@ -190,13 +208,40 @@ class YoloDetector:
                 error=f"{type(e).__name__}: {e}")
             return self.last_frame
 
-        frame = self._parse(results, img.shape[1], img.shape[0])
+        frame = self._parse(results, work.shape[1], work.shape[0],
+                            player_threshold=player_conf)
+        if offset != (0, 0):
+            # 局部 ROI 推理：框坐标加回偏移，宽高恢复为整帧，下游无需感知 ROI
+            ox, oy = offset
+            for det in frame.detections:
+                det.x1 += ox
+                det.x2 += ox
+                det.y1 += oy
+                det.y2 += oy
+        frame.width, frame.height = img.shape[1], img.shape[0]
         frame.inference_ms = (time.perf_counter() - t0) * 1000.0
         self.last_frame = frame
         return frame
 
-    def _parse(self, results, width, height):
+    @staticmethod
+    def _clip_roi(roi, width, height):
+        """把 ROI 裁到画面内；非法/空区域返回 None。"""
+        try:
+            x, y, w, h = [int(round(float(v))) for v in roi]
+        except Exception:                                        # noqa: BLE001
+            return None
+        x = max(0, min(x, max(0, width - 1)))
+        y = max(0, min(y, max(0, height - 1)))
+        w = min(w, width - x)
+        h = min(h, height - y)
+        if w <= 0 or h <= 0:
+            return None
+        return (x, y, w, h)
+
+    def _parse(self, results, width, height, player_threshold=None):
         dets, players, monsters, ladders = [], [], [], []
+        player_min = float(PLAYER_CONF_THRESHOLD if player_threshold is None
+                           else player_threshold)
         player_raw = 0
         try:
             boxes = results[0].boxes if results else None
@@ -218,7 +263,7 @@ class YoloDetector:
                 # 原始阈值以上先记一笔，再看是否过玩家阈值：
                 # raw 与 kept 分开统计，日志才能分辨“召回不足”还是“过滤太狠”
                 player_raw += 1
-                if conf >= float(PLAYER_CONF_THRESHOLD):
+                if conf >= player_min:
                     players.append(det)
             elif cls_id in self.monster_ids:
                 if conf >= float(MONSTER_CONF_THRESHOLD):

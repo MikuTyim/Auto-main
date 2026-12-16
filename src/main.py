@@ -81,7 +81,7 @@ from .calib_image import build_arg_parser, calib_image, parse_calib_box
 from .config import (
     INFERENCE_INTERVAL, LOG_DIR, LOG_LEVEL,
     MAX_FPS, MODEL_PATH, PLAYER_ANCHOR_X, PLAYER_ANCHOR_Y,
-    PLAYER_GRACE_SEC, SHOW_WINDOW, WINDOW_TITLE,
+    SHOW_WINDOW, WINDOW_TITLE,
 )
 from .controller import GameController
 from .combat_fsm import CombatFSM
@@ -99,6 +99,7 @@ from .minimap_tracker import LayerResolver
 from .monitor import AnomalyMonitor, CrowdGuard
 from .monster_state import MonsterTracker
 from .override_bridge import OverrideBridge, build_source
+from .player_lost import PlayerLostTracker
 from .topology_manager import MapRecognition, MapSwitchWatcher, TopologyManager
 from .topology_recorder import TopologyRecorder
 from .ui_detector import UIDetector, UIVisualizer
@@ -148,6 +149,14 @@ class AutoMapleStory:
         self.show_window = bool(SHOW_WINDOW)
         # 战斗/巡逻闭环：所有按键决策都交给状态机，主循环只喂检测结果
         self.fsm = CombatFSM(self.controller)
+        # P0-1 玩家丢失状态机：main 维护 player_lost_since，lost 时
+        # release_all + FSM suspend + 恢复钩子（钩子由外置配置选择）
+        self.player_lost_since = None
+        self.player_lost = PlayerLostTracker(
+            clock=time.time,
+            on_lost=self._on_player_lost,
+            recover_hook=self._build_player_recover_hook(),
+        )
         self.capturer = ScreenCapture()
         self.ui_detector = UIDetector()
         self.ui_visualizer = UIVisualizer()
@@ -254,6 +263,8 @@ class AutoMapleStory:
             logger.info("   classes=%s", self.detector.names)
             warm_ms = self.detector.warmup()
             logger.info("🔥 YOLO 预热完成: %.0fms（之后每帧应约 30~80ms）", warm_ms)
+            # P0-1：丢失跟踪复用同一套 select_player，选点口径与正常帧一致
+            self.player_lost.select_player = self.detector.select_player
         except Exception as e:                                   # noqa: BLE001
             logger.error("❌ 模型加载失败: %s", e)
             return False
@@ -272,6 +283,14 @@ class AutoMapleStory:
                     "启用" if cfg.MINIMAP_ENABLED else "关闭",
                     cfg.MINIMAP_ROI, cfg.MINIMAP_ROI_INSET, cfg.DEBUG_HUD,
                     float(cfg.DEBUG_SAVE_INTERVAL_SEC))
+        logger.info("👤 玩家丢失: grace=%.2fs lost=%.1fs 重试conf=%.2f 间隔=%.2fs "
+                    "ROI=%.0f%% 钩子=%s 告警间隔=%.0fs",
+                    float(cfg.PLAYER_GRACE_SEC), float(cfg.PLAYER_LOST_SEC),
+                    float(cfg.PLAYER_RETRY_CONF),
+                    float(cfg.PLAYER_RETRY_INTERVAL_SEC),
+                    float(cfg.PLAYER_RETRY_ROI_W) * 100.0,
+                    cfg.PLAYER_LOST_RECOVER_HOOK or "none",
+                    float(cfg.PLAYER_LOST_WARN_INTERVAL_SEC))
         if self.dry_run:
             logger.warning("🧪 dry-run：空输入驱动，只截图/推理/决策，不发送真实按键")
         topo = self.fsm.topology
@@ -420,39 +439,66 @@ class AutoMapleStory:
         raise SystemExit(1)
 
     # ── 玩家/目标状态 ───────────────────────────────────────────────
-    def _update_player(self, dets, now):
-        """选自己的角色；短暂漏检时沿用上一帧，超过 grace 就清空。"""
-        last = self.player_detection
-        use_last = last is not None and (now - self.last_player_seen) < 1.0
-        p = self.detector.select_player(dets, last if use_last else None)
-        if p is not None:
-            self.player_detection = p
-            self.last_player_seen = now
-            self.player_pos = p.center
-            self.ignored_players = max(0, len(dets.players) - 1)
-            self.player_pick = "ok"
-            return p
-
-        # P0-2：没选中时分三级，日志才能一眼判断是召回、置信度还是选点问题
-        kept = len(getattr(dets, "players", ()) or ())
-        raw = int(getattr(dets, "player_raw", kept) or 0)
-        if kept > 0:
-            self.player_pick = "drop"       # 有框，但被 select_player 丢掉
-        elif raw > 0:
-            self.player_pick = "conf"       # 有框，但被 PLAYER_CONF_THRESHOLD 过滤
-        else:
-            self.player_pick = "none"       # 本帧压根没有 Player 框（召回问题）
-
-        if last is not None and (now - self.last_player_seen) <= float(PLAYER_GRACE_SEC):
-            # 本帧没有可用的框，沿用上一帧位置（选点结果单独标记，别误读成 ok）
-            self.player_pick = "carry"
-            self.player_pos = last.center
-            return last
-
+    def _update_player(self, img, dets, now):
+        """玩家选点 + 丢失状态机（0.45s 沿用 / 2s 内低阈值局部重试 / 超时 lost）。"""
+        player, pick = self.player_lost.update(
+            dets, now,
+            retry_detect=lambda roi, conf: self._detect_player_retry(
+                img, roi, conf))
+        self.player_pick = pick
+        self.player_lost_since = self.player_lost.lost_since
+        self.last_player_seen = self.player_lost.last_seen or 0.0
+        if player is not None:
+            self.player_detection = player
+            self.player_pos = player.center
+            if pick == "ok":
+                self.ignored_players = max(0, len(dets.players) - 1)
+            return player
         self.player_detection = None
         self.player_pos = None
         self.ignored_players = 0
         return None
+
+    def _detect_player_retry(self, img, roi, conf):
+        """丢失窗口内的局部重试：ROI 推理 + 低阈值（由 tracker 负责节流）。"""
+        try:
+            return self.detector.detect(img, roi=roi, conf=conf,
+                                        player_conf=conf)
+        except Exception as e:                                   # noqa: BLE001
+            logger.warning("👤 玩家局部重试失败: %s", e)
+            return FrameDetections(width=img.shape[1], height=img.shape[0],
+                                   error=f"{type(e).__name__}: {e}")
+
+    def _on_player_lost(self, now):
+        """玩家丢失超过 PLAYER_LOST_SEC：统一抬键（不是单发 keyUp）+ 冻结 FSM。"""
+        if not self.controller.release_all():
+            logger.error("❌ 玩家丢失抬键失败，请手动确认角色没有继续移动")
+        self.fsm.suspend(now, "玩家丢失暂停")
+        self._pause_keys_released = True
+
+    def _build_player_recover_hook(self):
+        """按外置配置构建恢复钩子；空/"none" 表示未配置（改由周期 WARNING 兜底）。"""
+        name = str(cfg.PLAYER_LOST_RECOVER_HOOK or "").strip().lower()
+        if name in ("", "none"):
+            return None
+        if name == "refocus":
+            return self._hook_refocus_game
+        logger.warning("👤 未知 PLAYER_LOST_RECOVER_HOOK=%r，按未配置处理", name)
+        return None
+
+    def _hook_refocus_game(self, _now):
+        """内置恢复钩子：把游戏窗口拉回前台（失焦时截不到角色是常见原因）。"""
+        if self.window_hwnd:
+            ensure_foreground(self.window_hwnd)
+
+    def _player_lost_step(self, wall):
+        """lost 期间每帧：确保按键已抬 + 冻结 FSM；找回玩家后自动回到正常决策。"""
+        if not self._pause_keys_released:
+            if not self.controller.release_all():
+                logger.error("❌ 玩家丢失抬键失败，请手动检查按键状态")
+            self._pause_keys_released = True
+        age = self.player_lost.lost_age(wall)
+        return self.fsm.suspend(wall, f"玩家丢失 {age:.1f}s，等待恢复")
 
     # ── 目标状态（选目标在 CombatFSM 内完成）────────────────────────
     def _sync_target_view(self):
@@ -1259,8 +1305,8 @@ class AutoMapleStory:
                         dets = self.last_frame_dets
                     self.last_inference_ms = dets.inference_ms
 
-                    player = self._update_player(dets, now)
                     wall = time.time()
+                    player = self._update_player(img, dets, wall)
 
                     # 2) 小地图黄点 → 当前层 key（优先 my，失效自动回退屏幕带号）
                     self.minimap_state = self.layer.update(img, wall)
@@ -1321,6 +1367,9 @@ class AutoMapleStory:
                                          "（已停止动作，等待人工确认）",
                                          self.channel_action.last_error)
                             self.fsm.suspend(wall, "换线失败暂停")
+                    elif self.player_lost.state == "lost":
+                        # 玩家丢失是一等状态：优先于异常/路人保护，恢复后自动回到 combat
+                        action = self._player_lost_step(wall)
                     elif (self.anomaly.paused or self.crowd_guard.pause_requested
                             or self._crowd_escalated):
                         action = self._pause_step(
@@ -1381,14 +1430,21 @@ class AutoMapleStory:
                         tg = ((f"{target.name} d={dist:.0f}px")
                               if target is not None and dist is not None
                               else (target.name if target is not None else "None"))
+                        lost_text = (
+                            "-" if self.player_lost.state in ("ok", "no_player")
+                            else "%s/%.1fs" % (
+                                self.player_lost.state,
+                                self.player_lost.lost_age(wall)))
                         logger.info("[状态] fps=%.1f 推理=%.1fms 帧=%d 玩家=%s "
-                                    "%s 目标=%s 路人=%d 状态=%s 周边怪=%d 平台怪=%d "
+                                    "%s 目标=%s 路人=%d 状态=%s 丢失=%s "
+                                    "周边怪=%d 平台怪=%d "
                                     "保护=%s 异常=%s 操作=%s",
                                     self.fps, self.last_inference_ms,
                                     self.frame_count, pl,
                                     player_detect_text(dets, self.player_pick),
                                     tg,
                                     self.ignored_players, self.fsm.state,
+                                    lost_text,
                                     self.fsm.nearby_count,
                                     self.fsm.platform_alive,
                                     self.crowd_guard.status_text(),
