@@ -323,7 +323,7 @@ TOWN_RETURN_STEPS = [
 MAP_CHANGE_MIN_DIFF = 6.0     # 过图判定：帧签名差 >= 该值才算换图（比卡画面阈值大）
 MAP_CHANGE_TIMEOUT = 12.0     # 等过图的最长时间，超时按失败处理
 CHANNEL_SEQUENCE_TIMEOUT = 40.0   # 整条序列总超时
-MAP_STABLE_SEC = 3.0          # 过图后稳定等待
+MAP_STABLE_SEC = 3.0          # 过图后稳定等待（换线序列与第八阶段自动识图共用）
 
 # ===== 外置配置 / 多图拓扑（第七阶段）=====
 CUSTOM_CONFIG_PATH = "config_custom.yaml"   # 不存在就静默回退 config.py
@@ -335,6 +335,29 @@ MAP_HOTKEY_NEXT = "f6"        # 热键：切换到拓扑目录里的下一张图
 
 # ===== 真机联调诊断（第七阶段）=====
 DIAGNOSE_INTERVAL_SEC = 2.0   # --diagnose 日志刷新间隔
+
+# ===== 过图自动识图与热切拓扑（第八阶段）=====
+# 流程：帧签名差 >= MAP_CHANGE_MIN_DIFF（复用第七阶段换线的过图判据）→ 画面
+# 连续稳定 MAP_STABLE_SEC → 对小地图取指纹 → 与 <name>.fp.json 比对 → 命中
+# 才 load(name) 热切拓扑。爬梯/路人保护/接管/异常暂停期间一律不判定。
+MAP_AUTO_SWITCH_ENABLED = True
+# 指纹尺寸（宽, 高）：对 MINIMAP_ROI 裁剪后按块取中位数降采样成的小灰度图。
+# 块中位数是为了让主角黄点、伤害数字这类小块高亮不影响整张指纹。
+MAP_FP_SIZE = (16, 12)
+# 指纹目录；空=与 MAP_TOPOLOGY_DIR 同目录，文件名 <地图名>.fp.json
+MAP_FP_DIR = ""
+# 最小相似度：最高分低于该值判为未命中，不加载任何拓扑
+MAP_FP_MIN_SCORE = 0.85
+# 最佳与次佳的最小分差：多张图像素布局接近时宁可不切，也不猜
+MAP_FP_MARGIN = 0.03
+# “稳定帧”判据：相邻两帧签名差 < 该值算静帧（比 MAP_CHANGE_MIN_DIFF 敏感）
+MAP_STABLE_DIFF = 1.2
+# 过图后等稳定的上限；超时说明画面一直在动（读图循环/掉线），放弃本次识图
+MAP_CHANGE_SETTLE_MAX_SEC = 20.0
+# 两次自动切图的最小间隔：读图动画可能引起二次突变，避免来回抖动
+MAP_SWITCH_COOLDOWN_SEC = 6.0
+# 预留地图名区域 OCR：默认关闭。接入方给 main 注入回调即可，不引入 OCR 依赖
+MAP_OCR_ENABLED = False
 
 # ----- 玩家本体识别/跟踪 -----
 # 自己的角色在画面中的大致位置（0~1 相对坐标）。用来从多个 Player 中选“我”。

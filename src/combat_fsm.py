@@ -451,6 +451,10 @@ class CombatFSM:
         self._micro_until = 0.0
         self._ladder_fail_count = 0
         self._ladder_settle_until = float("-inf")
+        # 换图后平台 y_band/x 全变了，旧的平台避让与受阻目标缓存必须一起清掉，
+        # 否则新图的平台会被上一张图的避让冷却无端挡住（自动切图后尤其明显）。
+        self._avoid_until = {}
+        self._blocked_goals = {}
         self.watchdog.reset()
         self.controller.reset_transients(now)
         self._landing_until = now + humanize_pm(
@@ -460,6 +464,20 @@ class CombatFSM:
         self.target = None
         self.target_dist = None
         return self._say("换图完成，已重置寻路与状态")
+
+    @property
+    def busy_climbing(self):
+        """爬梯/换台/下跳途中：自动识图与过图判定必须让路。
+
+        爬梯时镜头跟着角色走、梯子上下还伴随大幅位移，帧签名天然抖得厉害，
+        拿它判“过图”会误触发；这里复用已有的换台/抓梯/下跳状态，不新增状态位。
+        """
+        if self._ladder_target is not None or self._switch_until > 0.0:
+            return True
+        try:
+            return bool(self.controller.down_jump_active())
+        except Exception:                                        # noqa: BLE001
+            return False
 
     # ── 目标选择 ────────────────────────────────────────────────────
     def _select_target(self, player, monsters, now):

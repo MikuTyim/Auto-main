@@ -8,7 +8,8 @@
   · 梯子识别与拓扑匹配：YOLO 看到的 Ladder 有没有落在拓扑梯子点附近；
   · override 监听状态：信号源/地址/是否接管/是否失联；
   · 录制热键是否捕获成功、已经录了多少点；
-  · 驱动后端、帧率、HP/MP、帧签名差（校准 SCREEN_DIFF_THRESHOLD 用）。
+  · 驱动后端、帧率、HP/MP、帧签名差（校准 SCREEN_DIFF_THRESHOLD 用）；
+  · 过图自动识图（第八阶段）：是否在过图判定中、候选地图与分数、当前拓扑来源。
 
 注意：这里不会假装知道“监听端口”——HTTP/TCP 模式是客户端轮询/连接，没有本地
 监听端口，所以打印的是目标地址；文件模式打印信号文件是否存在。
@@ -63,9 +64,35 @@ def _ladder_match(ladders, topology):
     return len(ladders or ()), matched, xs
 
 
+def _map_switch_line(map_switch):
+    """第八阶段：过图自动识图的状态行。
+
+    输出“是否在过图判定中 / 已识别到什么 / 候选与分数 / 指纹库覆盖”，
+    上号时按这一行就能判断 MAP_STABLE_SEC、MAP_FP_MIN_SCORE 是否合适。
+    """
+    info = map_switch or {}
+    candidates = info.get("candidates") or []
+    text = ",".join(f"{name}:{float(score):.2f}"
+                    for name, score in candidates[:3])
+    return ("[诊断] map switch enabled=%s state=%s 过图判定中=%s stable=%.1fs "
+            "recognized=%s score=%.2f src=%s fp=%s/%s blocked=%s "
+            "candidates=[%s] reason=%s" % (
+                bool(info.get("enabled", False)),
+                info.get("state", "idle"),
+                "yes" if info.get("changed") else "no",
+                float(info.get("stable_for", 0.0) or 0.0),
+                info.get("name", "") or "none",
+                float(info.get("score", 0.0) or 0.0),
+                info.get("source", "manual") or "manual",
+                info.get("fingerprints", 0), info.get("maps", 0),
+                info.get("blocked", "") or "none",
+                text, info.get("reason", "") or "none"))
+
+
 def build_diagnose_lines(layer_source="screen", layer_band=None, minimap=None,
                          ladders=(), topology=None, topology_name="",
-                         override=None, record=None, extra=None):
+                         override=None, record=None, extra=None,
+                         map_switch=None):
     """拼诊断日志；所有参数都可缺失，函数本身不抛异常。"""
     extra = extra or {}
     lines = []
@@ -120,4 +147,5 @@ def build_diagnose_lines(layer_source="screen", layer_band=None, minimap=None,
                       if extra.get("diff") is not None else "none"),
                      extra.get("crowd", "off"),
                      extra.get("anomaly", "ok")))
+    lines.append(_map_switch_line(map_switch))
     return lines
