@@ -53,7 +53,10 @@ from src.override_bridge import (  # noqa: E402
     FileSignalSource, OverrideBridge, PipelineAdapter, SharedStateSource,
     parse_signal_text,
 )
-from src.topology_manager import TopologyManager  # noqa: E402
+from src.topology_manager import (  # noqa: E402
+    MapSwitchWatcher, TopologyManager, fingerprint_path, fingerprint_similarity,
+    load_fingerprints, minimap_fingerprint, save_fingerprint,
+)
 from src.topology_recorder import TopologyRecorder  # noqa: E402
 from src.minimap_tracker import (  # noqa: E402
     LayerResolver, MinimapTracker, find_self_dot, minimap_roi_points,

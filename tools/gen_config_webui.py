@@ -108,7 +108,8 @@ FEATURES = [
     {"id": "potion", "name": "喝药补蓝", "kind": "config",
      "note": "血/蓝条 HSV 检测 ROI、阈值与补药冷却。"},
     {"id": "startstop", "name": "启动 / 停止", "kind": "code",
-     "note": "q / s / F12 / Ctrl+C 写死在 main.py，没有配置项。"},
+     "note": "webui「运行控制」经 tools/webui_control_server.py 启停；"
+             "参数固定为 --dry-run / --no-window / --debug-save，无配置项。"},
     {"id": "autologin", "name": "自动上下线", "kind": "missing",
      "note": "本仓库未实现：没有登录、选角、换线或定时上下线代码。"},
     {"id": "pathfind", "name": "地图拓扑寻路 / 小地图定位", "kind": "missing",
@@ -626,7 +627,8 @@ def build_schema():
         "constraints": [
             "不改 models/best.pt 与类别映射（CLASS_* 字段只读，不参与导出）。",
             "不动按键释放链路（controller.release_all / keyboard_backend atexit）。",
-            "本轮只新增网页 UI，不修改任何 Python 运行时。",
+            "控制后端 tools/webui_control_server.py 只监听 127.0.0.1，只暴露 start/stop/status。",
+            "本轮只新增网页 UI 与本地控制后端，不修改 src/ 运行时。",
         ],
     }
     return schema
