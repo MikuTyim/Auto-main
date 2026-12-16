@@ -101,6 +101,7 @@ from .monster_state import MonsterTracker
 from .override_bridge import OverrideBridge, build_source
 from .player_lost import PlayerLostTracker
 from .pose_bridge import PoseBridge
+from .pose_estimator import PoseEstimator, PoseObservation
 from .run_logging import (
     elapsed_ms as event_elapsed, event as log_event, heartbeat,
     mark as event_mark, setup_logging, shutdown_logging,
@@ -129,6 +130,150 @@ def _setup_logging():
     main() 第一行，配置/预检/模型加载的所有行都能落盘。
     """
     return setup_logging(LOG_DIR, LOG_LEVEL)
+
+
+class _TopologyPoseView:
+    """拓扑 → 姿态估计吸附用的只读视图（duck-typing 协议）。
+
+    为什么要有这一层：
+      · pose_estimator 不能 import map_topology（topology_manager 已经反向
+        import minimap_tracker，再倒过来会成环），它只认 platforms()/ladders()
+        两个只读方法；
+      · 换图时 FSM 会整体替换 topology 对象，这里不缓存，每次调用都重新向
+        provider 取，吸附永远跟着当前地图走，不会把上一张图的坐标吸进来；
+      · 任何字段缺失/异常一律当空表返回，吸附自动退化，绝不把主循环打崩。
+    """
+
+    # 拓扑里竖直通道的两种边类型都按绳梯处理（rope 暂无键位，但坐标可用）。
+    _LADDER_ACTIONS = ("ladder", "rope")
+
+    def __init__(self, provider):
+        self._provider = provider
+
+    def _topology(self):
+        try:
+            topo = self._provider() if callable(self._provider) else self._provider
+        except Exception:                                        # noqa: BLE001
+            return None
+        return topo
+
+    @staticmethod
+    def _band_center(y_band):
+        """层 key → 小地图 ROI 像素中心线。
+
+        与 pose_estimator._apply_snap 的平台换算同一口径：小于
+        MINIMAP_LAYER_KEY_OFFSET 的值按“已经是像素”处理（屏幕带号的老拓扑），
+        否则按层带换算。两处口径必须一致，否则吸附会吸到相邻层。
+        """
+        band = float(y_band)
+        offset = int(getattr(cfg, "MINIMAP_LAYER_KEY_OFFSET", 1000))
+        if band >= offset:
+            step = max(0.01, float(getattr(cfg, "MINIMAP_LAYER_BAND_PX", 3.0)))
+            return (band - offset + 0.5) * step
+        return band
+
+    def platforms(self):
+        """[(platform_id, y_band, x_min, x_max), ...]；坏节点直接跳过。"""
+        topo = self._topology()
+        out = []
+        for node in getattr(topo, "platforms", ()) or ():
+            try:
+                out.append((int(node.platform_id), int(node.y_band),
+                            float(node.x_min), float(node.x_max)))
+            except Exception:                                    # noqa: BLE001
+                continue
+        return out
+
+    def ladders(self):
+        """[(ladder_id, x, y_top, y_bot), ...]，坐标已换算成 ROI 像素。
+
+        梯子的纵向范围取两端平台的层中心线：拓扑只存层 key，吸附需要像素，
+        所以在这里一次性换算；双向边描述同一把梯子，按 (两端平台, x) 去重。
+        """
+        topo = self._topology()
+        nodes = {}
+        for node in getattr(topo, "platforms", ()) or ():
+            try:
+                nodes[int(node.platform_id)] = node
+            except Exception:                                    # noqa: BLE001
+                continue
+        out, seen = [], set()
+        for edge in getattr(topo, "edges", ()) or ():
+            action = str(getattr(edge, "action", "") or "").lower()
+            if action not in self._LADDER_ACTIONS:
+                continue
+            try:
+                from_id = int(edge.from_id)
+                to_id = int(edge.to_id)
+                start = nodes[from_id]
+                end = nodes[to_id]
+                x = float(edge.x)
+                if x <= 0.0:
+                    # 拓扑缺 x 时默认 0：那不是一把真实梯子，宁可不上报，
+                    # 否则贴左墙走位会被吸到 x=0。
+                    continue
+                y1 = self._band_center(start.y_band)
+                y2 = self._band_center(end.y_band)
+            except Exception:                                    # noqa: BLE001
+                continue
+            key = (min(from_id, to_id), max(from_id, to_id), round(x, 3))
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append((len(out) + 1, x, min(y1, y2), max(y1, y2)))
+        return out
+
+
+def _pose_enabled():
+    """姿态估计总开关：默认 False。关闭时主循环不构造/不订阅/不喂观测。"""
+    return bool(getattr(cfg, "POSE_ESTIMATOR_ENABLED", False))
+
+
+def _build_pose_estimator(topology_provider):
+    """按配置构造 PoseEstimator；只有总开关打开时才会被调用。
+
+    q/gate/coast 沿用 pose_estimator 模块默认：POSE_FILTER_* 是“喂给 FSM 的
+    位置 (x,y)”那条链路的调参，与这里取层的估计器互不重叠（见 config.py）。
+    这里只映射四个已落地的开关：
+    SNAP→snap、IMPULSE→impulse_gain(开=1.0/关=0)、VISION→vision。
+    """
+    return PoseEstimator(
+        topology=_TopologyPoseView(topology_provider),
+        enabled=True,
+        snap=bool(getattr(cfg, "POSE_SNAP_ENABLED", False)),
+        impulse_gain=(1.0 if bool(getattr(cfg, "POSE_IMPULSE_ENABLED", False))
+                      else 0.0),
+        vision=bool(getattr(cfg, "POSE_VISION_ENABLED", False)),
+    )
+
+
+def _pose_observation(snapshot, now):
+    """把 LayerResolver.snapshot() 压成一帧姿态观测（x/y 为小地图 ROI 像素）。
+
+    只有“本帧真实检出”（valid+fresh+有点）才给位置；节流帧/丢失沿用帧一律
+    x=y=None，让估计器只做 predict——否则同一个 5 帧中位点会被当成新观测
+    反复喂进去，滤波会过度自信。frame 用来兜底校验点是否落在当前画面内。
+    """
+    snap = snapshot or {}
+    point = snap.get("point")
+    x = y = None
+    if bool(snap.get("valid")) and bool(snap.get("fresh")) and point is not None:
+        try:
+            px, py = float(point[0]), float(point[1])
+        except (TypeError, ValueError, IndexError):
+            px = py = None
+        if px is not None:
+            frame = snap.get("frame")
+            inside = True
+            try:
+                if frame:
+                    inside = 0 <= px < int(frame[0]) and 0 <= py < int(frame[1])
+            except (TypeError, ValueError, IndexError):
+                inside = True       # frame 不可解析时不因此丢掉真实观测
+            if inside:
+                x, y = px, py
+    return PoseObservation(t=float(now), x=x, y=y, source="minimap",
+                           kind="detect" if x is not None else "hold")
 
 
 class AutoMapleStory:
@@ -227,6 +372,26 @@ class AutoMapleStory:
         self.layer_band = None
         self.layer_band_source = "screen"
         self.minimap_state = {}
+        # 状态估计接线（第一步，默认关）：关闭时 pose_est=None，不构造、不订阅输入、
+        # 不喂观测，取层仍走 self.layer.band —— 与接线前逐字段等价。
+        # 与上面的 PoseBridge 分工互不重叠：PoseBridge 改的是喂给 FSM 的位置，
+        # 这里只负责 band()（见 config.py 两段开关的注释）。
+        self.pose_est = None
+        if _pose_enabled():
+            try:
+                self.pose_est = _build_pose_estimator(
+                    lambda: getattr(self.fsm, "topology", None))
+            except Exception as e:                               # noqa: BLE001
+                logger.error("🧭 姿态估计器构造失败，回退 LayerResolver：%s", e)
+                self.pose_est = None
+            if self.pose_est is not None:
+                self.fsm.pose = self.pose_est
+                # 只有打开时才订阅短按：关闭态连回调都不挂，输入路径零事件。
+                self.controller.tap_hook = self._on_pose_tap
+                logger.info("🧭 姿态估计已接线：snap=%s impulse=%.1f vision=%s",
+                            self.pose_est.snap, self.pose_est.impulse_gain,
+                            self.pose_est.vision)
+
         # P0-2：本帧选点结果 ok/drop/conf/none（见 _update_player）
         self.player_pick = "none"
         self._last_debug_save = time.perf_counter()
@@ -259,6 +424,20 @@ class AutoMapleStory:
         self._fps_t0 = time.perf_counter()
         self._fps_frames = 0
         self.fps = 0.0
+
+    def _on_pose_tap(self, event):
+        """输入层短按事件 → 估计器冲量先验的唯一消费点。
+
+        关闭态不会挂这个回调（controller.tap_hook=None），所以这里被调用就
+        说明估计器已启用；事件只影响速度先验，不参与任何按键决策，回调异常
+        也绝不能打断主循环。
+        """
+        if self.pose_est is None:
+            return
+        try:
+            self.pose_est.apply_input([dict(event)])
+        except Exception as e:                                   # noqa: BLE001
+            logger.debug("姿态冲量登记失败（忽略本次 tap）：%s", e)
 
     # ── 初始化 ──────────────────────────────────────────────────────
     def init(self):
@@ -1034,6 +1213,8 @@ class AutoMapleStory:
             # 新图坐标系/拓扑都可能变：吸附用最新拓扑，滤波器清速度重新收敛
             pose.estimator.topology = self.fsm.topology
             pose.reset("map_change")
+        # self.pose_est（取层用）由 fsm.reset_after_map_change 统一 reset，
+        # 它的拓扑视图也跟着 fsm.topology 走，这里不再重复复位。
         return result
 
     def _apply_topology(self, topo, message, source="manual", score=None):
@@ -1700,13 +1881,26 @@ class AutoMapleStory:
 
                     # 2) 小地图黄点 → 当前层 key（优先 my，失效自动回退屏幕带号）
                     self.minimap_state = self.layer.update(img, wall)
+                    # 喂给取层估计器的必须是“本帧真实检出”的快照：PoseBridge
+                    # 会把 point/valid 换成滤波后的预测值，coast 期间 valid 仍为
+                    # True，直接拿它当观测会把预测再喂一遍，越滤越自信。
+                    minimap_raw = self.minimap_state
                     if self.pose.enabled:
                         # 姿态估计：用每帧预测的 x/y 替换 5 帧中位数；
                         # 时间基准是本次抓帧开始的单调时钟 now，不用帧序号。
                         self.minimap_state = self._apply_pose_estimator(now)
                     feet_y = (player.bottom_center[1]
                               if player is not None else None)
-                    self.layer_band, self.layer_band_source = self.layer.band(feet_y)
+                    if self.pose_est is not None:
+                        # 状态估计开：先把本帧真实检出喂进去，再让 FSM 统一取层。
+                        # 关（默认）：一个字段都不碰，仍走原 LayerResolver.band。
+                        self.pose_est.correct(
+                            _pose_observation(minimap_raw, wall))
+                        self.layer_band, self.layer_band_source = \
+                            self.fsm.band(feet_y)
+                    else:
+                        self.layer_band, self.layer_band_source = \
+                            self.layer.band(feet_y)
                     if self.recorder is not None:
                         self._record_step(player)
 

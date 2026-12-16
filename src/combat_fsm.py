@@ -24,6 +24,7 @@ import time
 from dataclasses import dataclass
 
 from . import config as cfg
+from . import nav_trace
 from .controller import humanize_pm
 from .dash import DashSkill
 from .map_topology import load_topology
@@ -237,6 +238,11 @@ class CombatFSM:
         self._step_executor = StepExecutor(self._motion, clock=self.clock)
         self.last_receipt = None      # 最近一次步骤回执（成功/失败，事件日志用）
         self._failopen_warned = set()  # 出边全禁用 fail-open 告警去重（层+平台）
+        # 轨迹录制（src/nav_trace）：没设 NAV_TRACE_PATH 时下面三个字段只占位，
+        # 不会取值、不会写盘，主循环行为与输出完全不变。
+        self._trace_step_key = None
+        self._trace_climbing = False
+        self._trace_last_band = None
 
         # 状态估计消费点：默认不注入（None），band() 仍走 LayerResolver。
         self.pose = pose              # PoseEstimator | None
@@ -254,6 +260,7 @@ class CombatFSM:
         ladders = list(ladders or ())
         self.layer_band = None if layer_band is None else int(layer_band)
         self.layer_source = str(layer_source or "screen")
+        self._trace_frame(now, player)
         self.blacklist.purge(now)
         self._prune_platform_avoid(now)
         self.nearby_count = self._count_nearby(player, monsters)
@@ -870,6 +877,7 @@ class CombatFSM:
             self._ladder_settle_until = float("-inf")
             if self._path:
                 arrived = self._path.pop(0)
+                self._trace_step_phase(now, arrived, "ok")
                 # 回执闭环：这一段真的换层成功 → 惩罚减 1（最低 0）。
                 self._apply_receipt(
                     self._step_executor.note_arrived(arrived, now))
@@ -882,6 +890,7 @@ class CombatFSM:
                 self._switch_from_feet_y = feet[1] if feet is not None else None
                 self._switch_until = now + float(cfg.PLATFORM_SWITCH_TIMEOUT)
                 return True
+            self._trace_landed(now)
             self._reset_path()          # 到达目标层：正常完成，不计“清空重算”
             # 爬梯换层后先站稳一下再接怪，避免刚上梯就贴脸开打
             self._landing_until = now + humanize_pm(
@@ -895,9 +904,11 @@ class CombatFSM:
             self._ladder_fail_count += 1
             if self._path:
                 # 回执闭环：整段换台超时 → 当前这一段记一次失败惩罚。
+                self._trace_step_phase(now, self._path[0], "timeout")
                 self._apply_receipt(
                     self._step_executor.note_failed(
                         self._path[0], now, "switch_timeout"))
+            self._trace_close_climb(now)
             self._clear_path_cache("换台超时", kind="timeout")
             self._switch_until = 0.0
             self._switch_from_feet_y = None
@@ -1002,11 +1013,21 @@ class CombatFSM:
         两条分支的按键语义、动作文本与计时字段完全一致（verify_nav_planning
         用同一脚本分别跑两条路径做 A/B 逐帧对比）。
         """
+        # 轨迹钩子：只在录制开启时读按键时间戳/下跳状态，关闭时零额外调用。
+        tracing = nav_trace.enabled()
+        before_jump = (getattr(self.controller, "last_jump_time", None)
+                       if tracing else None)
+        before_down = (bool(self.controller.down_jump_active())
+                       if tracing else None)
+        self._trace_step_start(now, step)
         if bool(getattr(cfg, "NAV_STEP_EXECUTOR_ENABLED", False)):
             pc = _center(player)
-            return self._step_executor.execute(
+            action = self._step_executor.execute(
                 now, step, None if pc is None else pc[0], self)
-        return self._execute_step_legacy(now, player, step)
+        else:
+            action = self._execute_step_legacy(now, player, step)
+        self._trace_after_execute(now, step, before_jump, before_down)
+        return action
 
     def _execute_step_legacy(self, now, player, step):
         """执行一段路径：走到指定 x 后抓梯/下跳/起跳（改造前的唯一路径）。"""
@@ -1074,9 +1095,11 @@ class CombatFSM:
         self._ladder_fail_count += 1
         if self._path:
             # 回执闭环：这一段没走到 → 记一次失败惩罚（把下一次规划让开）。
+            self._trace_step_phase(now, self._path[0], "timeout")
             self._apply_receipt(
                 self._step_executor.note_failed(
                     self._path[0], now, "step_timeout"))
+        self._trace_close_climb(now)
         self._clear_path_cache("换台路径受阻", kind="blocked")
         if goal is not None:
             self._blocked_goals[goal] = now + float(cfg.TOPOLOGY_STEP_RETRY_SEC)
@@ -1112,6 +1135,93 @@ class CombatFSM:
                     "成功" if receipt.ok else f"失败/{receipt.reason}",
                     step.get("key"), value)
         return value
+
+    # ── 轨迹录制钩子（src/nav_trace；默认关闭时全部 no-op）─────────────
+    @staticmethod
+    def _step_key(step):
+        """与 step_executor._enter_step 同口径：优先 key，缺失时按字段拼。"""
+        key = step.get("key")
+        if key is None:
+            key = (step.get("action"), step.get("from"),
+                   step.get("to"), step.get("x"))
+        return key
+
+    def _trace_frame(self, now, player):
+        """每帧一条 obs；同时补发巡逻爬梯的 climb_end（没有换台路径时）。"""
+        if not nav_trace.enabled():
+            return
+        band = self.layer_band
+        if (self._trace_climbing and band is not None
+                and self._trace_last_band is not None
+                and int(band) != int(self._trace_last_band)):
+            nav_trace.event(now, "climb_end")
+            self._trace_climbing = False
+            # 换台路径由 _switch_active 的完成分支发 landed；纯巡逻爬梯只能在
+            # 这里补，否则轨迹里会永远停在 climb_start。
+            if self._switch_until <= 0.0:
+                nav_trace.event(now, "landed")
+        self._trace_last_band = band
+
+        center = _center(player)
+        feet = _feet(player)
+        x = None if center is None else center[0]
+        y = None if feet is None else feet[1]
+        valid = x is not None and y is not None
+        nav_trace.observe(now, x, y, band, self.layer_source, valid=valid)
+
+    def _trace_step_start(self, now, step):
+        if not nav_trace.enabled():
+            return
+        key = self._step_key(step)
+        if key == self._trace_step_key:
+            return
+        self._trace_step_key = key
+        nav_trace.step(now, step.get("action"), step.get("to"), key, "start")
+
+    def _trace_step_phase(self, now, step, phase):
+        if not nav_trace.enabled():
+            return
+        nav_trace.step(now, step.get("action"), step.get("to"),
+                       self._step_key(step), phase)
+        if phase in ("ok", "timeout"):
+            # 这一段已经收尾：清掉去重 key，同一对平台重试时要能再发一条
+            # start，否则轨迹里只剩孤立回执，回放会漏段、proposal 少算失败。
+            self._trace_step_key = None
+
+    def _trace_after_execute(self, now, step, before_jump, before_down):
+        """按键原语真的发出后再记事件：抓梯/起跳/下跳都以控制器状态为准。"""
+        if not nav_trace.enabled():
+            return
+        if (str(step.get("action") or "") == "ladder"
+                and self._grabbed_step and not self._trace_climbing):
+            self._trace_climb_start(now)
+        after_jump = getattr(self.controller, "last_jump_time", None)
+        jumped = (before_jump is not None and after_jump is not None
+                  and after_jump != before_jump)
+        started_down = False
+        if before_down is not None:
+            started_down = (not before_down
+                            and bool(self.controller.down_jump_active()))
+        if jumped or started_down:
+            nav_trace.event(now, "jump_off")
+
+    def _trace_climb_start(self, now):
+        if not nav_trace.enabled() or self._trace_climbing:
+            return
+        self._trace_climbing = True
+        nav_trace.event(now, "climb_start")
+
+    def _trace_close_climb(self, now):
+        if not nav_trace.enabled() or not self._trace_climbing:
+            return
+        self._trace_climbing = False
+        nav_trace.event(now, "climb_end")
+
+    def _trace_landed(self, now):
+        if not nav_trace.enabled():
+            return
+        self._trace_close_climb(now)
+        nav_trace.event(now, "landed")
 
     def _switch_fallback(self, now, player, ladders, frame_width):
         """没有拓扑/不可达时的降级：只在本层来回巡逻，不按画面梯子框猜位置。
@@ -1390,6 +1500,7 @@ class CombatFSM:
                 cfg.PLATFORM_LADDER_SETTLE_SEC)
             self._ladder_target = None
             controller.press_ladder()
+            self._trace_climb_start(now)
             return "抓梯尝试换层"
         self._patrol_dir = "right" if lx > px else "left"
         self._patrol_until = now + float(cfg.PATROL_SWITCH_SEC[0])

@@ -157,6 +157,10 @@ class GameController:
         self.arbiter.on_tap = self._on_tap_emitted
         # 非阻塞按键：key -> 该松开的时刻；由 tick() 统一收尾
         self._pending_up = {}
+        # 短按事件上报钩子：None=不上报（默认，零事件、按键时序完全不变）。
+        # 只多一次松键后的回调，不介入 release_all / 异常抬键链路。
+        self.tap_hook = None
+        self._pending_taps = {}
         self._attack_ready_at = 0.0
         self._jump_ready_at = 0.0
         self._downjump = None         # 下跳时序状态；None 表示不在下跳
@@ -181,6 +185,12 @@ class GameController:
         保持时长被吃掉甚至出现“先抬后按”，所以截止时间以真正下发为准。
         """
         self._pending_up[key] = deadline
+        if key in self._pending_taps:
+            return
+        hint = self._tap_hold
+        hold = hint[1] if (hint is not None and hint[0] == key) else 0.0
+        # 延后下发的短按也要上报：t0 取下发时刻，t1 取截止时刻
+        self._note_tap(key, deadline - hold, deadline)
 
     def _key_down(self, key):
         """返回是否真的发出；失败只记日志，不把主循环打崩。"""
@@ -219,7 +229,9 @@ class GameController:
         # 截止时间，否则 tick 会先把它取消掉。真正下发时由 on_tap 回调补上。
         if (not self.arbiter.batch_open
                 or (key in self.arbiter.pressed and not was_pressed)):
-            self._pending_up[key] = self._now() + hold
+            now = self._now()
+            self._pending_up[key] = now + hold
+            self._note_tap(key, now, now + hold)
 
     def tick(self, now=None):
         """主循环每帧调用：松开所有到点的按键。"""
@@ -230,6 +242,36 @@ class GameController:
             if now >= deadline:
                 self._pending_up.pop(key, None)
                 self._key_up(key)
+                self._emit_tap(key, now)
+
+    @staticmethod
+    def _tap_direction(key):
+        """方向键 → 'left'/'right'；其它键返回空串（攻击/跳跃不是冲量）。"""
+        if key == KEY_LEFT:
+            return "left"
+        if key == KEY_RIGHT:
+            return "right"
+        return ""
+
+    def _note_tap(self, key, t0, t1):
+        """登记一次待上报的方向短按；没挂钩子就直接返回（关闭态零事件、零开销）。"""
+        direction = self._tap_direction(key)
+        if self.tap_hook is None or not direction:
+            return
+        self._pending_taps[key] = {"kind": "tap", "direction": direction,
+                                   "t0": float(t0), "t1": float(t1)}
+
+    def _emit_tap(self, key, t1):
+        """松键后上报 tap；t1 用真实松键时刻，钩子异常绝不影响按键链路。"""
+        event = self._pending_taps.pop(key, None)
+        if event is None or self.tap_hook is None:
+            return
+        event["t1"] = float(t1)
+        try:
+            self.tap_hook(dict(event))
+        except Exception:                                        # noqa: BLE001
+            # 上报只是姿态估计的弱先验，不能因为它失败而打断松键/主循环。
+            pass
 
     # ── 帧边界（主循环用）──────────────────────────────────────────
     def begin_input_frame(self, frame_id=None):
