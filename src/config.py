@@ -389,3 +389,40 @@ HP_THRESHOLD = 0.5
 MP_THRESHOLD = 0.5
 HEAL_COOLDOWN = 0.3
 POTION_MIN_VALID = 0.01   # HP/MP 读数低于此值视为“UI 无效/已死亡”，不狂按补药
+
+# ===== 挂机实战增强（第八阶段：三项默认关闭）=====
+# 三项都是“真机核对前不许打开”的增强，关闭时连一次判定/一次按键都不做，
+# 行为与第七阶段完全一致（tools/verify_yolo_logic.py【42】~【45】守这条）。
+
+# ----- 1) 职业位移赶路技（二段跳/瞬移）-----
+DASH_ENABLED = False
+KEY_DASH = ""                  # [占位] 位移技按键；空值=即使打开开关也不生效
+DASH_COOLDOWN_SEC = 1.6        # 两次位移技之间的最短间隔
+DASH_MIN_DISTANCE = 220        # 剩余距离（像素）超过该值才值得起手
+DASH_BRAKE_DISTANCE = 140      # 距目标小于该值就停用（刹车，防冲过头）
+DASH_ALLOW_DOUBLE = False      # 是否允许二段跳（第一段后补按第二下）
+DASH_DOUBLE_GAP_SEC = 0.18     # 二段跳第二下的间隔
+DASH_MAX_CONSECUTIVE = 3       # 同一串赶路最多连按几下
+DASH_CHAIN_RESET_SEC = 4.0     # 距上一次位移技超过该秒数才算“新的一串”
+DASH_KEY_GAP_SEC = 0.10        # 距上一次跳跃/攻击不足该秒数就不按（不抢键）
+
+# ----- 2) 掉线/回登录界面守护 -----
+LOGIN_GUARD_ENABLED = False
+LOGIN_GUARD_ROI = None         # (x, y, w, h) 相对坐标 0~1；None=未配置→静默禁用
+LOGIN_GUARD_TEMPLATE_PATH = ""      # 模板图路径；给了就优先用模板匹配（需 cv2）
+LOGIN_GUARD_TEMPLATE_THRESHOLD = 0.80   # 模板匹配相似度阈值
+# 颜色特征（无模板时用）：ROI 内命中该 HSV 区间的像素占比达到阈值即算一帧命中
+# 默认按“登录界面亮白底”猜的占位值，必须真机标定后再打开开关
+LOGIN_GUARD_HSV_LOW = (0, 0, 200)
+LOGIN_GUARD_HSV_HIGH = (180, 45, 255)
+LOGIN_GUARD_MIN_RATIO = 0.55
+LOGIN_GUARD_CONFIRM_FRAMES = 5     # 连续命中多少帧才确认（防单帧误判）
+LOGIN_GUARD_CLEAR_FRAMES = 3       # 连续未命中多少帧才认为已回到游戏
+LOGIN_GUARD_ACTION = "pause"       # pause=抬键冻结挂机等待；exit=安全退出
+
+# ----- 3) 无药 / 持续低血兜底 -----
+LOW_HP_FALLBACK_ENABLED = False
+LOW_HP_SAFE_THRESHOLD = 0.30   # 补药后仍低于该值才算“补不回来”
+LOW_HP_FAIL_WINDOW_SEC = 8.0   # 统计“补血无效”的时间窗口
+LOW_HP_FAIL_MAX_TRIGGERS = 3   # 窗口内补血仍低血达到该次数就兜底
+LOW_HP_FALLBACK_ACTION = "town"  # town=走 TOWN_RETURN_STEPS 回城；stop=直接停机告警

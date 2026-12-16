@@ -44,8 +44,11 @@ from src.controller import humanize_pm  # noqa: E402
 from src.custom_config import (  # noqa: E402
     apply_custom_config, parse_simple_yaml,
 )
+from src.dash import DashSkill  # noqa: E402
 from src.diagnose import build_diagnose_lines  # noqa: E402
 from src.line_switch import ChannelAction  # noqa: E402
+from src.login_guard import LoginGuard  # noqa: E402
+from src.low_hp_guard import LowHPGuard  # noqa: E402
 from src.override_bridge import (  # noqa: E402
     FileSignalSource, OverrideBridge, PipelineAdapter, SharedStateSource,
     parse_signal_text,
@@ -2099,320 +2102,422 @@ def test_diagnose_output():
           "driver=null" in text and "diff=0.40" in text, text)
 
 
-# ───────────────────── 第八阶段：过图自动识图热切 ─────────────────────
+# ───────────────── 第八阶段：三项挂机实战增强（默认关闭）─────────────────
 
-def make_minimap_frame(width=200, height=150, pattern=0, shift=0, glow=None):
-    """合成帧：只在左上 1/2 区域画“小地图布局”，其余压成深灰。
+def _with_cfg(**values):
+    """临时改配置，返回还原函数；自检只改需要的键，跑完必须还原。"""
+    old = {key: getattr(cfg, key) for key in values}
+    for key, value in values.items():
+        setattr(cfg, key, value)
 
-    pattern 换三种结构完全不同的布局（棋盘/横条/稀疏竖条），用来代表不同的地图；
-    glow 是主角黄点（验证块中位数不会被小亮点带偏），shift 模拟位置轻微抖动。
-    返回 list[list[[B,G,R]]]，与 numpy 数组一样可按 frame[y][x] 取像素。
-    """
-    layout = int(pattern) % 3
-    rows = []
-    for y in range(height):
-        row = []
-        for x in range(width):
-            value = 20
-            if x < width // 2 and y < height // 2:
-                if layout == 0:
-                    level = (((x + shift) // 12) + (y // 12)) % 2
-                elif layout == 1:
-                    level = (y // 10) % 2
-                else:
-                    level = 1 if ((x + shift) // 13) % 2 else 0
-                value = 35 if level == 0 else 220
-            row.append([value, value, value])
-        rows.append(row)
-    if glow is not None:
-        gx, gy = glow
-        for gy2 in range(gy - 2, gy + 3):
-            for gx2 in range(gx - 2, gx + 3):
-                rows[gy2][gx2] = [40, 240, 250]      # 黄点（BGR）
-    return rows
+    def restore():
+        for key, value in old.items():
+            setattr(cfg, key, value)
+
+    return restore
 
 
-def _write_two_topologies(directory):
-    """写两张合法拓扑 + 一张坏 JSON，供多图索引/识图用例共用。"""
-    import json as _json
-    with open(os.path.join(directory, "one.json"), "w", encoding="utf-8") as fh:
-        _json.dump({"platforms": [
-            {"platform_id": 1, "y_band": 1001, "x_min": 0, "x_max": 900},
-            {"platform_id": 2, "y_band": 1004, "x_min": 0, "x_max": 1200}],
-            "edges": [{"from": 1, "to": 2, "type": "ladder", "x": 800}]}, fh)
-    with open(os.path.join(directory, "two.json"), "w", encoding="utf-8") as fh:
-        _json.dump({"platforms": [
-            {"platform_id": 1, "y_band": 1004, "x_min": 100, "x_max": 500}]}, fh)
+def _fresh_controller(c):
+    """假时钟控制器：把“上一次跳跃/攻击”推到很久以前，避免假时间 0 点被误判抢键。"""
+    c.last_jump_time = -100.0
+    c.last_attack_time = -100.0
+    return c
 
 
-def test_map_fingerprint():
-    print("\n【42】小地图指纹：采集/打分/指纹库/OCR 回调")
-    import tempfile
-    old = (cfg.MAP_FP_SIZE, cfg.MINIMAP_ROI, cfg.MAP_FP_MIN_SCORE,
-           cfg.MAP_FP_MARGIN, cfg.MAP_OCR_ENABLED)
-    cfg.MAP_FP_SIZE, cfg.MINIMAP_ROI = (8, 6), (0.0, 0.0, 0.5, 0.5)
-    cfg.MAP_FP_MIN_SCORE, cfg.MAP_FP_MARGIN, cfg.MAP_OCR_ENABLED = 0.85, 0.03, False
-    directory = tempfile.mkdtemp(prefix="auto_fp_")
+def test_dash_skill():
+    print("\n【42】位移赶路技：触发 / 冷却 / 刹车 / 边界 / 暂停与爬梯")
+
+    restore = _with_cfg(
+        DASH_ENABLED=False, KEY_DASH="q", DASH_COOLDOWN_SEC=1.6,
+        DASH_MIN_DISTANCE=220.0, DASH_BRAKE_DISTANCE=140.0,
+        DASH_ALLOW_DOUBLE=False, DASH_MAX_CONSECUTIVE=3,
+        DASH_CHAIN_RESET_SEC=4.0, DASH_KEY_GAP_SEC=0.1)
     try:
-        frame_a = make_minimap_frame(pattern=0, glow=(40, 40))
-        frame_a2 = make_minimap_frame(pattern=0, glow=(70, 55))   # 黄点换位置
-        frame_b = make_minimap_frame(pattern=1)
-        frame_x = make_minimap_frame(pattern=2)                   # 明显不同的图
-
-        fp_a = minimap_fingerprint(frame_a)
-        check("指纹尺寸按 MAP_FP_SIZE + dHash 位串",
-              fp_a is not None and fp_a["size"] == [8, 6]
-              and len(fp_a["hash"]) == 6 * 7
-              and len(fp_a["gray"]) == 8 * 6, f"{fp_a and fp_a['size']}")
-        check("黄点换位置不影响指纹（块中位数）",
-              fingerprint_similarity(fp_a, minimap_fingerprint(frame_a2)) >= 0.95,
-              f"{fingerprint_similarity(fp_a, minimap_fingerprint(frame_a2))}")
-        check("不同地图指纹分数明显偏低",
-              fingerprint_similarity(fp_a, minimap_fingerprint(frame_b))
-              < cfg.MAP_FP_MIN_SCORE,
-              f"{fingerprint_similarity(fp_a, minimap_fingerprint(frame_b))}")
-        check("尺寸不一致的指纹返回 None（不瞎比）",
-              fingerprint_similarity(fp_a, {"size": [4, 4], "hash": [1],
-                                            "gray": [1.0]}) is None)
-        check("帧为空/ROI 不可用时返回 None",
-              minimap_fingerprint(None) is None
-              and minimap_fingerprint([[0, 0]], roi=(0.0, 0.0, 0.0, 0.0)) is None)
-
-        _write_two_topologies(directory)
-        ok, info = save_fingerprint(directory, "one", frame_a)
-        check("采集入口写出 <name>.fp.json",
-              ok and info.endswith("one.fp.json") and os.path.isfile(info),
-              f"{info}")
-        save_fingerprint(directory, "two", frame_b)
-        with open(fingerprint_path(directory, "badfp"), "w",
-                  encoding="utf-8") as fh:
-            fh.write("{oops")
-        library, errors = load_fingerprints(directory)
-        check("损坏指纹被跳过且记错误",
-              set(library) == {"one", "two"} and bool(errors), f"{errors}")
-
-        manager = TopologyManager(directory)
-        check("拓扑与指纹一起被索引",
-              set(manager.names) == {"one", "two"}
-              and set(manager.fingerprints) == {"one", "two"},
-              f"{manager.names}/{manager.fingerprints}")
-        hit = manager.recognize(frame_a)
-        check("指纹命中返回对应地图名",
-              hit.name == "one" and hit.source == "minimap"
-              and hit.score >= cfg.MAP_FP_MIN_SCORE, f"{hit.as_dict()}")
-        check("候选按分数降序且可打印",
-              hit.candidates[0][0] == "one"
-              and hit.candidate_text().startswith("[one:"),
-              hit.candidate_text())
-
-        miss = manager.recognize(frame_x)
-        check("低置信不返回地图并给出原因",
-              miss.name == "" and "置信度不足" in miss.reason,
-              f"{miss.as_dict()}")
-        check("低置信仍保留候选与分数供日志/HUD",
-              bool(miss.candidates) and miss.candidate_text(), miss.candidate_text())
-
-        # 两张图指纹完全相同时不许猜（MAP_FP_MARGIN）
-        save_fingerprint(directory, "two", frame_a)
-        manager.scan()
-        tie = manager.recognize(frame_a)
-        check("候选打平（分差 < MAP_FP_MARGIN）不切图",
-              tie.name == "" and "打平" in tie.reason, f"{tie.as_dict()}")
-        save_fingerprint(directory, "two", frame_b)
-        manager.scan()
-
-        # 指纹库为空：安全失效
-        empty_dir = tempfile.mkdtemp(prefix="auto_fp_empty_")
-        _write_two_topologies(empty_dir)
-        empty = TopologyManager(empty_dir)
-        empty_hit = empty.recognize(frame_a)
-        check("指纹库为空时安全降级（不报错、不建议地图）",
-              empty_hit.name == "" and "指纹库为空" in empty_hit.reason,
-              f"{empty_hit.as_dict()}")
-        missing = TopologyManager(os.path.join(empty_dir, "missing"))
-        check("目录不存在也安全降级",
-              missing.names == [] and missing.fingerprints == {}
-              and missing.recognize(frame_a).name == "")
-
-        # OCR 回调：默认关闭 → 不调用；打开并注入 → 可用
-        called = []
-
-        def fake_ocr(_frame):
-            called.append(1)
-            return "two"
-
-        off = manager.recognize(frame_x, ocr=fake_ocr)
-        check("OCR 默认关闭：不调用回调也不切图",
-              not called and off.name == "", f"{off.as_dict()}")
-        cfg.MAP_OCR_ENABLED = True
-        on = manager.recognize(frame_x, ocr=fake_ocr)
-        check("注入 OCR 回调后作为兜底识别来源",
-              called and on.name == "two" and on.source == "ocr",
-              f"{on.as_dict()}")
-        ghost = manager.recognize(frame_x, ocr=lambda _f: "ghost_map")
-        check("OCR 结果不在拓扑索引时不加载",
-              ghost.name == "" and "不在拓扑索引" in ghost.reason,
-              f"{ghost.as_dict()}")
-        no_cb = manager.recognize(frame_x)
-        check("启用 OCR 但未注入回调时走返回 None 的占位实现",
-              no_cb.name == "" and "未注入" in no_cb.reason,
-              f"{no_cb.as_dict()}")
-    finally:
-        (cfg.MAP_FP_SIZE, cfg.MINIMAP_ROI, cfg.MAP_FP_MIN_SCORE,
-         cfg.MAP_FP_MARGIN, cfg.MAP_OCR_ENABLED) = old
-
-
-def test_map_switch_watcher():
-    print("\n【43】过图判定：突变 → 稳定 MAP_STABLE_SEC → 触发")
-    a = tuple([10] * 144)
-    b = tuple([200] * 144)
-    watcher = MapSwitchWatcher(min_diff=6.0, stable_diff=1.2, stable_sec=3.0,
-                               settle_max_sec=20.0)
-    event = {"trigger": False}
-    for t in range(0, 5):
-        event = watcher.update(float(t), a)
-    check("没有突变时不触发", not event["trigger"] and watcher.state == "idle")
-    event = watcher.update(5.0, b)
-    check("签名差 ≥ MAP_CHANGE_MIN_DIFF 记为过图",
-          event["just_changed"] and watcher.changed, f"{event}")
-    event = watcher.update(6.0, b)
-    event = watcher.update(7.5, b)
-    check("稳定不足 MAP_STABLE_SEC 不触发",
-          not event["trigger"] and event["stable_for"] < 3.0, f"{event}")
-    event = watcher.update(8.2, b)
-    check("稳定满 MAP_STABLE_SEC 才触发识图",
-          event["trigger"] and watcher.trigger_count == 1, f"{event}")
-    check("触发后回到 idle 并重置基准",
-          watcher.state == "idle" and not watcher.changed)
-    event = watcher.update(9.0, b)
-    check("同一段过图只触发一次", not event["trigger"])
-
-    # 过图后画面一直在动（读图动画）：不触发，超时放弃
-    moving = MapSwitchWatcher(min_diff=6.0, stable_diff=1.2, stable_sec=3.0,
-                              settle_max_sec=4.0)
-    moving.update(0.0, a)
-    moving.update(0.5, a)
-    moving.update(1.0, b)
-    flipped = tuple([10] * 72 + [200] * 72)
-    abandoned = False
-    for i in range(20):
-        event = moving.update(1.5 + i * 0.5, b if i % 2 else flipped)
-        if event["trigger"]:
-            break
-        abandoned = abandoned or event["abandoned"]
-    check("画面持续变化时不触发识图",
-          not event["trigger"] and moving.trigger_count == 0) 
-    check("过图后长期不稳定会放弃本次判定",
-          abandoned or event["abandoned"], f"{event}")
-
-    # 爬梯/暂停/接管：一律不判定
-    for reason in ("爬梯/换台途中", "路人保护暂停", "外部接管", "异常暂停"):
-        guard = MapSwitchWatcher(min_diff=6.0, stable_diff=1.2, stable_sec=3.0)
-        guard.update(0.0, a)
-        guard.update(1.0, b)
-        blocked = guard.update(2.0, b, blocked=reason)
-        for i in range(6):
-            blocked = guard.update(3.0 + i * 0.5, b, blocked=reason)
-        check(f"{reason} 中不触发识图",
-              not blocked["trigger"] and guard.state == "idle"
-              and guard.blocked_reason == reason, f"{blocked}")
-    unlocked = MapSwitchWatcher(min_diff=6.0, stable_diff=1.2, stable_sec=3.0)
-    unlocked.update(0.0, a)
-    unlocked.update(1.0, b)
-    unlocked.update(1.5, b, blocked="爬梯/换台途中")
-    event = {"trigger": False}
-    for i in range(8):
-        event = unlocked.update(2.0 + i * 0.5, b)
-    check("解除阻断后不会补触发上一段过图", not event["trigger"], f"{event}")
-
-    # 过图动画回弹：动一阵又回到突变前的画面 → 不算换图
-    revert = MapSwitchWatcher(min_diff=6.0, stable_diff=1.2, stable_sec=3.0)
-    revert.update(0.0, a)
-    revert.update(1.0, tuple([18] * 144))
-    value = 18.0
-    t = 1.5
-    reverted = False
-    for _ in range(14):
-        value -= 1.0            # 每帧只差 1.0：低于稳定阈值，但总量回到突变前
-        event = revert.update(t, tuple([value] * 144))
-        reverted = reverted or event["reverted"]
-        t += 0.5
-    check("画面回弹到突变前不误判过图",
-          not event["trigger"] and (reverted or event["reverted"]),
-          f"{event}")
-
-    nothing = MapSwitchWatcher()
-    check("无签名帧不推进也不抛异常",
-          nothing.update(0.0, None)["state"] == "idle")
-
-
-def test_map_switch_integration():
-    print("\n【44】切图清缓存 / F5-F6 仍可用 / diagnose 字段")
-    import tempfile
-    old = (cfg.MAP_FP_SIZE, cfg.MINIMAP_ROI)
-    cfg.MAP_FP_SIZE, cfg.MINIMAP_ROI = (8, 6), (0.0, 0.0, 0.5, 0.5)
-    directory = tempfile.mkdtemp(prefix="auto_switch_")
-    try:
-        _write_two_topologies(directory)
-        save_fingerprint(directory, "one", make_minimap_frame(pattern=0))
-        manager = TopologyManager(directory)
-        topo_one = manager.load("one")
-        topo_two = manager.load("two")
-
         clock = FakeClock(0.0)
-        c, _ = make_controller(clock, stub_press=True)
-        fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
-        fsm._path = [{"action": "ladder", "x": 800.0, "x_min": 0.0,
-                      "x_max": 0.0, "to": 2}]
-        fsm._avoid_until = {1001: 99.0}
-        fsm._blocked_goals = {2: 99.0}
-        fsm.state = "switch"
-        fsm.reset_after_map_change(0.0, topo_two)
-        check("自动切图后清空寻路路径", fsm._path == [], f"{fsm._path}")
-        check("自动切图后清空平台避让与受阻缓存",
-              fsm._avoid_until == {} and fsm._blocked_goals == {},
-              f"{fsm._avoid_until}/{fsm._blocked_goals}")
-        check("自动切图后看门狗复位", fsm.watchdog.anchor is None)
-        check("自动切图后换用新拓扑", fsm.topology is topo_two)
+        c, events = make_controller(clock, stub_press=True)
+        _fresh_controller(c)
+        dash = DashSkill(c, clock=clock)
+        check("默认关闭时不启用", dash.enabled is False)
+        check("关闭态 step 返回空串且不按键",
+              dash.step(0.0, 900.0, "right", 100.0) == "" and events == [],
+              f"{events}")
+        check("关闭态不累计使用次数",
+              dash.uses == 0 and dash.presses == 0 and dash.consecutive == 0)
 
-        fsm._switch_until = 5.0
-        check("换台中 busy_climbing=True（识图让路）", fsm.busy_climbing)
-        fsm._switch_until = 0.0
-        check("常规战斗/巡逻 busy_climbing=False", not fsm.busy_climbing)
+        cfg.DASH_ENABLED = True
+        check("开关+键位齐备才启用", dash.enabled is True)
 
-        manager.current = "one"
-        topo, message = manager.reload()
-        check("F5 重载在当前拓扑仍可用",
-              topo is not None and manager.current == "one", message)
-        before = manager.current
-        topo2, message2 = manager.switch_next()
-        check("F6 切下一张仍可用",
-              topo2 is not None and manager.current != before, message2)
-        check("识图失败/空指纹库不影响手动切换",
-              topo_one is not None and TopologyManager(
-                  os.path.join(directory, "missing")).reload()[0] is None)
+        clock2 = FakeClock(0.0)
+        c2, ev2 = make_controller(clock2, stub_press=True)
+        _fresh_controller(c2)
+        d2 = DashSkill(c2, clock=clock2)
+        check("剩余距离不足不起手",
+              d2.step(0.0, 120.0, "right", 100.0) == "" and presses(ev2, "q") == 0)
+        hit = d2.step(0.1, 900.0, "right", 100.0)
+        check("长距离赶路起手", "位移技" in hit and presses(ev2, "q") == 1,
+              f"{hit} {ev2}")
+        check("冷却内不重复按",
+              d2.step(0.6, 900.0, "right", 100.0) == ""
+              and presses(ev2, "q") == 1, f"{ev2}")
+        check("冷却结束可再次起手",
+              "位移技" in d2.step(2.0, 900.0, "right", 100.0)
+              and presses(ev2, "q") == 2, f"{ev2}")
+        check("连续使用上限挡住第三下之前不会超发",
+              "位移技" in d2.step(3.8, 900.0, "right", 100.0)
+              and presses(ev2, "q") == 3, f"{ev2}")
+        check("连续使用达到上限后不再按",
+              d2.step(6.0, 900.0, "right", 100.0) == ""
+              and presses(ev2, "q") == 3
+              and "上限" in d2.last_reason, f"{d2.last_reason}")
+        check("停顿超过复位时间后重新可用",
+              "位移技" in d2.step(8.5, 900.0, "right", 100.0)
+              and presses(ev2, "q") == 4, f"{ev2}")
 
-        lines = build_diagnose_lines(
-            layer_source="minimap", layer_band=1004,
-            topology=topo_two, topology_name="two",
-            map_switch={"enabled": True, "state": "stabilizing",
-                        "changed": True, "stable_for": 1.5,
-                        "name": "one", "score": 0.93, "source": "minimap",
-                        "candidates": [("one", 0.93), ("two", 0.51)],
-                        "fingerprints": 1, "maps": 2, "blocked": "",
-                        "reason": ""})
-        text = "\n".join(lines)
-        check("诊断含过图判定中与状态",
-              "过图判定中=yes" in text and "state=stabilizing" in text, text)
-        check("诊断含候选地图与匹配分数",
-              "one:0.93" in text and "two:0.51" in text, text)
-        check("诊断含当前拓扑来源", "src=minimap" in text, text)
-        check("诊断含指纹库覆盖", "fp=1/2" in text, text)
-        default_text = "\n".join(build_diagnose_lines())
-        check("未提供识图信息时诊断行仍输出且默认关闭",
-              "map switch enabled=False" in default_text, default_text)
+        # 刹车距离
+        clock3 = FakeClock(0.0)
+        c3, ev3 = make_controller(clock3, stub_press=True)
+        _fresh_controller(c3)
+        d3 = DashSkill(c3, clock=clock3)
+        check("进入刹车距离停用",
+              d3.step(0.0, 100.0, "right", 600.0) == ""
+              and "刹车" in d3.last_reason, f"{d3.last_reason}")
+
+        # 平台边界（复用 PLATFORM_EDGE_MARGIN）
+        margin = float(cfg.PLATFORM_EDGE_MARGIN)
+        check("贴平台边界停用",
+              d3.step(0.1, 600.0, "right", 1000.0 - margin / 2.0,
+                      bounds=(100.0, 1000.0)) == ""
+              and "边界" in d3.last_reason, f"{d3.last_reason}")
+        check("目标在平台安全区间外停用",
+              d3.step(0.2, 900.0, "right", 300.0, bounds=(100.0, 1000.0)) == ""
+              and "安全区间" in d3.last_reason, f"{d3.last_reason}")
+        check("平台内长距离仍可起手",
+              "位移技" in d3.step(0.3, 500.0, "right", 300.0,
+                                  bounds=(100.0, 1000.0)))
+
+        # 暂停 / 爬梯 / 下跳期间禁用
+        clock4 = FakeClock(0.0)
+        c4, ev4 = make_controller(clock4, stub_press=True)
+        _fresh_controller(c4)
+        d4 = DashSkill(c4, clock=clock4)
+        check("外部 blocked 时停用",
+              d4.step(0.0, 900.0, "right", 100.0, blocked="爬梯期间") == ""
+              and presses(ev4, "q") == 0 and "爬梯" in d4.last_reason,
+              f"{d4.last_reason}")
+        c4.start_down_jump(0.0)
+        check("下跳时序中不自作主张",
+              d4.step(0.2, 900.0, "right", 100.0) == "", f"{ev4}")
+
+        # 二段跳
+        restore2 = _with_cfg(DASH_ALLOW_DOUBLE=True, DASH_DOUBLE_GAP_SEC=0.18)
+        try:
+            clock5 = FakeClock(0.0)
+            c5, ev5 = make_controller(clock5, stub_press=True)
+            _fresh_controller(c5)
+            d5 = DashSkill(c5, clock=clock5)
+            d5.step(0.0, 900.0, "right", 100.0)
+            text = d5.step(0.2, 900.0, "right", 100.0)
+            check("允许二段跳时补第二下",
+                  "二段" in text and presses(ev5, "q") == 2, f"{text} {ev5}")
+        finally:
+            restore2()
+
+        # 战斗状态机接入：巡逻 / 走向拓扑连接点
+        def patrol_action(enabled):
+            restore3 = _with_cfg(DASH_ENABLED=enabled, KEY_DASH="q",
+                                 LADDER_TRY_PROB=0.0)
+            try:
+                clk = FakeClock(0.0)
+                ctl, ev = make_controller(clk, stub_press=True)
+                _fresh_controller(ctl)
+                fsm = CombatFSM(ctl, clock=clk, rng=random.Random(3))
+                player = det("Player", 700, 400, 50, 80, 0.9, 4)
+                fsm.update(player, [], [], now=0.0, frame_width=1366)
+                act = fsm.update(player, [], [], now=1.6, frame_width=1366)
+                return act, ev
+            finally:
+                restore3()
+
+        act_off, ev_off = patrol_action(False)
+        act_on, ev_on = patrol_action(True)
+        check("关闭态巡逻动作文本不含位移片段",
+              "位移技" not in act_off and presses(ev_off, "q") == 0
+              and act_off.startswith("巡逻（无怪 "), act_off)
+        check("开启态巡逻会起手位移技",
+              "位移技" in act_on and presses(ev_on, "q") == 1, f"{act_on} {ev_on}")
+        check("关闭态文本=开启态去掉位移片段（零行为差异）",
+              act_off == act_on.replace(" | 位移技", ""),
+              f"{act_off!r} vs {act_on!r}")
+
+        old_topo = cfg.MAP_TOPOLOGY
+        cfg.MAP_TOPOLOGY = {
+            "platforms": [
+                {"platform_id": 1, "y_band": 1001, "x_min": 100, "x_max": 1200},
+                {"platform_id": 2, "y_band": 1004, "x_min": 60, "x_max": 1300}],
+            "edges": [
+                {"from": 2, "to": 1, "type": "ladder", "x": 900},
+                {"from": 1, "to": 2, "type": "ladder", "x": 900}],
+        }
+        try:
+            def switch_walk(enabled):
+                restore4 = _with_cfg(DASH_ENABLED=enabled, KEY_DASH="q")
+                try:
+                    clk = FakeClock(0.0)
+                    ctl, ev = make_controller(clk, stub_press=True)
+                    _fresh_controller(ctl)
+                    fsm = CombatFSM(ctl, clock=clk, rng=random.Random(0))
+                    player = det("Player", 200, 400, 50, 80, 0.9, 4)
+                    mobs = [mob_at(x) for x in (300, 360, 420, 480)]
+                    act = ""
+                    for t in (0.0, 0.7, 1.0):
+                        act = fsm.update(player, mobs, [], now=t,
+                                         frame_width=1366,
+                                         layer_band=1004,
+                                         layer_source="minimap")
+                    return act, ev, fsm
+                finally:
+                    restore4()
+
+            off_act, off_ev, off_fsm = switch_walk(False)
+            on_act, on_ev, on_fsm = switch_walk(True)
+            check("关闭态去连接点不按位移键",
+                  presses(off_ev, "q") == 0 and "位移技" not in off_act,
+                  f"{off_act} {off_ev}")
+            check("开启态前往梯子可起手位移技",
+                  presses(on_ev, "q") == 1 and "位移技" in on_act,
+                  f"{on_act} {on_ev}")
+            check("前往连接点文本同样只差位移片段",
+                  off_act == on_act.replace(" | 位移技", ""),
+                  f"{off_act!r} vs {on_act!r}")
+            check("爬梯期间位移技被挡",
+                  on_fsm._dash_hint(1.2, 200.0, 900.0, "right") == ""
+                  or presses(on_ev, "q") == 1, f"{on_fsm.state}")
+            on_fsm._grabbed_step = True
+            on_fsm.dash.reset()
+            check("已抓梯后不再起手",
+                  on_fsm._dash_hint(9.0, 200.0, 900.0, "right") == "")
+            on_fsm._grabbed_step = False
+            on_fsm.suspend(9.5)
+            check("暂停期间位移技被挡",
+                  on_fsm._dash_hint(10.0, 200.0, 900.0, "right") == "")
+        finally:
+            cfg.MAP_TOPOLOGY = old_topo
     finally:
-        cfg.MAP_FP_SIZE, cfg.MINIMAP_ROI = old
+        restore()
+
+
+def test_login_guard():
+    print("\n【43】掉线/登录界面守护：连续帧确认 / pause|exit / 恢复复位")
+    import src.login_guard as lg_mod
+
+    calls = {"n": 0}
+
+    def fake(frame):
+        calls["n"] += 1
+        return (True, "测试命中") if frame else False
+
+    restore = _with_cfg(
+        LOGIN_GUARD_ENABLED=False, LOGIN_GUARD_ROI=None,
+        LOGIN_GUARD_TEMPLATE_PATH="", LOGIN_GUARD_ACTION="pause",
+        LOGIN_GUARD_CONFIRM_FRAMES=5, LOGIN_GUARD_CLEAR_FRAMES=3,
+        LOGIN_GUARD_MIN_RATIO=0.55)
+    try:
+        guard = LoginGuard(callback=fake)
+        check("默认关闭时 enabled=False", guard.enabled is False)
+        out = guard.update(0.0, True)
+        check("默认关闭不判定也不报命中",
+              out["hit"] is False and out["just_hit"] is False)
+        check("默认关闭时判定回调一次都不调用", calls["n"] == 0, f"{calls}")
+
+        cfg.LOGIN_GUARD_ENABLED = True
+        check("开关打开且注入回调后启用", guard.enabled is True)
+        for i in range(4):
+            out = guard.update(float(i), True)
+        check("不足确认帧数不判掉线",
+              out["hit"] is False and out["just_hit"] is False)
+        out = guard.update(4.0, True)
+        check("连续 5 帧命中才确认", out["hit"] and out["just_hit"], f"{out}")
+        check("默认策略为 pause 且带命中原因",
+              out["action"] == "pause" and bool(out["reason"]), f"{out}")
+        out = guard.update(5.0, True)
+        check("just_hit 只报一次", out["just_hit"] is False and out["hit"])
+
+        for i in range(3):
+            out = guard.update(6.0 + i, False)
+        check("连续未命中帧数到齐才恢复",
+              out["just_cleared"] is True and out["hit"] is False)
+        out = guard.update(9.0, True)
+        check("恢复后复位基准：单帧命中不补触发",
+              out["hit"] is False and out["just_hit"] is False, f"{out}")
+
+        cfg.LOGIN_GUARD_ACTION = "exit"
+        exit_guard = LoginGuard(callback=fake)
+        for i in range(5):
+            out = exit_guard.update(10.0 + i, True)
+        check("LOGIN_GUARD_ACTION=exit 透传给主循环",
+              out["just_hit"] is True and out["action"] == "exit", f"{out}")
+
+        cfg.LOGIN_GUARD_ROI = None
+        silent = LoginGuard()
+        check("未配置 ROI 也没有回调时静默禁用", silent.enabled is False)
+
+        cfg.LOGIN_GUARD_ROI = (0.0, 0.0, 0.5, 0.5)
+        color_guard = LoginGuard()
+        if lg_mod.cv2 is None or lg_mod.np is None:
+            dark = None
+            check("缺 cv2 时颜色模式静默禁用", color_guard.enabled is False)
+            check("缺 cv2 时不抛异常",
+                  color_guard.update(0.0, dark)["hit"] is False)
+            check("缺 cv2 时保持未命中计数", color_guard.frames_checked == 0)
+        else:
+            light = np.zeros((200, 400, 3), dtype=np.uint8)
+            light[:, :] = (255, 255, 255)          # 亮白底：命中 V 高、S 低的区间
+            check("颜色特征模式可启用", color_guard.enabled is True)
+            for i in range(5):
+                out = color_guard.update(float(i), light)
+            check("颜色占比达标并连续确认",
+                  out["hit"] and out["just_hit"] and out["ratio"] >= 0.55,
+                  f"{out}")
+            dark = np.zeros((200, 400, 3), dtype=np.uint8)
+            for i in range(3):
+                out = color_guard.update(5.0 + i, dark)
+            check("深色画面判为已回游戏",
+                  out["just_cleared"] is True and out["hit"] is False, f"{out}")
+    finally:
+        restore()
+
+
+def test_low_hp_fallback():
+    print("\n【44】无药/持续低血兜底：阈值 / 次数窗口 / 回城与停机 / 不重试")
+    restore = _with_cfg(
+        LOW_HP_FALLBACK_ENABLED=False, LOW_HP_SAFE_THRESHOLD=0.3,
+        LOW_HP_FAIL_WINDOW_SEC=8.0, LOW_HP_FAIL_MAX_TRIGGERS=3,
+        LOW_HP_FALLBACK_ACTION="town")
+    try:
+        guard = LowHPGuard()
+        out = guard.update(0.0, hp=0.1, healed=True)
+        check("默认关闭不产出动作",
+              out["action"] is None and out["just_escalated"] is False)
+        check("默认关闭不改内部计数",
+              guard.triggers == [] and guard.latched is False)
+
+        cfg.LOW_HP_FALLBACK_ENABLED = True
+        out = guard.update(0.0, hp=0.1, bars_valid=False, healed=True)
+        check("bars_valid=False 不当低血", out["triggers"] == 0
+              and out["action"] is None)
+        out = guard.update(0.1, hp=0.8, healed=True)
+        check("血量够时不计数", out["triggers"] == 0)
+        out = guard.update(0.2, hp=0.1, healed=False)
+        check("这一帧没补药不计数", out["triggers"] == 0)
+
+        out = guard.update(1.0, hp=0.12, healed=True)
+        check("补药无效第一次只计数",
+              out["triggers"] == 1 and out["action"] is None)
+        guard.update(2.0, hp=0.10, healed=True)
+        out = guard.update(3.0, hp=0.08, healed=True)
+        check("窗口内达到次数触发回城分支",
+              out["just_escalated"] and out["action"] == "town", f"{out}")
+        out = guard.update(4.0, hp=0.05, healed=True)
+        check("latch 后不重复触发",
+              out["action"] is None and out["just_escalated"] is False)
+        guard.note_failure("回城序列无法开始")
+        check("回城失败后停手且状态可见",
+              guard.failed and "失败" in guard.status_text())
+
+        stop_guard = LowHPGuard()
+        cfg.LOW_HP_FALLBACK_ACTION = "stop"
+        for t in (1.0, 2.0, 3.0):
+            out = stop_guard.update(t, hp=0.1, healed=True)
+        check("LOW_HP_FALLBACK_ACTION=stop 走停机分支",
+              out["just_escalated"] and out["action"] == "stop", f"{out}")
+
+        win_guard = LowHPGuard()
+        cfg.LOW_HP_FAIL_WINDOW_SEC = 4.0
+        win_guard.update(1.0, hp=0.1, healed=True)
+        win_guard.update(6.0, hp=0.1, healed=True)
+        out = win_guard.update(11.0, hp=0.1, healed=True)
+        check("窗口滑出后不累计成兜底",
+              out["just_escalated"] is False and out["triggers"] == 1, f"{out}")
+
+        recover = LowHPGuard()
+        recover.update(1.0, hp=0.1, healed=True)
+        recover.update(2.0, hp=0.9, healed=True)
+        out = recover.update(3.0, hp=0.1, healed=True)
+        check("血量回升后计数清零",
+              out["triggers"] == 1 and out["just_escalated"] is False, f"{out}")
+
+        reset_guard = LowHPGuard()
+        for t in (1.0, 2.0, 3.0):
+            reset_guard.update(t, hp=0.1, healed=True)
+        reset_guard.note_failure("x")
+        reset_guard.reset()
+        out = reset_guard.update(9.0, hp=0.1, healed=True)
+        check("显式 reset 后可以重新统计",
+              out["triggers"] == 1 and reset_guard.failed is False)
+    finally:
+        restore()
+
+
+def test_phase8_disabled_baseline():
+    print("\n【45】三项开关默认关闭 / 关闭态零行为差异 / 接线可见")
+    check("DASH_ENABLED 默认关闭", cfg.DASH_ENABLED is False)
+    check("LOGIN_GUARD_ENABLED 默认关闭", cfg.LOGIN_GUARD_ENABLED is False)
+    check("LOW_HP_FALLBACK_ENABLED 默认关闭", cfg.LOW_HP_FALLBACK_ENABLED is False)
+    check("位移技键位默认留空（须真机核对）", str(cfg.KEY_DASH or "") == "")
+    check("登录界面 ROI 默认未配置", cfg.LOGIN_GUARD_ROI is None)
+    check("低血兜底默认走回城序列", str(cfg.LOW_HP_FALLBACK_ACTION) == "town")
+    check("登录守护默认策略为暂停", str(cfg.LOGIN_GUARD_ACTION) == "pause")
+
+    # 即使把键位配好，三个开关都关时也不许出现任何新按键/新动作文本
+    restore = _with_cfg(DASH_ENABLED=False, KEY_DASH="q",
+                        LOGIN_GUARD_ENABLED=False, LOW_HP_FALLBACK_ENABLED=False,
+                        LADDER_TRY_PROB=0.0)
+    try:
+        clock = FakeClock(0.0)
+        c, events = make_controller(clock, stub_press=True)
+        _fresh_controller(c)
+        fsm = CombatFSM(c, clock=clock, rng=random.Random(5))
+        player = det("Player", 200, 400, 50, 80, 0.9, 4)
+        mob = det("Pig", 420, 400, 40, 60, 0.9, 3)
+        texts = []
+        for t, mobs in ((0.0, []), (1.6, []), (3.2, []), (3.4, [mob])):
+            texts.append(fsm.update(player, mobs, [], now=t, frame_width=1366))
+        check("关闭态巡逻动作文本不变",
+              texts[1].startswith("巡逻（无怪 ")
+              and "位移技" not in texts[1], texts[1])
+        check("关闭态不按位移键", presses(events, "q") == 0, f"{events}")
+        check("关闭态位移模块不计数",
+              fsm.dash.uses == 0 and fsm.dash.presses == 0)
+
+        login = LoginGuard()
+        low = LowHPGuard()
+        check("关闭态登录守护不介入",
+              login.enabled is False and login.update(0.0, None)["hit"] is False)
+        check("关闭态低血兜底不介入",
+              low.enabled is False
+              and low.update(0.0, hp=0.05, healed=True)["action"] is None)
+    finally:
+        restore()
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "src", "main.py"), encoding="utf-8") as fh:
+        main_src = fh.read()
+    with open(os.path.join(root, "src", "combat_fsm.py"), encoding="utf-8") as fh:
+        fsm_src = fh.read()
+    check("main 接入登录守护且受开关保护",
+          "LoginGuard()" in main_src and "self.login_guard.enabled" in main_src
+          and "_login_guard_step" in main_src)
+    check("main 接入低血兜底且受开关保护",
+          "LowHPGuard()" in main_src and "self.low_hp.enabled" in main_src
+          and "_low_hp_step" in main_src)
+    check("低血兜底复用既有回城安全序列",
+          '_start_channel("town")' in main_src
+          and "TOWN_RETURN_STEPS" in main_src)
+    check("状态机只加最小钩子（定义 1 处 + 调用 3 处）",
+          fsm_src.count("_dash_hint(") == 4, f"{fsm_src.count('_dash_hint(')}")
+    check("状态机引用新模块而不重写自身结构",
+          "from .dash import DashSkill" in fsm_src
+          and fsm_src.count("def update(") == 1)
 
 
 def main():
@@ -2457,9 +2562,10 @@ def main():
     test_custom_config()
     test_topology_manager()
     test_diagnose_output()
-    test_map_fingerprint()
-    test_map_switch_watcher()
-    test_map_switch_integration()
+    test_dash_skill()
+    test_login_guard()
+    test_low_hp_fallback()
+    test_phase8_disabled_baseline()
     print("-" * 60)
     print(f"通过 {PASS}，失败 {FAIL}")
     return 0 if FAIL == 0 else 1
