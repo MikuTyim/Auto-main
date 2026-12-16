@@ -110,7 +110,7 @@ from .topology_manager import MapRecognition, MapSwitchWatcher, TopologyManager
 from .topology_recorder import TopologyRecorder
 from .telemetry import TelemetryWriter, build_payload
 from .ui_command import (COMMAND_POLL_PERIOD_SEC, CommandPoller,
-                         CommandRouter)
+                         CommandRouter, apply_route)
 from .ui_detector import UIDetector, UIVisualizer
 from .utils import is_on_same_platform
 from .window_manager import (
@@ -772,21 +772,21 @@ class AutoMapleStory:
         return True, None
 
     def _ui_set_route(self, args):
-        """路线命令：FSM 已合入 set_route 时交给它，否则先记在主循环里供遥测。"""
+        """路线命令：交给 ui_command.apply_route 分发（set_route 缺失时回退 apply_command）。
+
+        合入后的 CombatFSM 只有 apply_command 入口；旧实现找不到 setter 就只把
+        航点记在内存，回执成功但没落盘 sidecar。这里把 FSM 的 ok/error 带回 ack。
+        """
         waypoints = list((args or {}).get("waypoints") or ())
         index = int((args or {}).get("index", 0) or 0)
         enabled = bool((args or {}).get("enabled", True))
         self.ui_route = {"enabled": enabled, "waypoints": waypoints,
                          "index": index}
-        setter = getattr(self.fsm, "set_route", None)
-        if callable(setter):
-            try:
-                setter(waypoints, index=index, enabled=enabled)
-            except TypeError:
-                # 寻径并行实现的签名可能只收 waypoints；退回最小调用，别让
-                # 路线命令因为关键字不匹配整个失败。
-                setter(waypoints)
-        return True, None
+        ok, error = apply_route(self.fsm, waypoints, index=index,
+                                enabled=enabled)
+        if ok is None:
+            return True, None    # 两个入口都没有：只保留主循环状态
+        return ok, error
 
     def _poll_ui_command(self, wall):
         """主循环 ≤5Hz 轮询命令文件；任何异常都只记日志，不打断抓帧。"""
