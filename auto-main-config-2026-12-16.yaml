@@ -1,0 +1,33 @@
+# Auto-main 配置改动片段（仅包含与默认值不同的字段）
+# 生成时间: 2026/12/16 15:50:01
+# 来源页面: webui/config_panel.html（离线原型，不会自动写入 src/config.py）
+# 只读字段 CLASS_* 与模型类别映射绑定，已排除。
+
+USE_HALF: true  # 半精度推理（默认 关闭）
+DEVICE: "0"  # 推理设备（默认 ""（空））
+INPUT_BACKEND: "interception"  # 按键后端（默认 auto）
+KEY_ATTACK: "s"  # 普攻键（默认 e）
+KEY_HEAL: "home"  # 回血药键（默认 1）
+KEY_MP: "end"  # 回蓝药键（默认 2）
+ATTACK_RADIUS: 150  # 攻击半径（默认 250）
+ATTACK_STOP_RADIUS: 80  # 停止移动半径（默认 190）
+MOVE_DEADZONE: 15  # 水平死区（默认 18）
+TARGET_MAX_VERTICAL: 300  # 异层最大高差（默认 170）
+ALLOW_BELOW_LAYER_TARGET: true  # 允许打下方怪（默认 关闭）
+ATTACK_DELAY: 0.15  # 攻击间隔（默认 0.35）
+JUMP_COOLDOWN: 1.0  # 跳跃间隔（默认 0.8）
+JUMP_DY_THRESHOLD: 35  # 起跳高差阈值（默认 55）
+JUMP_HORIZONTAL_MAX: 100  # 起跳水平距离（默认 130）
+KEY_ATTACK_GROUP: "f"  # 群攻技能键（默认 r）
+GROUP_ATTACK_RADIUS: 200  # 周边统计半径（默认 220）
+BUFF_SKILLS: []  # Buff 技能表（默认 5 / 180s，6 / 180s）
+KEY_PICKUP: "ctrl"  # 拾取键（默认 z）
+PICKUP_INTERVAL: 1.22  # 拾取最小间隔（默认 1.8）
+PICKUP_ATTACK_GAP: 0.1  # 拾取攻击间隙（默认 0.18）
+IDLE_PATROL_SEC: 3.0  # 无怪转巡逻延时（默认 1.5）
+LADDER_TRY_PROB: 0.4  # 抓梯尝试概率（默认 0.35）
+LADDER_APPROACH_TOLERANCE: 55  # 抓梯水平容差（默认 70）
+TARGET_LOCK_TIMEOUT: 5.0  # 同目标锁定超时（默认 8）
+TARGET_BLACKLIST_SEC: 10.0  # 黑名单有效期（默认 12）
+DOWN_JUMP_HOLD_SEC: 0.32  # 下跳按住时长（默认 0.12）
+DOWN_JUMP_TOTAL_SEC: 0.55  # 下跳总时长（默认 0.4）

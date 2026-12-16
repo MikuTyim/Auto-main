@@ -1,0 +1,12 @@
+{
+  "map_name": "recorded",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 333.8,
+      "x_max": 1100.0
+    }
+  ],
+  "edges": []
+}
