@@ -849,6 +849,35 @@ def check_wiring_and_config():
     check("观测 sigma 拒绝 0", not ok)
 
 
+# ────────────────── 抓帧时间戳贯穿（P0-2）──────────────────
+
+def check_capture_timestamps():
+    """pose 用抓帧处的单调时钟；沿用帧不算新观测、不重置 age。"""
+    print("\n[抓帧时间戳] pose 用采集时刻 / 沿用帧不算新观测")
+    bridge = PoseBridge(clock=lambda: 0.0)
+    point, valid = bridge.update(10.0, median=(100.0, 200.0),
+                                 raw=(100.0, 200.0), fresh=True)
+    snap = bridge.snapshot()
+    check("pose 以传入的采集时刻为基准", close(snap["t"], 10.0), snap["t"])
+    check("真实观测有效", bool(valid) and point is not None, (point, valid))
+    obs_count = snap["obs_count"]
+
+    bridge.update(10.2, median=(100.0, 200.0), raw=(100.0, 200.0),
+                  fresh=False)
+    snap2 = bridge.snapshot()
+    check("沿用帧（fresh=False）不增加观测计数",
+          snap2["obs_count"] == obs_count, snap2["obs_count"])
+    check("沿用帧让 age 随时间增长而不是归零",
+          snap2["age"] > 0.15, snap2["age"])
+
+    bridge.update(10.4, median=(110.0, 200.0), raw=(110.0, 200.0),
+                  fresh=True)
+    snap3 = bridge.snapshot()
+    check("观测时刻单调推进",
+          snap3["t"] > snap2["t"] and snap3["obs_count"] == obs_count + 1,
+          (snap2["t"], snap3["t"], snap3["obs_count"]))
+
+
 def main():
     print("=" * 62)
     print("pose_estimator 离线自检（stdlib only）")
@@ -866,6 +895,7 @@ def main():
     check_static()
     check_latency_vs_median()
     check_wiring_and_config()
+    check_capture_timestamps()
     print("\n" + "=" * 62)
     # 与其余 verify_*.py 同格式：ci.yml 用 `通过 N，失败 M` 正则统计批次。
     print(f"通过 {PASS}，失败 {FAIL}")

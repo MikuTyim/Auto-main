@@ -91,23 +91,26 @@ class MonsterTracker:
         self.path_cache_clears += 1
 
     def update(self, monsters, player=None, frame_width=0, now=0.0,
-               hp_samples=None):
+               hp_samples=None, obs_ts=None):
         """把血条样本合并进 Detection 并返回同一批对象（保持身份不变）。
 
         hp_samples 与 monsters 顺序对齐；缺省时视为“没测”（保持上一帧状态）。
+        obs_ts 是这批检测的采集时刻：沿用帧（推理节流复用）必须传旧帧时刻，
+        否则同一份观测会被反复记成“刚刚看到”，轨迹/血条窗口都会失真。
         """
         monsters = list(monsters or ())
         samples = list(hp_samples or ())
         now = float(now)
+        seen_at = now if obs_ts is None else float(obs_ts)
         used = set()
         for index, monster in enumerate(monsters):
             track_id = self._match_track(monster, used)
             used.add(track_id)
             track = self._tracks[track_id]
             track["center"] = _center(monster)
-            track["last_seen"] = now
+            track["last_seen"] = seen_at
             sample = samples[index] if index < len(samples) else None
-            self._merge_hp(track, sample, now)
+            self._merge_hp(track, sample, seen_at)
             self._apply_fields(monster, track, track_id, now)
         self._prune(now)
         return monsters

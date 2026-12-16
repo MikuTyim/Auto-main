@@ -85,12 +85,12 @@ from .config import (
 )
 from .controller import GameController
 from .combat_fsm import CombatFSM
-from .detector import FrameDetections, YoloDetector
+from .detector import FrameDetections, YoloDetector, reuse_detections
 from .hp_bar_detector import MonsterHPBarDetector, monster_hp_roi
 from .keyboard_backend import precheck_input
 from .custom_config import apply_custom_config, report_text
 from .diagnose import (
-    build_diagnose_lines, minimap_log_text, player_detect_text,
+    build_diagnose_lines, frame_age_text, minimap_log_text, player_detect_text,
 )
 from .line_switch import ChannelAction
 from .login_guard import LoginGuard
@@ -187,6 +187,8 @@ class AutoMapleStory:
         self.last_inference_ms = 0.0
         self.last_status_log = 0.0
         self._last_infer_error_log = 0.0
+        # 最近一帧的「采集→检测→决策」年龄文本（固定格式，日志/诊断共用）
+        self.frame_age_text = frame_age_text(FrameDetections())
 
         self.player_pos = None
         self.player_detection = None
@@ -592,19 +594,28 @@ class AutoMapleStory:
                 err=action.last_error or None, msg=action.action_text)
 
     # ── 玩家/目标状态 ───────────────────────────────────────────────
-    def _update_player(self, img, dets, now):
-        """玩家选点 + 丢失状态机（0.45s 沿用 / 2s 内低阈值局部重试 / 超时 lost）。"""
+    def _update_player(self, img, dets, now, capture_ts=None):
+        """玩家选点 + 丢失状态机（0.45s 沿用 / 2s 内低阈值局部重试 / 超时 lost）。
+
+        沿用帧（dets.same_frame）不算新观测：obs_ts 用该检测真实的采集时刻，
+        否则推理节流期间每帧都会把 last_seen 刷新成“刚刚”，玩家丢了也判不出来。
+        """
+        obs_ts = getattr(dets, "capture_wall", 0.0) or now
+        frame_ts = capture_ts if capture_ts is not None else dets.capture_ts
         player, pick = self.player_lost.update(
             dets, now,
             retry_detect=lambda roi, conf: self._detect_player_retry(
-                img, roi, conf))
+                img, roi, conf,
+                capture_ts=frame_ts,
+                frame_id=getattr(dets, "frame_id", 0)),
+            obs_ts=obs_ts)
         self.player_pick = pick
         self.player_lost_since = self.player_lost.lost_since
         self.last_player_seen = self.player_lost.last_seen or 0.0
         if player is not None:
             self.player_detection = player
             self.player_pos = player.center
-            if pick == "ok":
+            if pick in ("ok", "same"):
                 self.ignored_players = max(0, len(dets.players) - 1)
             return player
         self.player_detection = None
@@ -634,14 +645,18 @@ class AutoMapleStory:
         state["pose"] = self.pose.snapshot()
         return state
 
-    def _detect_player_retry(self, img, roi, conf):
+    def _detect_player_retry(self, img, roi, conf, capture_ts=None, frame_id=0):
         """丢失窗口内的局部重试：ROI 推理 + 低阈值（由 tracker 负责节流）。"""
         try:
             return self.detector.detect(img, roi=roi, conf=conf,
-                                        player_conf=conf)
+                                        player_conf=conf,
+                                        capture_ts=capture_ts,
+                                        frame_id=frame_id)
         except Exception as e:                                   # noqa: BLE001
             logger.warning("👤 玩家局部重试失败: %s", e)
             return FrameDetections(width=img.shape[1], height=img.shape[0],
+                                   capture_ts=float(capture_ts or 0.0),
+                                   frame_id=int(frame_id or 0),
                                    error=f"{type(e).__name__}: {e}")
 
     def _on_player_lost(self, now):
@@ -732,7 +747,7 @@ class AutoMapleStory:
         logger.info(
             "[标定] 帧差=%s(阈值%.2f) HP=%.3f/MP=%.3f(%s) | "
             "小地图=%s %s 层=%s(%s) %s | "
-            "路人=%s 状态=%s 平台怪=%d 显血怪=%d | 本帧目标=%d",
+            "路人=%s 状态=%s 平台怪=%d 显血怪=%d | 本帧目标=%d | %s",
             "n/a" if diff is None else f"{diff:.2f}",
             float(cfg.SCREEN_DIFF_THRESHOLD),
             self.hp_percent, self.mp_percent,
@@ -742,7 +757,8 @@ class AutoMapleStory:
             self.layer_band, self.layer_band_source,
             minimap_log_text(minimap),
             self.crowd_guard.status_text(), self.fsm.state,
-            self.fsm.platform_alive, hb, len(self.monster_targets))
+            self.fsm.platform_alive, hb, len(self.monster_targets),
+            self.frame_age_text)
 
     def _save_debug_frame(self, annotated, now):
         interval = float(cfg.DEBUG_SAVE_INTERVAL_SEC)
@@ -1334,7 +1350,9 @@ class AutoMapleStory:
                 override=override_info,
                 record=record_info,
                 extra=extra,
-                map_switch=map_switch):
+                map_switch=map_switch,
+                frame=self.last_frame_dets,
+                decision_ts=time.perf_counter()):
             logger.info(line)
 
     def _draw_debug_overlay(self, annotated, dets, player):
@@ -1534,6 +1552,8 @@ class AutoMapleStory:
         try:
             while self.running:
                 loop_t0 = time.perf_counter()
+                # 开帧：本帧各子系统的按键先入队，收帧时按固定顺序统一下发
+                self.controller.begin_input_frame(self.frame_count)
                 try:
                     # 0) 外部高优接管：进入即抬键冻结，期间不发任何挂机按键
                     wall = time.time()
@@ -1595,7 +1615,8 @@ class AutoMapleStory:
                         time.sleep(0.05)
                         continue
                     now = time.perf_counter()
-                    img = self.capturer.capture(rect)
+                    # 采集时刻在抓帧之前取：后续检测/决策/滤波都用它，不用处理时刻
+                    img, frame_meta = self.capturer.capture_frame(rect, ts=now)
                     if img is None:
                         self.error_count += 1
                         self.error_total += 1
@@ -1615,6 +1636,8 @@ class AutoMapleStory:
                         time.sleep(0.02)
                         continue
 
+                    # 本帧统一用采集墙钟：玩家丢失/怪物轨迹/异常计时都从这一刻起算
+                    wall = frame_meta.captured_wall
                     # 用户点过预览窗/系统抢焦点时，先把游戏拉回前台再发按键
                     ensure_foreground(self.window_hwnd)
                     # 0.5) 掉线/回登录界面守护（第八阶段）：默认关闭时整块跳过，
@@ -1656,7 +1679,10 @@ class AutoMapleStory:
                     # 1) 按间隔推理；跳帧时复用最近一次结果（修复旧版 None bug）
                     did_infer = False
                     if (now - self.last_inference_time) >= float(INFERENCE_INTERVAL):
-                        dets = self.detector.detect(img)
+                        dets = self.detector.detect(
+                            img, capture_ts=frame_meta.captured_at,
+                            frame_id=frame_meta.frame_id,
+                            capture_wall=frame_meta.captured_wall)
                         self.last_frame_dets = dets
                         self.last_inference_time = now
                         self.last_inference_ms = dets.inference_ms
@@ -1665,11 +1691,12 @@ class AutoMapleStory:
                             self._last_infer_error_log = now
                             logger.warning("YOLO 推理异常（限频 2s）: %s", dets.error)
                     else:
-                        dets = self.last_frame_dets
+                        # 同一帧被重复使用：复制并标 same_frame，帧号/采集时刻保持原值
+                        dets = reuse_detections(self.last_frame_dets)
                     self.last_inference_ms = dets.inference_ms
 
-                    wall = time.time()
-                    player = self._update_player(img, dets, wall)
+                    player = self._update_player(img, dets, wall,
+                                                 capture_ts=now)
 
                     # 2) 小地图黄点 → 当前层 key（优先 my，失效自动回退屏幕带号）
                     self.minimap_state = self.layer.update(img, wall)
@@ -1689,7 +1716,8 @@ class AutoMapleStory:
                             img, dets.monsters)
                     self.monster_targets = self.monster_tracker.update(
                         dets.monsters, player, dets.width, wall,
-                        self._hp_samples)
+                        None if dets.same_frame else self._hp_samples,
+                        obs_ts=getattr(dets, "capture_wall", 0.0) or wall)
 
                     # 4) 异常监控：HP/MP 连续无效、同画面过久、截图/推理失败
                     events = self.anomaly.update(
@@ -1771,6 +1799,15 @@ class AutoMapleStory:
                     self._log_blacklist()
                     self.action_text = action
 
+                    # 收帧：本帧各子系统的按键按“方向键 → 跳跃/技能 → 其他”统一下发，
+                    # 同一出口、带 seq，短按对不会被别的键插进来。
+                    self.controller.flush_input()
+                    decision_ts = time.perf_counter()
+                    self.frame_age_text = frame_age_text(dets, decision_ts)
+                    # 逐帧年龄（DEBUG 级才落盘；[状态]/[标定]/[诊断] 行始终带它）
+                    logger.debug("⌨️ 帧%d %s", frame_meta.frame_id,
+                                 self.frame_age_text)
+
                     # 7) 可视化
                     annotated = self.draw_visualization(
                         img, dets, player, target, dist, action)
@@ -1814,7 +1851,7 @@ class AutoMapleStory:
                         heartbeat("[状态] fps=%.1f 推理=%.1fms 帧=%d 玩家=%s "
                                   "%s 目标=%s 路人=%d 状态=%s 丢失=%s "
                                   "周边怪=%d 平台怪=%d "
-                                  "保护=%s 异常=%s 操作=%s",
+                                  "保护=%s 异常=%s 操作=%s | %s | %s",
                                   self.fps, self.last_inference_ms,
                                   self.frame_count, pl,
                                   player_detect_text(dets, self.player_pick),
@@ -1825,7 +1862,8 @@ class AutoMapleStory:
                                   self.fsm.platform_alive,
                                   self.crowd_guard.status_text(),
                                   "paused" if self.anomaly.paused else "ok",
-                                  action)
+                                  action, self.frame_age_text,
+                                  self.controller.arbiter.stats_text())
                     self._save_debug_frame(annotated, now)
                     if (now - self._last_calib_log) >= float(
                             cfg.CALIB_LOG_INTERVAL_SEC):

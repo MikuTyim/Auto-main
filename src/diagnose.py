@@ -83,6 +83,30 @@ def _ladder_match(ladders, topology):
     return len(ladders or ()), matched, xs
 
 
+def frame_age_text(dets, decision_ts=None):
+    """固定格式打印一帧「采集→检测→决策」的年龄（毫秒）。
+
+    格式固定为（CI/日志解析按这个正则）：
+        帧龄 cap_det=..ms det_dec=..ms total=..ms id=.. same=0/1
+    cap_det = 采集→检测完成；det_dec = 检测完成→决策；total = 采集→决策。
+    所有时间都是 perf_counter 口径；缺元数据时打印 0.0，不猜。
+    """
+    cap_ts = float(getattr(dets, "capture_ts", 0.0) or 0.0)
+    det_ts = float(getattr(dets, "detect_ts", 0.0) or 0.0)
+    if decision_ts is None:
+        now = det_ts or cap_ts
+    else:
+        now = float(decision_ts)
+    cap_det = (max(0.0, det_ts - cap_ts) * 1000.0
+               if (cap_ts and det_ts) else 0.0)
+    det_dec = max(0.0, now - det_ts) * 1000.0 if det_ts else 0.0
+    total = max(0.0, now - cap_ts) * 1000.0 if cap_ts else 0.0
+    return ("帧龄 cap_det=%.1fms det_dec=%.1fms total=%.1fms id=%d same=%d" % (
+        cap_det, det_dec, total,
+        int(getattr(dets, "frame_id", 0) or 0),
+        1 if getattr(dets, "same_frame", False) else 0))
+
+
 def _map_switch_line(map_switch):
     """第八阶段：过图自动识图的状态行。
 
@@ -131,7 +155,7 @@ def _layer_hit(topology, layer_band, feet_y, x):
 def build_diagnose_lines(layer_source="screen", layer_band=None, minimap=None,
                          ladders=(), topology=None, topology_name="",
                          override=None, record=None, extra=None,
-                         map_switch=None):
+                         map_switch=None, frame=None, decision_ts=None):
     """拼诊断日志；所有参数都可缺失，函数本身不抛异常。"""
     extra = extra or {}
     lines = []
@@ -190,4 +214,6 @@ def build_diagnose_lines(layer_source="screen", layer_band=None, minimap=None,
                      extra.get("crowd", "off"),
                      extra.get("anomaly", "ok")))
     lines.append(_map_switch_line(map_switch))
+    if frame is not None:
+        lines.append("[诊断] " + frame_age_text(frame, decision_ts))
     return lines

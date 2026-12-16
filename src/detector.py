@@ -37,7 +37,7 @@ import math
 import os
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Optional
 
 import numpy as np
@@ -403,6 +403,16 @@ class FrameDetections:
     # select_player 仍返回 None 才是“选点/锚点”问题。
     player_raw: int = 0
     player_kept: int = 0
+    # 逐帧采集元数据：帧号 + 采集时刻（单调 perf_counter）+ 墙钟 + 检测完成时刻。
+    # 这些字段由 detect() 的包装层写入，随 FrameDetections 一路传给下游滤波。
+    frame_id: int = 0
+    capture_ts: float = 0.0
+    capture_wall: float = 0.0
+    detect_ts: float = 0.0
+    # 沿用帧标记：True 表示这不是新采集的观测（推理节流复用上一帧结果），
+    # 下游禁止把它当新观测参与速度/丢失计时。
+    same_frame: bool = False
+    reuse_count: int = 0
 
     def __bool__(self):
         return bool(self.detections or self.players or self.monsters
@@ -415,6 +425,30 @@ class FrameDetections:
     def player_dropped(self):
         """被 PLAYER_CONF_THRESHOLD 丢掉的 Player 框数量。"""
         return max(0, int(self.player_raw) - int(self.player_kept))
+
+    def capture_age_ms(self, now):
+        """采集→现在 的年龄（ms）；没有采集时刻返回 0。"""
+        if not self.capture_ts:
+            return 0.0
+        return max(0.0, (float(now) - float(self.capture_ts)) * 1000.0)
+
+    def detect_age_ms(self, now):
+        """检测完成→现在 的年龄（ms）。"""
+        if not self.detect_ts:
+            return 0.0
+        return max(0.0, (float(now) - float(self.detect_ts)) * 1000.0)
+
+
+def reuse_detections(frame):
+    """沿用上一帧检测结果：复制一份并标 same_frame（原对象保持不变）。
+
+    帧号与采集时刻保持原值：下游据此知道“最新一次真实观测是什么时候”，
+    不能把复用帧当成新观测。
+    """
+    if frame is None:
+        return FrameDetections(same_frame=True, error="no_frame")
+    return replace(frame, same_frame=True,
+                   reuse_count=int(getattr(frame, "reuse_count", 0) or 0) + 1)
 
 
 class YoloDetector:
@@ -509,7 +543,22 @@ class YoloDetector:
             return -1.0
 
     # ── 对外的主入口 ─────────────────────────────────────────────────
-    def detect(self, img, roi=None, conf=None, player_conf=None):
+    def detect(self, img, roi=None, conf=None, player_conf=None,
+               capture_ts=None, frame_id=0, capture_wall=0.0):
+        """返回 FrameDetections，并把本帧的采集元数据一并带上。
+
+        capture_ts 必须是抓帧处取的单调时钟（perf_counter），不能传处理时刻；
+        frame_id 由抓帧方递增分配，用于识别“同一帧被重复使用”。
+        """
+        frame = self._detect(img, roi=roi, conf=conf, player_conf=player_conf)
+        frame.capture_ts = float(capture_ts or 0.0)
+        frame.capture_wall = float(capture_wall or 0.0)
+        frame.frame_id = int(frame_id or 0)
+        frame.detect_ts = time.perf_counter()
+        frame.same_frame = False
+        return frame
+
+    def _detect(self, img, roi=None, conf=None, player_conf=None):
         """返回 FrameDetections（不是原始 results）。
 
         roi=(x, y, w, h) 时只在该区域推理并把框坐标映射回整帧，供玩家丢失后的
