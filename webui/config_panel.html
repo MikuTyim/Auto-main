@@ -6,344 +6,487 @@
 <title>Auto-main 配置面板</title>
 <style>
 :root{
-  --bg:#0d1017; --bg2:#121722; --panel:#161c28; --panel2:#1c2331; --line:#283143;
-  --text:#e7ebf3; --dim:#a3adc0; --muted:#748096; --accent:#f0a53a; --accent2:#ffc46b;
-  --green:#3ec07d; --amber:#e2a83f; --red:#e05d52; --blue:#5aa9e6; --violet:#a98be0;
+  --ink:#241d18;
+  --ink2:#3b2f27;
+  --paper:#f7f1e3;
+  --paper2:#efe4cd;
+  --card:#fffdf6;
+  --red:#d63a2f;
+  --red2:#b32b22;
+  --gold:#e8b64c;
+  --green:#3f8f3f;
+  --blue:#2f5d9e;
+  --muted:#7c6b57;
+  --line:#cdbfa6;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
-  --radius:10px;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html,body{height:100%}
 body{
-  margin:0;background:
-    radial-gradient(1200px 600px at 85% -10%,rgba(240,165,58,.10),transparent 60%),
-    radial-gradient(900px 500px at 0% 0%,rgba(90,169,230,.07),transparent 55%),
-    var(--bg);
-  color:var(--text);
-  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  margin:0;height:100vh;overflow:hidden;color:var(--ink);
+  background-color:#15333f;
+  background-image:
+    radial-gradient(circle at 18% 8%,rgba(255,255,255,.10),transparent 45%),
+    linear-gradient(45deg,rgba(255,255,255,.035) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.035) 75%),
+    linear-gradient(45deg,rgba(255,255,255,.035) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.035) 75%);
+  background-size:auto,26px 26px,26px 26px;
+  background-position:0 0,0 0,13px 13px;
+  font:14px/1.5 "Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",-apple-system,sans-serif;
+}
+body::before{
+  content:"";position:fixed;right:-190px;bottom:-230px;width:580px;height:580px;border-radius:50%;
+  background:linear-gradient(180deg,#d63a2f 0 46%,#241d18 46% 54%,#f7f1e3 54%);
+  border:16px solid #f7f1e3;opacity:.09;pointer-events:none;
 }
 code{font-family:var(--mono)}
 button{font:inherit;color:inherit}
-a{color:var(--accent2)}
+a{color:var(--red2)}
+.desktop{height:100vh;padding:16px;display:flex;justify-content:center}
+.app-window{
+  width:min(1560px,100%);height:100%;display:flex;flex-direction:column;
+  background:var(--paper);border:4px solid var(--ink);border-radius:14px;
+  box-shadow:10px 12px 0 rgba(8,6,5,.45),0 0 0 3px rgba(255,255,255,.06) inset;
+  overflow:hidden;
+}
+/* ── 标题栏 ───────────────────────────────────────────── */
 .topbar{
-  position:sticky;top:0;z-index:40;
-  display:flex;align-items:center;gap:18px;padding:12px 22px;
-  background:rgba(13,16,23,.88);backdrop-filter:blur(10px);
-  border-bottom:1px solid var(--line);
+  flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:9px 14px;
+  background:linear-gradient(180deg,#e04335,#c93328);color:#fff;
+  border-bottom:4px solid var(--ink);
 }
-.brand{display:flex;align-items:center;gap:12px;min-width:250px}
-.logo{
-  width:34px;height:34px;border-radius:9px;flex:0 0 auto;
-  background:linear-gradient(140deg,var(--accent),#c9762a);
-  display:grid;place-items:center;font-weight:800;color:#1a1206;font-size:16px;
-  box-shadow:0 6px 18px rgba(240,165,58,.22);
-}
-.brand h1{font-size:15px;margin:0;letter-spacing:.2px}
-.brand p{margin:1px 0 0;font-size:11.5px;color:var(--muted)}
-.stats{display:flex;gap:8px;flex-wrap:wrap;flex:1}
-.stat{
-  border:1px solid var(--line);background:var(--panel);border-radius:999px;
-  padding:5px 11px;font-size:12px;color:var(--dim);white-space:nowrap;
-}
-.stat b{color:var(--text);font-size:13px;margin-left:4px}
-.stat.warn b{color:var(--accent2)}
-.stat.bad b{color:var(--red)}
-.actions{display:flex;gap:8px;flex-wrap:wrap}
+.windowDots{display:flex;gap:6px;padding-right:9px;border-right:1px solid rgba(255,255,255,.28);flex:0 0 auto}
+.wd{width:11px;height:11px;border-radius:50%;border:2px solid var(--ink);background:#f7f1e3}
+.wd.gold{background:var(--gold)}
+.wd.green{background:#8fd08f}
+.brand{display:flex;align-items:center;gap:9px;min-width:0}
+.brandBall{width:40px;height:40px;flex:0 0 auto;filter:drop-shadow(2px 2px 0 rgba(0,0,0,.35))}
+.brand h1{margin:0;font-size:16px;letter-spacing:.7px;text-shadow:1px 1px 0 rgba(0,0,0,.35);white-space:nowrap}
+.brand p{margin:0;font-size:10px;letter-spacing:1.5px;color:rgba(255,255,255,.78);font-family:var(--mono);white-space:nowrap}
+.titleMeta{display:flex;gap:6px;flex:1;flex-wrap:wrap}
+.titleChip{font-size:10.5px;padding:3px 8px;border:1.5px solid rgba(255,255,255,.55);border-radius:999px;background:rgba(0,0,0,.12);white-space:nowrap}
+.actions{display:flex;gap:8px;flex:0 0 auto}
 .btn{
-  border:1px solid var(--line);background:var(--panel2);border-radius:8px;
-  padding:7px 13px;cursor:pointer;font-size:12.5px;transition:.15s;
+  border:2px solid var(--ink);background:var(--card);color:var(--ink);
+  border-radius:7px;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:600;
+  box-shadow:2px 2px 0 rgba(36,29,24,.35);transition:transform .08s,box-shadow .08s;
   white-space:nowrap;
 }
-.btn:hover{border-color:#3c4a63;background:#232c3c}
-.btn.primary{background:linear-gradient(140deg,var(--accent),#d98a2a);border-color:#e2a04a;color:#1a1206;font-weight:600}
-.btn.primary:hover{filter:brightness(1.06)}
-.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
-.btn.ghost{background:transparent}
-.btn.sm{padding:4px 9px;font-size:12px;border-radius:7px}
-.layout{display:grid;grid-template-columns:246px minmax(0,1fr);gap:20px;padding:18px 22px 40px;align-items:start;max-width:1560px;margin:0 auto}
-.sidebar{position:sticky;top:74px;display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 90px)}
+.btn:hover{background:#fff}
+.btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 rgba(36,29,24,.35)}
+.btn.primary{background:var(--gold);border-color:var(--ink)}
+.btn.primary:hover{filter:brightness(1.04)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.btn.ghost{background:transparent;box-shadow:none}
+.btn.sm{padding:4px 9px;font-size:11px;border-radius:6px}
+.topbar .btn{box-shadow:2px 2px 0 rgba(0,0,0,.4)}
+/* ── 主体 ─────────────────────────────────────────────── */
+.layout{
+  flex:1;min-height:0;display:grid;grid-template-columns:264px minmax(0,1fr);
+  gap:0;padding:0;max-width:none;margin:0;align-items:stretch;
+}
+.sidebar{
+  position:static;max-height:none;min-height:0;display:flex;flex-direction:column;gap:9px;
+  padding:11px;background:linear-gradient(180deg,#f3e9d3,#eadfc5);
+  border-right:3px solid var(--ink);overflow:hidden;
+}
+.dexHead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:0 2px 7px;border-bottom:2px dashed rgba(36,29,24,.25)}
+.dexHeadTitle{font-size:12.5px;font-weight:800;letter-spacing:1.4px}
+.dexHeadSub{font-family:var(--mono);font-size:10px;color:var(--muted)}
 .searchBox{position:relative}
 .searchBox input{
-  width:100%;padding:9px 32px 9px 11px;border-radius:9px;border:1px solid var(--line);
-  background:var(--panel);color:var(--text);outline:none;font-size:13px;
+  width:100%;padding:8px 30px 8px 10px;border:2px solid var(--ink);border-radius:8px;
+  background:var(--card);color:var(--ink);outline:none;font-size:12.5px;
+  box-shadow:2px 2px 0 rgba(36,29,24,.22);
 }
-.searchBox input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(240,165,58,.12)}
+.searchBox input:focus{outline:2px solid var(--gold);outline-offset:1px;box-shadow:none}
 .searchBox .kbd{
-  position:absolute;right:8px;top:50%;transform:translateY(-50%);
-  font-family:var(--mono);font-size:11px;color:var(--muted);
-  border:1px solid var(--line);border-radius:5px;padding:1px 5px;background:var(--bg2);
+  position:absolute;right:7px;top:50%;transform:translateY(-50%);
+  font-family:var(--mono);font-size:10px;color:var(--muted);
+  border:1.5px solid var(--line);border-radius:4px;padding:1px 5px;background:#f2e8d2;
 }
 .nav{
-  overflow:auto;border:1px solid var(--line);background:var(--panel);
-  border-radius:var(--radius);padding:6px;flex:1;min-height:0;
+  flex:1;min-height:0;overflow:auto;border:2px solid var(--ink);border-radius:9px;
+  background:var(--card);padding:6px;box-shadow:2px 2px 0 rgba(36,29,24,.18);
 }
 .navItem{
-  width:100%;display:flex;align-items:center;gap:8px;justify-content:space-between;
-  padding:8px 9px;border-radius:7px;border:0;background:transparent;cursor:pointer;
-  color:var(--dim);font-size:12.5px;text-align:left;
+  width:100%;display:flex;align-items:center;gap:6px;justify-content:flex-start;
+  padding:6px 6px;border:2px solid transparent;border-left:5px solid var(--type,#cdbfa6);
+  border-radius:7px;background:transparent;cursor:pointer;color:var(--ink2);
+  font-size:12px;text-align:left;transition:background .1s,box-shadow .1s;
 }
-.navItem:hover{background:var(--panel2);color:var(--text)}
-.navItem.active{background:rgba(240,165,58,.12);color:var(--accent2)}
-.navItem .cnt{font-family:var(--mono);font-size:11px;color:var(--muted)}
-.navItem .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);display:none}
+.navItem:hover{background:#fff;border-top-color:var(--ink);border-right-color:var(--ink);border-bottom-color:var(--ink);box-shadow:2px 2px 0 rgba(36,29,24,.15)}
+.navItem.active{background:#fff;border-top-color:var(--ink);border-right-color:var(--ink);border-bottom-color:var(--ink);box-shadow:2px 2px 0 rgba(36,29,24,.22)}
+.dexNo{font-family:var(--mono);font-size:9.5px;color:var(--muted);font-weight:700;flex:0 0 auto}
+.navTitle{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.navRight{display:flex;align-items:center;gap:5px;flex:0 0 auto}
+.typeTag{font-size:9px;padding:1px 4px;border:1.5px solid var(--ink);border-radius:4px;font-weight:800;color:#1f1914;line-height:1.3}
+.cnt{font-family:var(--mono);font-size:10px;color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--red);display:none;border:1px solid var(--ink)}
 .navItem.dirty .dot{display:inline-block}
-.legend{border:1px solid var(--line);background:var(--panel);border-radius:var(--radius);padding:10px 11px;font-size:11.5px;color:var(--muted);display:grid;gap:6px}
+.legend{
+  border:2px solid var(--ink);background:var(--card);border-radius:8px;padding:8px 9px;
+  font-size:10.5px;color:var(--muted);display:grid;gap:5px;box-shadow:2px 2px 0 rgba(36,29,24,.15);
+}
 .legend .row{display:flex;align-items:center;gap:7px}
-.legend .sw{width:9px;height:9px;border-radius:3px;flex:0 0 auto}
-.main{min-width:0;display:flex;flex-direction:column;gap:16px}
+.legend .sw{width:10px;height:10px;border-radius:3px;border:1.5px solid var(--ink);flex:0 0 auto}
+.main{
+  min-width:0;min-height:0;overflow:auto;padding:13px 15px 22px;
+  display:flex;flex-direction:column;gap:12px;
+  background-image:radial-gradient(rgba(36,29,24,.06) 1px,transparent 1px);
+  background-size:14px 14px;
+}
+.main>*{flex:0 0 auto}
+/* ── 博士提示 ─────────────────────────────────────────── */
 .notice{
-  display:flex;gap:10px;align-items:flex-start;
-  border:1px solid rgba(240,165,58,.3);background:rgba(240,165,58,.07);
-  border-radius:var(--radius);padding:10px 13px;font-size:12.5px;color:#e9c88d;
+  display:flex;gap:10px;align-items:flex-start;border:2px solid var(--ink);border-radius:9px;
+  background:#fff8e6;padding:9px 12px;font-size:12.5px;line-height:1.65;color:#5b4a39;
+  box-shadow:3px 3px 0 rgba(36,29,24,.16);
 }
-.notice b{color:var(--accent2)}
-.notice code{color:#f3d9ae}
-.toolbar{
-  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
-  border:1px solid var(--line);background:var(--panel);border-radius:var(--radius);padding:9px 11px;
-  position:sticky;top:74px;z-index:30;backdrop-filter:blur(8px);
+.profAvatar{
+  width:30px;height:30px;border-radius:50%;flex:0 0 auto;
+  border:2px solid var(--ink);background:var(--card);color:var(--red);
+  display:grid;place-items:center;font-weight:900;font-size:13px;
 }
-.chip{
-  border:1px solid var(--line);background:var(--bg2);color:var(--dim);
-  border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer;transition:.15s;
-}
-.chip:hover{color:var(--text);border-color:#3c4a63}
-.chip.active{background:rgba(240,165,58,.16);border-color:rgba(240,165,58,.55);color:var(--accent2)}
-.chip .n{font-family:var(--mono);font-size:11px;margin-left:4px;opacity:.85}
-.toolbar .spacer{flex:1}
-.toolbar .hint{font-size:11.5px;color:var(--muted)}
-details.overview{
-  border:1px solid var(--line);background:var(--panel);border-radius:var(--radius);overflow:hidden;
-}
+.notice b{color:var(--ink)}
+.notice code{color:var(--red2)}
+/* ── 图鉴统计 ─────────────────────────────────────────── */
+details.overview{border:2px solid var(--ink);background:var(--card);border-radius:9px;overflow:hidden;box-shadow:3px 3px 0 rgba(36,29,24,.16)}
 details.overview>summary{
-  cursor:pointer;padding:12px 14px;font-weight:600;font-size:13.5px;display:flex;gap:10px;align-items:center;
-  list-style:none;
+  cursor:pointer;padding:9px 12px;font-weight:800;font-size:12.5px;display:flex;gap:10px;align-items:center;
+  list-style:none;background:#f3e8cf;
 }
 details.overview>summary::-webkit-details-marker{display:none}
-details.overview>summary::before{content:"+";font-family:var(--mono);color:var(--accent);width:12px}
+details.overview>summary::before{content:"+";font-family:var(--mono);color:var(--red);width:12px;font-weight:900}
 details.overview[open]>summary::before{content:"−"}
-details.overview>summary span{font-weight:400;color:var(--muted);font-size:12px}
-.featureGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:9px;padding:0 13px 13px}
-.feature{
-  border:1px solid var(--line);background:var(--bg2);border-radius:8px;padding:9px 11px;
-}
+details.overview[open]>summary{border-bottom:2px solid var(--ink)}
+details.overview>summary span{font-weight:400;color:var(--muted);font-size:11px}
+.featureGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:8px;padding:10px}
+.feature{border:2px solid var(--line);background:#fffdf6;border-radius:7px;padding:8px 9px;box-shadow:1px 1px 0 rgba(36,29,24,.1)}
 .feature .fh{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.feature .fn{font-size:12.5px;font-weight:600}
-.feature .fc{font-family:var(--mono);font-size:11px;color:var(--muted)}
-.feature p{margin:5px 0 0;font-size:11.5px;color:var(--muted);line-height:1.5}
-.status{font-size:10.5px;padding:2px 6px;border-radius:5px;white-space:nowrap;border:1px solid transparent}
-.status.ok{color:var(--green);background:rgba(62,192,125,.1);border-color:rgba(62,192,125,.3)}
-.status.partial{color:var(--amber);background:rgba(226,168,63,.1);border-color:rgba(226,168,63,.3)}
-.status.code{color:var(--blue);background:rgba(90,169,230,.1);border-color:rgba(90,169,230,.28)}
-.status.missing{color:var(--muted);background:rgba(116,128,150,.1);border-color:rgba(116,128,150,.3)}
-.group{border:1px solid var(--line);background:var(--panel);border-radius:12px;overflow:hidden;scroll-margin-top:130px}
+.feature .fn{font-size:12px;font-weight:700}
+.feature .fc{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:2px}
+.feature p{margin:4px 0 0;font-size:11px;color:#7b6955;line-height:1.5}
+.status{font-size:9.5px;padding:1px 5px;border-radius:4px;white-space:nowrap;border:1.5px solid var(--ink);font-weight:700}
+.status.ok{color:#245c24;background:#dff0d8}
+.status.partial{color:#7a4f08;background:#fbeccb}
+.status.code{color:#234a80;background:#e3edf9}
+.status.missing{color:#5b5145;background:#eee7d9}
+/* ── 工具栏 ───────────────────────────────────────────── */
+.toolbar{
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+  border:2px solid var(--ink);background:#f3e8cf;border-radius:9px;padding:7px 9px;
+  position:sticky;top:0;z-index:20;box-shadow:3px 3px 0 rgba(36,29,24,.18);
+}
+.chip{
+  border:2px solid var(--ink);background:var(--card);color:var(--ink2);
+  border-radius:999px;padding:3px 10px;font-size:11px;cursor:pointer;
+  box-shadow:1px 1px 0 rgba(36,29,24,.2);transition:background .1s,color .1s;
+}
+.chip:hover{background:#fff}
+.chip.active{background:var(--red);color:#fff}
+.chip.active .n{color:#ffe6b0}
+.chip .n{font-family:var(--mono);font-size:10px;margin-left:4px;opacity:.85}
+.toolbar .spacer{flex:1}
+.toolbar .hint{font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+/* ── 分组 ─────────────────────────────────────────────── */
+.group{
+  border:3px solid var(--ink);background:var(--card);border-radius:11px;overflow:hidden;
+  box-shadow:4px 4px 0 rgba(36,29,24,.2);scroll-margin-top:62px;
+}
 .ghead{
-  display:flex;align-items:flex-start;justify-content:space-between;gap:16px;
-  padding:13px 16px;border-bottom:1px solid var(--line);
-  background:linear-gradient(180deg,rgba(255,255,255,.025),transparent);
+  display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+  padding:9px 12px;border-bottom:3px solid var(--ink);
+  border-left:10px solid var(--type,#cdbfa6);
+  background:#f3e8cf;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--type,#cdbfa6) 26%,#fffdf6),#fffdf6 72%);
 }
-.ghead h2{margin:0;font-size:14.5px;letter-spacing:.2px}
-.ghead p{margin:4px 0 0;font-size:12px;color:var(--muted)}
-.gcount{font-size:11.5px;color:var(--muted);white-space:nowrap;font-family:var(--mono);padding-top:3px}
-.field{padding:14px 16px;border-bottom:1px solid var(--line);position:relative}
-.field:last-child{border-bottom:0}
-.field.modified{background:linear-gradient(90deg,rgba(240,165,58,.07),transparent 55%);box-shadow:inset 3px 0 0 var(--accent)}
-.field.invalid{background:linear-gradient(90deg,rgba(224,93,82,.08),transparent 55%);box-shadow:inset 3px 0 0 var(--red)}
-.fhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.ftitle{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
-.fname{font-size:13.5px;font-weight:600}
-.fkey{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
-.badges{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.gheadMain{min-width:0}
+.gtitleRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gNo{font-family:var(--mono);font-size:10px;color:var(--muted);font-weight:700}
+.ghead h2{margin:0;font-size:14px;letter-spacing:.3px}
+.typeChip{font-size:9.5px;padding:1px 6px;border:1.5px solid var(--ink);border-radius:4px;font-weight:800;color:#1f1914;line-height:1.4;white-space:nowrap}
+.ghead p{margin:3px 0 0;font-size:11px;color:#6d5b47;line-height:1.55}
+.gcount{font-family:var(--mono);font-size:10px;color:var(--muted);white-space:nowrap;background:#fff;border:1.5px solid var(--line);border-radius:5px;padding:2px 6px;margin-top:2px}
+.fields{padding:9px;display:flex;flex-direction:column;gap:8px}
+/* ── 字段卡 ───────────────────────────────────────────── */
+.field{
+  padding:11px 12px;border:2px solid #ddcfb6;border-radius:9px;background:#fff;
+  box-shadow:2px 2px 0 rgba(36,29,24,.07);position:relative;
+}
+.field:last-child{border-bottom:2px solid #ddcfb6}
+.field.modified{background:#fffaf0;border-color:var(--ink);box-shadow:3px 3px 0 rgba(214,58,47,.35)}
+.field.modified::before{content:"";position:absolute;left:-2px;top:-2px;bottom:-2px;width:6px;background:var(--red);border-radius:9px 0 0 9px}
+.field.invalid{background:#fff2f0;border-color:var(--red);box-shadow:3px 3px 0 rgba(214,58,47,.35)}
+.fhead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.ftitle{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.fname{font-size:13px;font-weight:800;letter-spacing:.2px}
+.fkey{font-family:var(--mono);font-size:10.5px;color:var(--muted);background:#f7f1e3;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.badges{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
 .badge{
-  font-size:10.5px;line-height:1;padding:3px 6px;border-radius:5px;
-  border:1px solid var(--line);color:var(--muted);background:var(--bg2);white-space:nowrap;
+  font-size:9.5px;line-height:1.2;padding:2px 5px;border-radius:4px;
+  border:1.5px solid var(--ink);color:#4a3b2d;background:#f2e8d2;white-space:nowrap;
+  font-weight:700;letter-spacing:.2px;
 }
-.badge.type{font-family:var(--mono);color:#9fb4d8;border-color:rgba(90,169,230,.25);background:rgba(90,169,230,.08)}
-.badge.hot{color:var(--green);border-color:rgba(62,192,125,.35);background:rgba(62,192,125,.09)}
-.badge.restart{color:var(--amber);border-color:rgba(226,168,63,.35);background:rgba(226,168,63,.09)}
-.badge.unused{color:var(--muted)}
-.badge.risk{color:#f0a08e;border-color:rgba(224,93,82,.35);background:rgba(224,93,82,.09)}
-.badge.lock{color:var(--violet);border-color:rgba(169,139,224,.4);background:rgba(169,139,224,.1)}
-.badge.modified{display:none;color:var(--accent2);border-color:rgba(240,165,58,.5);background:rgba(240,165,58,.14)}
-.field.modified .badge.modified{display:inline-block}
+.badge.type{font-family:var(--mono);color:#234a80;background:#e3edf9;border-color:#4a6f9e}
+.badge.hot{color:#245c24;background:#dff0d8;border-color:#3f7a35}
+.badge.restart{color:#7a4f08;background:#fbeccb;border-color:#a06a12}
+.badge.unused{color:#5b5145;background:#eee7d9;border-color:#8a7a63}
+.badge.risk{color:#8d2a20;background:#fde0dc;border-color:#a83226}
+.badge.lock{color:#523a7c;background:#eee2fb;border-color:#6b4aa0}
+.badge.modified{display:none;color:#6a4500;background:#ffe3a8;border-color:#8a5a00}
+.field.modified .badge.modified{display:inline-flex;align-items:center;gap:4px}
+.badge.modified::before{content:"";width:8px;height:8px;border-radius:50%;border:1px solid var(--ink);background:linear-gradient(180deg,var(--red) 0 48%,#fff 48%)}
 .resetBtn{
-  flex:0 0 auto;border:1px solid var(--line);background:transparent;color:var(--muted);
-  border-radius:7px;padding:4px 9px;font-size:11.5px;cursor:pointer;
+  flex:0 0 auto;border:2px solid var(--ink);background:var(--paper);color:var(--ink2);
+  border-radius:6px;padding:3px 8px;font-size:10.5px;cursor:pointer;
+  box-shadow:2px 2px 0 rgba(36,29,24,.2);transition:transform .08s,box-shadow .08s;
 }
-.resetBtn:hover:not(:disabled){color:var(--accent2);border-color:rgba(240,165,58,.45)}
-.resetBtn:disabled{opacity:.32;cursor:not-allowed}
-.fbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:18px;margin-top:9px;align-items:start}
-.fdesc{margin:0;font-size:12.5px;color:var(--dim);line-height:1.65;max-width:76ch}
-.riskNote{margin:6px 0 0;font-size:11.5px;color:#e2a08e;line-height:1.55}
-.lockNote{margin:6px 0 0;font-size:11.5px;color:#b9a6e8;line-height:1.55}
-.fmeta{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:9px;font-size:11.5px;color:var(--muted);align-items:center}
-.fmeta b{font-family:var(--mono);font-weight:500;color:var(--dim)}
-.field.modified .fmeta .fcur b{color:var(--accent2)}
-.fmeta .fdef.changed b{text-decoration:line-through;color:var(--muted)}
-.fmeta .sep{width:1px;height:11px;background:var(--line)}
+.resetBtn:hover:not(:disabled){background:#fff}
+.resetBtn:active:not(:disabled){transform:translate(1px,1px);box-shadow:1px 1px 0 rgba(36,29,24,.2)}
+.resetBtn:disabled{opacity:.35;cursor:not-allowed;box-shadow:none;border-color:var(--line)}
+.fbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:16px;margin-top:8px;align-items:start}
+.fdesc{margin:0;font-size:12px;color:#5f5041;line-height:1.65;max-width:76ch}
+.riskNote{margin:5px 0 0;font-size:11px;color:#9c3a2e;line-height:1.55}
+.lockNote{margin:5px 0 0;font-size:11px;color:#5d4589;line-height:1.55}
+.fmeta{display:flex;flex-wrap:wrap;gap:5px 12px;margin-top:8px;font-size:10.5px;color:var(--muted);align-items:center}
+.fmeta b{font-family:var(--mono);font-weight:600;color:var(--ink2)}
+.field.modified .fmeta .fcur b{color:var(--red2)}
+.fmeta .fdef.changed b{text-decoration:line-through;color:#a08e78}
+.fmeta .sep{width:1px;height:10px;background:var(--line)}
 .fref{cursor:help;border-bottom:1px dotted var(--muted)}
-.ferr{margin:7px 0 0;font-size:11.5px;color:var(--red);display:none}
+.ferr{margin:6px 0 0;font-size:11px;color:var(--red2);display:none}
 .field.invalid .ferr{display:block}
-.fctl{display:flex;justify-content:flex-end;align-items:flex-start;min-height:32px}
-.field.invalid .fctl input,.field.invalid .fctl select{border-color:var(--red)!important;box-shadow:0 0 0 2px rgba(224,93,82,.12)}
+.fctl{display:flex;justify-content:flex-end;align-items:flex-start;min-height:30px}
+.field.invalid .fctl input,.field.invalid .fctl select{border-color:var(--red)!important;outline:2px solid rgba(214,58,47,.2)}
 input[type=number],input[type=text],select{
-  background:var(--bg2);border:1px solid var(--line);color:var(--text);border-radius:7px;
-  padding:7px 9px;font-size:12.5px;outline:none;transition:.15s;
+  background:#fff;border:2px solid var(--ink);color:var(--ink);border-radius:6px;
+  padding:6px 8px;font-size:12px;outline:none;
+  box-shadow:2px 2px 0 rgba(36,29,24,.12);
 }
 input[type=number]{width:104px;font-family:var(--mono)}
 input[type=text]{width:100%;min-width:150px}
 select{min-width:120px;max-width:100%}
-input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(240,165,58,.1)}
-input::placeholder{color:#5c687d}
-.numWrap{display:flex;align-items:center;gap:7px}
-.unit{font-size:11.5px;color:var(--muted);font-family:var(--mono)}
-.pair{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
-.pair label{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);white-space:nowrap}
+input:focus,select:focus{outline:2px solid var(--gold);outline-offset:0;box-shadow:none}
+input::placeholder{color:#a3937d}
+.numWrap{display:flex;align-items:center;gap:6px}
+.unit{font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+.pair{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.pair label{display:flex;align-items:center;gap:4px;font-size:10.5px;color:var(--muted);white-space:nowrap}
 .pair input[type=number]{width:88px}
-.regionGrid{display:grid;grid-template-columns:repeat(2,auto);gap:7px 10px;justify-content:end}
-.regionGrid label{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)}
+.regionGrid{display:grid;grid-template-columns:repeat(2,auto);gap:6px 9px;justify-content:end}
+.regionGrid label{display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--muted)}
 .regionGrid input[type=number]{width:84px}
-.switch{display:inline-flex;align-items:center;gap:9px;cursor:pointer;user-select:none}
+.switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
 .switch input{position:absolute;opacity:0;width:0;height:0}
 .switch .track{
-  width:44px;height:24px;border-radius:999px;background:var(--bg2);
-  border:1px solid #3a455c;position:relative;transition:.16s;flex:0 0 auto;
+  width:46px;height:24px;border-radius:999px;background:#e7dcc5;
+  border:2px solid var(--ink);position:relative;transition:.16s;flex:0 0 auto;
+  background:linear-gradient(180deg,#ded1b6 0 50%,#fff 50%);
 }
 .switch .track::after{
-  content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;
-  background:#93a0b6;transition:.16s;
+  content:"";position:absolute;left:2px;top:1px;width:18px;height:18px;border-radius:50%;
+  background:linear-gradient(180deg,var(--red) 0 46%,var(--ink) 46% 56%,#fff 56%);
+  border:2px solid var(--ink);transition:.16s;
 }
-.switch input:checked + .track{background:rgba(240,165,58,.25);border-color:var(--accent)}
-.switch input:checked + .track::after{transform:translateX(20px);background:var(--accent)}
-.switch .switchLabel{font-size:12px;color:var(--dim);min-width:24px}
-.readonlyBox{border:1px dashed rgba(169,139,224,.35);background:rgba(169,139,224,.06);border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:12px;color:#c9bcec;word-break:break-all}
-.buffList{display:flex;flex-direction:column;gap:7px;width:100%;max-width:340px}
-.buffRow{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.switch input:checked + .track{background:linear-gradient(180deg,#ffd9d4 0 50%,#fff 50%)}
+.switch input:checked + .track::after{transform:translateX(20px)}
+.switch .switchLabel{font-size:11px;color:var(--ink2);min-width:24px;font-weight:600}
+.readonlyBox{
+  border:2px dashed #6b4aa0;background:#f7f1ff;border-radius:7px;padding:7px 9px;
+  font-family:var(--mono);font-size:11.5px;color:#4e3a78;word-break:break-all;
+}
+.buffList{display:flex;flex-direction:column;gap:6px;width:100%;max-width:340px}
+.buffRow{display:flex;align-items:center;gap:5px;justify-content:flex-end}
 .buffRow select{width:112px;min-width:0}
 .buffRow input[type=number]{width:84px}
 .iconBtn{
-  border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:6px;
-  width:26px;height:28px;cursor:pointer;line-height:1;font-size:13px;
+  border:2px solid var(--ink);background:#fff;color:var(--red2);border-radius:5px;
+  width:26px;height:27px;cursor:pointer;line-height:1;font-size:13px;font-weight:700;
+  box-shadow:1px 1px 0 rgba(36,29,24,.2);
 }
-.iconBtn:hover{color:var(--red);border-color:rgba(224,93,82,.45)}
-.emptyRow{font-size:11.5px;color:var(--muted);text-align:right}
+.iconBtn:hover{background:#ffe3a8}
+.emptyRow{font-size:10.5px;color:var(--muted);text-align:right}
 .footer{
-  margin-top:18px;border-top:1px solid var(--line);padding:16px 22px 30px;color:var(--muted);
-  font-size:11.5px;line-height:1.8;max-width:1560px;margin-left:auto;margin-right:auto;
+  margin-top:4px;border-top:2px dashed var(--line);padding:9px 2px 0;color:#8a7862;
+  font-size:10.5px;line-height:1.75;
 }
-.footer code{color:var(--dim)}
+.footer code{color:#6d5b47}
+/* ── 底部状态栏 ───────────────────────────────────────── */
+.statusbar{
+  flex:0 0 auto;display:flex;align-items:center;background:var(--ink);color:var(--paper);
+  border-top:4px solid #0d0a08;font-size:11px;min-height:36px;
+}
+.sbSeg{display:flex;align-items:center;gap:6px;padding:7px 12px;border-right:1px solid rgba(247,241,227,.18);white-space:nowrap}
+.sbLabel{color:#cbbfa9}
+.sbSeg b{font-family:var(--mono);font-size:12px;color:#fff}
+#sbModified{color:var(--gold)}
+#sbErrors.bad{color:#ff9e91}
+#sbExport.ok{color:#9fe39f}
+#sbExport.bad{color:#ff9e91}
+.sbSpacer{flex:1}
+.sbHint{color:#9c8f7c;border-right:0;font-size:10px}
+.sbPoke{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--paper);background:linear-gradient(180deg,var(--red) 0 48%,#f7f1e3 48%);flex:0 0 auto}
+/* ── 弹窗 ─────────────────────────────────────────────── */
 .modalWrap{
-  position:fixed;inset:0;z-index:100;background:rgba(5,7,11,.72);backdrop-filter:blur(4px);
+  position:fixed;inset:0;z-index:100;background:rgba(10,8,6,.66);backdrop-filter:blur(3px);
   display:none;align-items:center;justify-content:center;padding:20px;
 }
 .modalWrap.open{display:flex}
 .modal{
-  width:min(980px,100%);max-height:88vh;background:var(--panel);border:1px solid var(--line);
-  border-radius:14px;display:flex;flex-direction:column;box-shadow:0 30px 80px rgba(0,0,0,.5);
+  width:min(980px,100%);max-height:88vh;background:var(--paper);border:3px solid var(--ink);
+  border-radius:12px;display:flex;flex-direction:column;box-shadow:8px 8px 0 rgba(0,0,0,.45);overflow:hidden;
 }
-.modalHead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
-.modalHead h3{margin:0;font-size:14.5px}
-.tabs{display:flex;gap:6px}
-.tab{border:1px solid var(--line);background:var(--bg2);color:var(--dim);border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer}
-.tab.active{color:var(--accent2);border-color:rgba(240,165,58,.5);background:rgba(240,165,58,.13)}
-.modalBody{padding:14px 16px;overflow:auto}
+.modalHead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 13px;background:linear-gradient(180deg,#e04335,#c93328);color:#fff;border-bottom:3px solid var(--ink);flex-wrap:wrap}
+.modalHead h3{margin:0;font-size:13.5px;letter-spacing:.5px;text-shadow:1px 1px 0 rgba(0,0,0,.3)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:2px solid var(--ink);background:var(--paper);color:var(--ink);border-radius:999px;padding:3px 10px;font-size:11px;cursor:pointer;box-shadow:1px 1px 0 rgba(0,0,0,.3)}
+.tab.active{background:var(--gold)}
+.modalBody{padding:13px;overflow:auto}
 .modalBody pre{
-  margin:0;background:#0b0e14;border:1px solid var(--line);border-radius:9px;padding:13px;
-  font-family:var(--mono);font-size:12px;line-height:1.65;white-space:pre-wrap;word-break:break-word;
-  color:#cfd7e6;max-height:52vh;overflow:auto;
+  margin:0;background:#241d18;border:2px solid var(--ink);border-radius:7px;padding:11px;
+  font-family:var(--mono);font-size:11.5px;line-height:1.65;white-space:pre-wrap;word-break:break-word;
+  color:#f0e6d2;max-height:52vh;overflow:auto;
 }
-.modalFoot{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
+.modalFoot{display:flex;align-items:center;gap:8px;padding:10px 13px;border-top:3px solid var(--ink);background:#f3e8cf;flex-wrap:wrap}
 .modalFoot .spacer{flex:1}
-.hintList{margin:0;padding-left:18px;font-size:12.5px;color:var(--dim);line-height:1.85}
-.hintList b{color:var(--text)}
-.hintList code{color:var(--accent2)}
-.subHead{margin:16px 0 6px;font-size:12.5px;color:var(--text);font-weight:600}
+.hintList{margin:0;padding-left:18px;font-size:12px;color:#5f5041;line-height:1.85}
+.hintList b{color:var(--ink)}
+.hintList code{color:var(--red2)}
+.subHead{margin:14px 0 5px;font-size:12px;color:var(--ink);font-weight:800}
 .toast{
-  position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);
-  background:#202838;border:1px solid #3a455c;border-radius:9px;padding:9px 15px;font-size:12.5px;
-  color:var(--text);box-shadow:0 12px 30px rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:.22s;z-index:200;
+  position:fixed;left:50%;bottom:52px;transform:translate(-50%,14px);
+  background:var(--ink);border:2px solid var(--gold);border-radius:7px;padding:8px 14px;
+  font-size:12px;color:var(--paper);box-shadow:4px 4px 0 rgba(0,0,0,.35);
+  opacity:0;pointer-events:none;transition:.2s;z-index:200;
 }
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .hidden{display:none!important}
-@media (max-width:1080px){
+@media (max-width:1180px){
+  .titleMeta{display:none}
   .fbody{grid-template-columns:minmax(0,1fr)}
   .fctl{justify-content:flex-start}
 }
 @media (max-width:900px){
-  .layout{grid-template-columns:minmax(0,1fr);padding:14px 12px 30px}
-  .sidebar{position:static;max-height:none;flex-direction:row;flex-wrap:wrap;align-items:flex-start}
-  .sidebar .searchBox{flex:1 1 100%}
-  .nav{display:flex;gap:6px;overflow-x:auto;flex:1 1 100%;max-height:none;padding:5px}
-  .navItem{white-space:nowrap;flex:0 0 auto;width:auto}
+  body{height:auto;overflow:auto}
+  .desktop{height:auto;min-height:100vh;padding:8px}
+  .app-window{height:auto;min-height:calc(100vh - 16px);overflow:visible}
+  .topbar{flex-wrap:wrap;gap:8px}
+  .windowDots{display:none}
+  .brand h1{font-size:14px}
+  .brand p{font-size:9px;letter-spacing:1px}
+  .layout{display:block}
+  .sidebar{position:static;max-height:none;border-right:0;border-bottom:3px solid var(--ink);overflow:visible}
+  .nav{display:flex;gap:6px;overflow-x:auto;max-height:none}
+  .navItem{width:auto;flex:0 0 auto}
+  .navTitle{max-width:132px}
   .legend{display:none}
+  .main{overflow:visible;padding:11px 11px 56px}
   .toolbar{position:static}
-  .topbar{flex-wrap:wrap}
-  .brand{min-width:0}
+  .statusbar{position:sticky;bottom:0;flex-wrap:wrap;z-index:40}
+  .sbHint{display:none}
+  .ghead{flex-direction:column;gap:4px}
+  .gcount{margin-top:0}
 }
+
 </style>
 </head>
 <body>
-<header class="topbar">
-  <div class="brand">
-    <div class="logo">A</div>
-    <div>
-      <h1>Auto-main 配置面板</h1>
-      <p>冒险岛怀旧服 · 纯视觉自动练级 · 离线网页原型</p>
-    </div>
-  </div>
-  <div class="stats" id="stats"></div>
-  <div class="actions">
-    <button class="btn" id="btnHelp">使用说明</button>
-    <button class="btn primary" id="btnExport">导出改动</button>
-  </div>
-</header>
+<div class="desktop">
+  <div class="app-window">
 
-<div class="layout">
-  <aside class="sidebar">
-    <div class="searchBox">
-      <input id="search" type="search" placeholder="搜索名称 / 键名 / 说明…" autocomplete="off">
-      <span class="kbd">/</span>
-    </div>
-    <nav class="nav" id="nav"></nav>
-    <div class="legend">
-      <div class="row"><span class="sw" style="background:var(--green)"></span>运行时读取，可热更新</div>
-      <div class="row"><span class="sw" style="background:var(--amber)"></span>导入时绑定，需重启</div>
-      <div class="row"><span class="sw" style="background:var(--violet)"></span>只读保护，不参与导出</div>
-      <div class="row"><span class="sw" style="background:var(--accent)"></span>左侧色条 = 已修改</div>
-    </div>
-  </aside>
-
-  <main class="main">
-    <div class="notice">
-      <div>
-        <b>只读约束：</b><code>CLASS_*</code> 类别映射锁定（与 best.pt 绑定），不参与导出；
-        本页是离线前端原型，<b>不会写入</b> <code>src/config.py</code>，也不改动按键释放与停机链路。
+    <header class="topbar">
+      <div class="windowDots" aria-hidden="true">
+        <span class="wd"></span><span class="wd gold"></span><span class="wd green"></span>
       </div>
+      <div class="brand">
+        <svg class="brandBall" viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="44" fill="#f7f1e3" stroke="#241d18" stroke-width="6"/>
+          <path d="M6 50a44 44 0 0 1 88 0Z" fill="#d63a2f"/>
+          <rect x="6" y="44" width="88" height="12" fill="#241d18"/>
+          <circle cx="50" cy="50" r="16" fill="#f7f1e3" stroke="#241d18" stroke-width="5"/>
+          <circle cx="50" cy="50" r="7" fill="#e8b64c" stroke="#241d18" stroke-width="3"/>
+        </svg>
+        <div>
+          <h1>AUTO-MAIN 配置图鉴</h1>
+          <p>POKÉDEX CONFIG PANEL · 冒险岛自动练级</p>
+        </div>
+      </div>
+      <div class="titleMeta">
+        <span class="titleChip">离线单文件</span>
+        <span class="titleChip">不写入运行时</span>
+        <span class="titleChip">纯 CSS / SVG 自绘</span>
+      </div>
+      <div class="actions">
+        <button class="btn" id="btnHelp">使用说明</button>
+        <button class="btn primary" id="btnExport">导出改动</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="dexHead">
+          <span class="dexHeadTitle">图鉴目录</span>
+          <span class="dexHeadSub">15 GROUPS</span>
+        </div>
+        <div class="searchBox">
+          <input id="search" type="search" placeholder="搜索名称 / 键名 / 说明…" autocomplete="off">
+          <span class="kbd">/</span>
+        </div>
+        <nav class="nav" id="nav"></nav>
+        <div class="legend">
+          <div class="row"><span class="sw" style="background:#3f8f3f"></span>运行时读取，可热更新</div>
+          <div class="row"><span class="sw" style="background:#e2a83f"></span>导入时绑定，需重启</div>
+          <div class="row"><span class="sw" style="background:#6b4aa0"></span>只读保护，不参与导出</div>
+          <div class="row"><span class="sw" style="background:#d63a2f"></span>左侧色条 = 已修改</div>
+        </div>
+      </aside>
+
+      <main class="main">
+        <div class="notice">
+          <div class="profAvatar" aria-hidden="true">P</div>
+          <div>
+            <b>博士提示 · 只读约束：</b><code>CLASS_*</code> 类别映射锁定（与 best.pt 绑定），不参与导出；
+            本页是离线前端原型，<b>不会写入</b> <code>src/config.py</code>，也不改动按键释放与停机链路。
+          </div>
+        </div>
+
+        <details class="overview">
+          <summary>功能模块覆盖 <span id="featureSummary"></span></summary>
+          <div class="featureGrid" id="featureGrid"></div>
+        </details>
+
+        <div class="toolbar">
+          <div id="chips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+          <div class="spacer"></div>
+          <span class="hint" id="filterHint"></span>
+        </div>
+
+        <div id="groups"></div>
+        <div id="emptySearch" class="hidden" style="padding:26px;text-align:center;color:#7c6b57;border:2px dashed #cdbfa6;border-radius:9px;background:#fffdf6">
+          没有匹配的字段，换个关键词或筛选条件试试。
+        </div>
+
+        <footer class="footer">
+          <div>数据源：<code>src/config.py</code>（AST 静态解析）· 生成时间：<code>2026-12-16 14:41:36</code> · 字段清单：<code>webui/config_schema.json</code></div>
+          <div>视觉：精灵球、属性色卡与像素边框均为纯 CSS/SVG 自绘；仓库没有 <code>media/</code> 素材，因此未打包任何外部图片或 CDN。</div>
+          <div>打开方式：直接双击本文件即可；若浏览器限制本地存储，可在仓库根目录执行 <code>python -m http.server 8000</code> 后访问 <code>http://localhost:8000/webui/config_panel.html</code>。</div>
+          <div>说明：默认值、类型、分组、引用位置均由生成脚本自动读取；修改只保存在浏览器 localStorage，导出后自行粘贴或接入后端。</div>
+        </footer>
+      </main>
     </div>
 
-    <details class="overview" open>
-      <summary>功能模块覆盖 <span id="featureSummary"></span></summary>
-      <div class="featureGrid" id="featureGrid"></div>
-    </details>
+    <footer class="statusbar" id="stats">
+      <div class="sbSeg"><span class="sbPoke" aria-hidden="true"></span><span class="sbLabel">图鉴字段</span><b id="sbTotal">86</b></div>
+      <div class="sbSeg"><span class="sbLabel">可编辑</span><b id="sbEditable">80</b></div>
+      <div class="sbSeg"><span class="sbLabel">已改动</span><b id="sbModified">0</b></div>
+      <div class="sbSeg"><span class="sbLabel">校验错误</span><b id="sbErrors">0</b></div>
+      <div class="sbSeg"><span class="sbLabel">导出</span><b id="sbExport" class="ok">可用</b></div>
+      <div class="sbSpacer"></div>
+      <div class="sbSeg sbHint">离线原型 · 草稿只存浏览器</div>
+    </footer>
 
-    <div class="toolbar">
-      <div id="chips" style="display:flex;gap:7px;flex-wrap:wrap"></div>
-      <div class="spacer"></div>
-      <span class="hint" id="filterHint"></span>
-    </div>
-
-    <div id="groups"></div>
-    <div id="emptySearch" class="hidden" style="padding:26px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px">
-      没有匹配的字段，换个关键词或筛选条件试试。
-    </div>
-  </main>
+  </div>
 </div>
-
-<footer class="footer">
-  <div>数据源：<code>src/config.py</code>（AST 静态解析）· 生成时间：<code>2026-12-16 12:43:43</code> · 字段清单：<code>webui/config_schema.json</code></div>
-  <div>打开方式：直接双击本文件即可；若浏览器限制本地存储，可在仓库根目录执行 <code>python -m http.server 8000</code> 后访问 <code>http://localhost:8000/webui/config_panel.html</code>。</div>
-  <div>说明：默认值、类型、分组、引用位置均由生成脚本自动读取；修改只保存在浏览器 localStorage，导出后自行粘贴或接入后端。</div>
-</footer>
 
 <div class="modalWrap" id="modal">
   <div class="modal">
@@ -369,13 +512,31 @@ input::placeholder{color:#5c687d}
 <div class="toast" id="toast"></div>
 
 <script>
-const SCHEMA = {"source":"src/config.py","generatedAt":"2026-12-16 12:43:43","fieldCount":86,"lockedCount":6,"hotCount":29,"unusedCount":1,"keyOptionSource":"keyboard_backend._SCAN_CODES","keyOptions":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"groups":[{"raw":"YOLO 模型配置","title":"识别模型","desc":"模型文件、置信度、推理尺寸与设备；决定「看见什么」。","feature":"model","fieldCount":10,"lockedCount":0,"keys":["MODEL_PATH","WINDOW_TITLE","CONF_THRESHOLD","MONSTER_CONF_THRESHOLD","PLAYER_CONF_THRESHOLD","IOU_THRESHOLD","IMGSZ","MAX_DET","USE_HALF","DEVICE"]},{"raw":"YOLO 类别","title":"类别映射","desc":"与 best.pt 的类名/类别 ID 绑定，只读保护，不参与导出。","feature":"model","fieldCount":6,"lockedCount":6,"keys":["CLASS_PLAYER_NAME","CLASS_MONSTER_NAMES","CLASS_LADDER_NAME","CLASS_PLAYER","CLASS_MONSTER","CLASS_LADDER"]},{"raw":"输入后端","title":"输入后端","desc":"Interception 驱动注入或 SendInput 回退；启动时创建，改后需重启。","feature":"backend","fieldCount":2,"lockedCount":0,"keys":["INPUT_BACKEND","INTERCEPTION_LIB_DIR"]},{"raw":"游戏键位","title":"游戏键位","desc":"移动、跳跃、攻击、喝药等按键名；支持键盘后端已收录的键名。","feature":"keys","fieldCount":6,"lockedCount":0,"keys":["KEY_LEFT","KEY_RIGHT","KEY_JUMP","KEY_ATTACK","KEY_HEAL","KEY_MP"]},{"raw":"战斗/移动","title":"战斗与移动","desc":"攻击/停止半径、同层判断、目标迟滞、跳跃接近与攻击节奏。","feature":"combat","fieldCount":13,"lockedCount":0,"keys":["ATTACK_RADIUS","ATTACK_STOP_RADIUS","MOVE_DEADZONE","TARGET_SWITCH_MARGIN","SAME_PLATFORM_THRESHOLD","TARGET_MAX_VERTICAL","ALLOW_ABOVE_LAYER_TARGET","ALLOW_BELOW_LAYER_TARGET","ATTACK_DELAY","JUMP_COOLDOWN","JUMP_DY_THRESHOLD","JUMP_HORIZONTAL_MAX","MOVE_DELAY"]},{"raw":"群攻 / 单攻","title":"群攻与单攻","desc":"按周边怪数切换群攻键；半径按角色中心统计。","feature":"groupatk","fieldCount":3,"lockedCount":0,"keys":["KEY_ATTACK_GROUP","GROUP_ATTACK_MONSTER_COUNT","GROUP_ATTACK_RADIUS"]},{"raw":"Buff 技能","title":"Buff 技能","desc":"Buff 键位与冷却表；同一帧最多补一个，避免互相顶掉。","feature":"buff","fieldCount":1,"lockedCount":0,"keys":["BUFF_SKILLS"]},{"raw":"拾取","title":"拾取","desc":"拾取键、拾取间隔与「不打断攻击」的间隙条件。","feature":"pickup","fieldCount":3,"lockedCount":0,"keys":["KEY_PICKUP","PICKUP_INTERVAL","PICKUP_ATTACK_GAP"]},{"raw":"拟人化（按键保持 / 攻击跳跃冷却抖动）","title":"拟人化","desc":"按键保持时长、冷却随机抖动与分布，降低机械感。","feature":"humanize","fieldCount":5,"lockedCount":0,"keys":["HUMANIZE_ENABLED","KEY_HOLD_SEC","JITTER_DISTRIBUTION","ATTACK_COOLDOWN_JITTER","JUMP_COOLDOWN_JITTER"]},{"raw":"无怪巡逻","title":"巡逻与爬梯","desc":"视野无怪时左右巡逻，并按概率走向梯子尝试换层。","feature":"patrol","fieldCount":8,"lockedCount":0,"keys":["IDLE_PATROL_SEC","PATROL_SWITCH_SEC","PATROL_EDGE_MARGIN","KEY_LADDER_GRAB","LADDER_TRY_PROB","LADDER_COOLDOWN","LADDER_APPROACH_TOLERANCE","LADDER_APPROACH_TIMEOUT"]},{"raw":"同目标超时 / 卡死脱困","title":"脱困与黑名单","desc":"同一目标打太久或想走走不动时临时拉黑并跳跃脱困。","feature":"escape","fieldCount":5,"lockedCount":0,"keys":["TARGET_LOCK_TIMEOUT","TARGET_STUCK_TIMEOUT","TARGET_STUCK_MOVE_PX","TARGET_BLACKLIST_SEC","TARGET_BLACKLIST_RADIUS"]},{"raw":"安全下跳（ALLOW_BELOW_LAYER_TARGET=True 时生效）","title":"安全下跳","desc":"「按住下 → 点跳 → 保持 → 松开」的时序、冷却与超时退避。","feature":"downjump","fieldCount":6,"lockedCount":0,"keys":["KEY_DOWN","DOWN_JUMP_HOLD_SEC","DOWN_JUMP_TOTAL_SEC","DOWN_JUMP_TIMEOUT","DOWN_JUMP_COOLDOWN","DOWN_JUMP_BACKOFF"]},{"raw":"玩家本体识别/跟踪","title":"本体识别","desc":"多个 Player 中用画面锚点 + 上一帧位置选出「我」。","feature":"player","fieldCount":5,"lockedCount":0,"keys":["PLAYER_ANCHOR_X","PLAYER_ANCHOR_Y","PLAYER_ANCHOR_RADIUS","PLAYER_TRACK_MAX_DIST","PLAYER_GRACE_SEC"]},{"raw":"推理/显示","title":"推理与显示","desc":"推理间隔、主循环帧率、调试输出、预览窗与日志。","feature":"runtime","fieldCount":6,"lockedCount":0,"keys":["INFERENCE_INTERVAL","MAX_FPS","DEBUG_MODE","SHOW_WINDOW","LOG_DIR","LOG_LEVEL"]},{"raw":"HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）","title":"血蓝条与补药","desc":"血/蓝条 ROI、缩放基准、补药阈值、冷却与无效读数保护。","feature":"potion","fieldCount":7,"lockedCount":0,"keys":["HP_BAR_REGION","MP_BAR_REGION","BAR_BASE_SIZE","HP_THRESHOLD","MP_THRESHOLD","HEAL_COOLDOWN","POTION_MIN_VALID"]}],"features":[{"id":"model","name":"YOLO 识别","kind":"config","note":"9 个可调参数 + 6 个只读类别映射。模型与类别映射本轮不改。","fieldCount":15,"editableCount":9,"hotCount":0},{"id":"capture","name":"抓帧与窗口","kind":"partial","note":"仅窗口标题可配；截图方式（mss 抓客户区）与预览窗位置写死在 main.py。","fieldCount":1,"editableCount":1,"hotCount":0},{"id":"backend","name":"输入后端","kind":"config","note":"Interception / SendInput 选择与 DLL 目录；启动时创建。","fieldCount":2,"editableCount":2,"hotCount":0},{"id":"keys","name":"游戏键位","kind":"config","note":"10 个键位；群攻键、抓梯键与 Buff 键默认是占位值，需按国服改。","fieldCount":10,"editableCount":10,"hotCount":4},{"id":"combat","name":"战斗与移动","kind":"config","note":"攻击/停止半径、同层与高差、跳跃接近、攻击间隔。","fieldCount":13,"editableCount":13,"hotCount":0},{"id":"groupatk","name":"群攻与单攻","kind":"config","note":"按周边怪数选键，半径按角色中心统计。","fieldCount":2,"editableCount":2,"hotCount":2},{"id":"buff","name":"Buff 技能","kind":"config","note":"可增删的键位 + 冷却表，默认 5/6 为占位键。","fieldCount":1,"editableCount":1,"hotCount":0},{"id":"pickup","name":"拾取","kind":"config","note":"拾取键、最小间隔、攻击间隙条件。","fieldCount":2,"editableCount":2,"hotCount":2},{"id":"humanize","name":"拟人化","kind":"config","note":"按键保持与冷却抖动，可整体关闭。","fieldCount":5,"editableCount":5,"hotCount":5},{"id":"patrol","name":"巡逻与爬梯（导航）","kind":"config","note":"画面内左右巡逻 + 按概率抓梯；本仓库没有小地图/拓扑寻路。","fieldCount":7,"editableCount":7,"hotCount":7},{"id":"escape","name":"脱困与黑名单","kind":"config","note":"同目标超时/卡死判定与临时黑名单。","fieldCount":5,"editableCount":5,"hotCount":4},{"id":"downjump","name":"安全下跳","kind":"config","note":"默认关闭（ALLOW_BELOW_LAYER_TARGET=False），开启后才生效。","fieldCount":5,"editableCount":5,"hotCount":5},{"id":"player","name":"本体识别","kind":"config","note":"锚点 + 跟踪；模型只有一个 Player 类，需靠参数减少误锁路人。","fieldCount":5,"editableCount":5,"hotCount":0},{"id":"runtime","name":"推理性能与显示","kind":"config","note":"推理间隔、帧率上限、调试输出、预览窗、日志。","fieldCount":6,"editableCount":6,"hotCount":0},{"id":"potion","name":"喝药补蓝","kind":"config","note":"血/蓝条 HSV 检测 ROI、阈值与补药冷却。","fieldCount":7,"editableCount":7,"hotCount":0},{"id":"startstop","name":"启动 / 停止","kind":"code","note":"q / s / F12 / Ctrl+C 写死在 main.py，没有配置项。","fieldCount":0,"editableCount":0,"hotCount":0},{"id":"autologin","name":"自动上下线","kind":"missing","note":"本仓库未实现：没有登录、选角、换线或定时上下线代码。","fieldCount":0,"editableCount":0,"hotCount":0},{"id":"pathfind","name":"地图拓扑寻路 / 小地图定位","kind":"missing","note":"本仓库无 navigation、map_data、小地图黄点模块；只有画面内巡逻。","fieldCount":0,"editableCount":0,"hotCount":0},{"id":"security","name":"停机与按键释放","kind":"code","note":"controller.release_all + keyboard_backend atexit，无配置项；本轮未改动。","fieldCount":0,"editableCount":0,"hotCount":0}],"fields":[{"key":"MODEL_PATH","label":"模型路径","type":"str","default":"models\\best.pt","group":"YOLO 模型配置","groupTitle":"识别模型","feature":"model","featureName":"YOLO 识别","control":"path","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"YOLO 权重文件路径；相对路径按项目根目录解析，打包后优先读取 exe 同目录的 models。","inline":"模型路径（相对项目根目录）","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"模型只在启动阶段加载一次，改后需重启进程。"},"refs":["main.py:30"],"refCount":1,"line":13},{"key":"WINDOW_TITLE","label":"游戏窗口标题","type":"str","default":"冒险岛怀旧服","group":"YOLO 模型配置","groupTitle":"识别模型","feature":"capture","featureName":"抓帧与窗口","control":"text","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"用于查找并激活游戏窗口；精确匹配失败时按标题包含关键词枚举，兼容标题带区服/版本号。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"窗口在启动时查找，只有窗口丢失后才会重新查找。"},"refs":["main.py:30","window_manager.py:9"],"refCount":2,"line":14},{"key":"CONF_THRESHOLD","label":"基础置信度","type":"float","default":0.35,"group":"YOLO 模型配置","groupTitle":"识别模型","feature":"model","featureName":"YOLO 识别","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"送进 YOLO 的最低置信度；实际取基础/玩家/怪物三者最小值，之后按类别门槛再过滤。","inline":"送进 YOLO 的基础置信度；最终按类别再过滤","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":16},{"key":"MONSTER_CONF_THRESHOLD","label":"怪物置信度门槛","type":"float","default":0.45,"group":"YOLO 模型配置","groupTitle":"识别模型","feature":"model","featureName":"YOLO 识别","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"怪物检测框的最终置信度下限，低于该值不会进入目标候选。","inline":"怪物最低置信度","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":17},{"key":"PLAYER_CONF_THRESHOLD","label":"玩家置信度门槛","type":"float","default":0.3,"group":"YOLO 模型配置","groupTitle":"识别模型","feature":"model","featureName":"YOLO 识别","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"玩家检测框的最终置信度下限；自己的角色偶尔被遮挡，可略低于怪物门槛。","inline":"玩家最低置信度（自己的角色偶尔会被遮挡）","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":18},{"key":"IOU_THRESHOLD","label":"NMS IOU 阈值","type":"float","default":0.45,"group":"YOLO 模型配置","groupTitle":"识别模型","feature":"model","featureName":"YOLO 识别","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"非极大值抑制的 IOU 阈值，越小去重越激进。","inline":"NMS IOU","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":19},{"key":"IMGSZ","label":"推理输入尺寸","type":"int","default":640,"group":"YOLO 模型配置","groupTitle":"识别模型","feature":"model","featureName":"YOLO 识别","control":"number","options":null,"min":320,"max":1280,"step":32,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"YOLO 输入边长（会按 32 对齐）；越小越快，但小目标更易漏检。","inline":"YOLO 输入尺寸","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":20},{"key":"MAX_DET","label":"单帧最大检测数","type":"int","default":30,"group":"YOLO 模型配置","groupTitle":"识别模型","feature":"model","featureName":"YOLO 识别","control":"number","options":null,"min":1,"max":300,"step":1,"unit":"个","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"一张画面最多保留的检测框数量，防止极端画面拖慢后处理。","inline":"单帧最多检测数","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":21},{"key":"USE_HALF","label":"半精度推理","type":"bool","default":false,"group":"YOLO 模型配置","groupTitle":"识别模型","feature":"model","featureName":"YOLO 识别","control":"switch","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"CUDA 下半精度可提速；CPU 上开启会报错或变慢。","inline":"CUDA 下可设 True 提速；CPU 保持 False","locked":false,"lockReason":"","risk":{"level":"high","text":"CPU 环境请保持关闭，否则推理可能直接失败。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":22},{"key":"DEVICE","label":"推理设备","type":"str","default":"","group":"YOLO 模型配置","groupTitle":"识别模型","feature":"model","featureName":"YOLO 识别","control":"text","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":true,"suggestions":["","cpu","0"],"placeholder":"留空自动 / cpu / 0","desc":"留空=自动选择；cpu=强制 CPU；0=第一张 GPU。","inline":"\"\"=自动；\"cpu\"；\"0\"=第一张 GPU","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":23},{"key":"CLASS_PLAYER_NAME","label":"玩家类名","type":"str","default":"Player","group":"YOLO 类别","groupTitle":"类别映射","feature":"model","featureName":"YOLO 识别","control":"readonly","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"模型 names 中代表玩家的类名，优先于兜底 ID 使用。","inline":"","locked":true,"lockReason":"类别映射与 best.pt 绑定，本轮约束禁止修改。","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":29},{"key":"CLASS_MONSTER_NAMES","label":"怪物类名列表","type":"tuple","default":["Mushroom","Pig","Slime","Snail","Stump"],"group":"YOLO 类别","groupTitle":"类别映射","feature":"model","featureName":"YOLO 识别","control":"readonly","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"模型 names 中被视为怪物的类名集合。","inline":"","locked":true,"lockReason":"类别映射与 best.pt 绑定，本轮约束禁止修改。","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":30},{"key":"CLASS_LADDER_NAME","label":"梯子类名","type":"str","default":"Ladder","group":"YOLO 类别","groupTitle":"类别映射","feature":"model","featureName":"YOLO 识别","control":"readonly","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"梯子单独识别，用于巡逻换层，不会进入怪物列表。","inline":"","locked":true,"lockReason":"类别映射与 best.pt 绑定，本轮约束禁止修改。","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":32},{"key":"CLASS_PLAYER","label":"玩家兜底 ID","type":"int","default":4,"group":"YOLO 类别","groupTitle":"类别映射","feature":"model","featureName":"YOLO 识别","control":"readonly","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"模型 names 缺失时使用的玩家类别 ID。","inline":"","locked":true,"lockReason":"类别映射与 best.pt 绑定，本轮约束禁止修改。","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":34},{"key":"CLASS_MONSTER","label":"怪物兜底 ID 列表","type":"list","default":[2,3,5,6,7],"group":"YOLO 类别","groupTitle":"类别映射","feature":"model","featureName":"YOLO 识别","control":"readonly","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"模型 names 缺失时使用的怪物类别 ID 集合。","inline":"","locked":true,"lockReason":"类别映射与 best.pt 绑定，本轮约束禁止修改。","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23","utils.py:15"],"refCount":2,"line":35},{"key":"CLASS_LADDER","label":"梯子兜底 ID","type":"int","default":1,"group":"YOLO 类别","groupTitle":"类别映射","feature":"model","featureName":"YOLO 识别","control":"readonly","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"模型 names 缺失时使用的梯子类别 ID。","inline":"","locked":true,"lockReason":"类别映射与 best.pt 绑定，本轮约束禁止修改。","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":36},{"key":"INPUT_BACKEND","label":"按键后端","type":"str","default":"auto","group":"输入后端","groupTitle":"输入后端","feature":"backend","featureName":"输入后端","control":"select","options":["auto","interception","sendinput"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"auto=优先 Interception，不可用回退 SendInput；interception=强制尝试但失败仍回退；sendinput=只用 SendInput。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"改错会落到 SendInput，部分 Unity 客户端会丢弃合成按键。"},"apply":{"mode":"restart","note":"按键后端在控制器构造时创建一次，改后需重启。"},"refs":["keyboard_backend.py:27"],"refCount":1,"line":42},{"key":"INTERCEPTION_LIB_DIR","label":"Interception 库目录","type":"str","default":"vendor\\interception\\library","group":"输入后端","groupTitle":"输入后端","feature":"backend","featureName":"输入后端","control":"path","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"Interception DLL 所在目录，按 Python 位数自动选择 x64 / x86 子目录。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"DLL 在后端创建时加载一次，改后需重启。"},"refs":["keyboard_backend.py:27"],"refCount":1,"line":46},{"key":"KEY_LEFT","label":"左移键","type":"str","default":"left","group":"游戏键位","groupTitle":"游戏键位","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"按住向左移动的方向键。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"键位错误会导致误操作，请按国服实际键位设置。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":49},{"key":"KEY_RIGHT","label":"右移键","type":"str","default":"right","group":"游戏键位","groupTitle":"游戏键位","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"按住向右移动的方向键。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"键位错误会导致误操作，请按国服实际键位设置。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":50},{"key":"KEY_JUMP","label":"跳跃键","type":"str","default":"space","group":"游戏键位","groupTitle":"游戏键位","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"跳跃与下跳时序里使用的跳跃键。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"键位错误会导致误操作，请按国服实际键位设置。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":51},{"key":"KEY_ATTACK","label":"普攻键","type":"str","default":"e","group":"游戏键位","groupTitle":"游戏键位","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"普通攻击键；周边怪数达到阈值时改用群攻键。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"键位错误会导致误操作，请按国服实际键位设置。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":52},{"key":"KEY_HEAL","label":"回血药键","type":"str","default":"1","group":"游戏键位","groupTitle":"游戏键位","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"HP 低于阈值时按下的补血键。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"键位错误会导致误操作，请按国服实际键位设置。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":53},{"key":"KEY_MP","label":"回蓝药键","type":"str","default":"2","group":"游戏键位","groupTitle":"游戏键位","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"MP 低于阈值时按下的补蓝键。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"键位错误会导致误操作，请按国服实际键位设置。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":54},{"key":"ATTACK_RADIUS","label":"攻击半径","type":"int","default":250,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0,"max":800,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"目标进入该距离才尝试攻击（画面像素）。","inline":"进入这个距离才尝试攻击","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":57},{"key":"ATTACK_STOP_RADIUS","label":"停止移动半径","type":"int","default":190,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0,"max":800,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"进入该距离就松开方向键，防止贴脸抖动；应小于攻击半径。","inline":"到这个距离就松方向键，防止贴脸/来回抖","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"},"refs":["combat_fsm.py:317","controller.py:38"],"refCount":2,"line":58},{"key":"MOVE_DEADZONE","label":"水平死区","type":"int","default":18,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0,"max":200,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"目标在角色中心附近时不再左右微调，避免抽动。","inline":"水平死区，避免目标在中心附近时左右抽动","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":59},{"key":"TARGET_SWITCH_MARGIN","label":"目标切换迟滞","type":"int","default":30,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0,"max":300,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"新目标必须比当前目标近这么多才切换，防止两只怪之间来回抖。","inline":"新目标必须比当前目标近这么多才切换（防抖）","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["utils.py:15"],"refCount":1,"line":60},{"key":"SAME_PLATFORM_THRESHOLD","label":"同层判定阈值","type":"int","default":45,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0,"max":300,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"用检测框底边（脚底）的 y 差判断是否同一层。","inline":"用检测框底边判断是否同一层（像素）","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"},"refs":["combat_fsm.py:245","combat_fsm.py:281","utils.py:15"],"refCount":3,"line":61},{"key":"TARGET_MAX_VERTICAL","label":"异层最大高差","type":"int","default":170,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0,"max":600,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"异层目标的允许高差，超过则不选。","inline":"异层目标允许的最大高差","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"},"refs":["combat_fsm.py:247","combat_fsm.py:282","utils.py:15"],"refCount":3,"line":62},{"key":"ALLOW_ABOVE_LAYER_TARGET","label":"允许打上方怪","type":"bool","default":true,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"switch","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"允许选择上方异层目标，控制器会跳跃接近。","inline":"允许选上方异层目标（控制器会跳跃接近）","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["utils.py:15"],"refCount":1,"line":63},{"key":"ALLOW_BELOW_LAYER_TARGET","label":"允许打下方怪","type":"bool","default":false,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"switch","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"允许选择下方异层目标，并启用「按住下 + 点跳」的安全下跳时序。","inline":"不允许选下方目标（跳下去会掉平台）","locked":false,"lockReason":"","risk":{"level":"high","text":"开启后角色可能跳下平台、拉到更多怪，建议先小范围验证。"},"apply":{"mode":"restart","note":"同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"},"refs":["combat_fsm.py:226","combat_fsm.py:283","utils.py:15"],"refCount":3,"line":64},{"key":"ATTACK_DELAY","label":"攻击间隔","type":"float","default":0.35,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0.05,"max":5,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"两次攻击之间的基础冷却；拟人化开启时再叠加随机抖动。","inline":"攻击间隔","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":65},{"key":"JUMP_COOLDOWN","label":"跳跃间隔","type":"float","default":0.8,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0.1,"max":10,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"两次跳跃之间的基础冷却，同样会叠加抖动。","inline":"跳跃间隔","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":66},{"key":"JUMP_DY_THRESHOLD","label":"起跳高差阈值","type":"int","default":55,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0,"max":600,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"目标高于自己超过该值才考虑跳跃；低于自己跳会掉平台。","inline":"目标**高于自己**超过此值才考虑跳（低于自己跳会掉平台）","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":67},{"key":"JUMP_HORIZONTAL_MAX","label":"起跳水平距离","type":"int","default":130,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0,"max":600,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"目标水平距离在此范围内才起跳。","inline":"目标水平距离在此范围内才起跳","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":68},{"key":"MOVE_DELAY","label":"旧版移动延时","type":"float","default":0.2,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0,"max":2,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"兼容旧接口的遗留参数；新控制器为非阻塞移动，不再使用。","inline":"兼容旧代码；新控制器不再阻塞等待","locked":false,"lockReason":"","risk":null,"apply":{"mode":"unused","note":"当前代码未引用该常量。"},"refs":[],"refCount":0,"line":69},{"key":"KEY_ATTACK_GROUP","label":"群攻技能键","type":"str","default":"r","group":"群攻 / 单攻","groupTitle":"群攻与单攻","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"周边怪数达到阈值时改按这个键。默认 r 是占位键，需按实际技能键修改。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"默认 r 只是占位键，未改可能放不出群攻。"},"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:222"],"refCount":1,"line":73},{"key":"GROUP_ATTACK_MONSTER_COUNT","label":"群攻触发怪数","type":"int","default":3,"group":"群攻 / 单攻","groupTitle":"群攻与单攻","feature":"groupatk","featureName":"群攻与单攻","control":"number","options":null,"min":1,"max":20,"step":1,"unit":"只","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"玩家周边半径内的怪数 ≥ 该值改用群攻键，否则单攻。","inline":"周边怪数 >= 该值用群攻，否则单攻","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:221","controller.py:282","controller.py:416"],"refCount":3,"line":74},{"key":"GROUP_ATTACK_RADIUS","label":"周边统计半径","type":"int","default":220,"group":"群攻 / 单攻","groupTitle":"群攻与单攻","feature":"groupatk","featureName":"群攻与单攻","control":"number","options":null,"min":0,"max":1000,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"「周边」按角色中心统计，不是全屏怪数。","inline":"“周边”统计半径（像素，按角色中心）——不是全屏怪数","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:261"],"refCount":1,"line":75},{"key":"BUFF_SKILLS","label":"Buff 技能表","type":"list","default":[{"key":"5","cooldown":180.0},{"key":"6","cooldown":180.0}],"group":"Buff 技能","groupTitle":"Buff 技能","feature":"buff","featureName":"Buff 技能","control":"bufflist","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"每项包含按键与冷却秒数；重复按键只保留第一条，每帧最多补一个 Buff。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"默认 5/6 是占位键，未改成实际 Buff 键会空放。"},"apply":{"mode":"restart","note":"只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"},"refs":["combat_fsm.py:106"],"refCount":1,"line":80},{"key":"KEY_PICKUP","label":"拾取键","type":"str","default":"z","group":"拾取","groupTitle":"拾取","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"游戏内的拾取/捡物键。","inline":"拾取键（游戏内拾取/捡物键）","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:317"],"refCount":1,"line":86},{"key":"PICKUP_INTERVAL","label":"拾取最小间隔","type":"float","default":1.8,"group":"拾取","groupTitle":"拾取","feature":"pickup","featureName":"拾取","control":"number","options":null,"min":0.2,"max":10,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"两次拾取之间的最小间隔，避免一路狂按。","inline":"两次拾取的最小间隔，避免一路狂按","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:424"],"refCount":1,"line":87},{"key":"PICKUP_ATTACK_GAP","label":"拾取攻击间隙","type":"float","default":0.18,"group":"拾取","groupTitle":"拾取","feature":"pickup","featureName":"拾取","control":"number","options":null,"min":0,"max":2,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"只在攻击冷却剩余 ≥ 该值的间隙拾取，避免打断攻击。","inline":"只在“攻击冷却剩余 >= 该值”的间隙拾取，不打断攻击","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:427"],"refCount":1,"line":88},{"key":"HUMANIZE_ENABLED","label":"拟人化总开关","type":"bool","default":true,"group":"拟人化（按键保持 / 攻击跳跃冷却抖动）","groupTitle":"拟人化","feature":"humanize","featureName":"拟人化","control":"switch","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"关闭后按键保持固定为下限，且攻击/跳跃不再叠加随机冷却。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:71"],"refCount":1,"line":91},{"key":"KEY_HOLD_SEC","label":"按键保持时长","type":"tuple","default":[0.045,0.085],"group":"拟人化（按键保持 / 攻击跳跃冷却抖动）","groupTitle":"拟人化","feature":"humanize","featureName":"拟人化","control":"range","options":null,"min":0,"max":1,"step":0.005,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"一次按键从按下到松开的随机范围；非阻塞实现，到点由主循环收尾。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:56"],"refCount":1,"line":93},{"key":"JITTER_DISTRIBUTION","label":"抖动分布","type":"str","default":"uniform","group":"拟人化（按键保持 / 攻击跳跃冷却抖动）","groupTitle":"拟人化","feature":"humanize","featureName":"拟人化","control":"select","options":["uniform","normal"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"uniform=均匀分布；normal=正态分布（截断在 0~抖动上限）。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:73"],"refCount":1,"line":95},{"key":"ATTACK_COOLDOWN_JITTER","label":"攻击冷却抖动","type":"float","default":0.1,"group":"拟人化（按键保持 / 攻击跳跃冷却抖动）","groupTitle":"拟人化","feature":"humanize","featureName":"拟人化","control":"number","options":null,"min":0,"max":2,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"在攻击间隔之上额外随机 0~该值，只增加不减少。","inline":"攻击冷却在 ATTACK_DELAY 之上额外随机 0~该值","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:226"],"refCount":1,"line":96},{"key":"JUMP_COOLDOWN_JITTER","label":"跳跃冷却抖动","type":"float","default":0.12,"group":"拟人化（按键保持 / 攻击跳跃冷却抖动）","groupTitle":"拟人化","feature":"humanize","featureName":"拟人化","control":"number","options":null,"min":0,"max":2,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"在跳跃间隔之上额外随机 0~该值。","inline":"跳跃冷却在 JUMP_COOLDOWN 之上额外随机 0~该值","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:237","controller.py:339","controller.py:362","controller.py:372"],"refCount":4,"line":97},{"key":"IDLE_PATROL_SEC","label":"无怪转巡逻延时","type":"float","default":1.5,"group":"无怪巡逻","groupTitle":"巡逻与爬梯","feature":"patrol","featureName":"巡逻与爬梯（导航）","control":"number","options":null,"min":0,"max":30,"step":0.1,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"视野内无目标超过该时间就左右巡逻，不再原地待机。","inline":"视野内无目标超过该时间就左右巡逻，不再原地待机","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:343"],"refCount":1,"line":100},{"key":"PATROL_SWITCH_SEC","label":"巡逻换向时长","type":"tuple","default":[1.2,2.6],"group":"无怪巡逻","groupTitle":"巡逻与爬梯","feature":"patrol","featureName":"巡逻与爬梯（导航）","control":"range","options":null,"min":0,"max":30,"step":0.1,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"单方向巡逻持续时间的随机范围。","inline":"单方向巡逻持续时间的随机范围","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:354","combat_fsm.py:397"],"refCount":2,"line":101},{"key":"PATROL_EDGE_MARGIN","label":"贴边折返距离","type":"int","default":90,"group":"无怪巡逻","groupTitle":"巡逻与爬梯","feature":"patrol","featureName":"巡逻与爬梯（导航）","control":"number","options":null,"min":0,"max":400,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"距画面左右边缘小于该值就折返，避免撞墙。","inline":"距离画面左右边缘小于该像素就折返，避免撞墙","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:358"],"refCount":1,"line":102},{"key":"KEY_LADDER_GRAB","label":"抓梯键","type":"str","default":"up","group":"无怪巡逻","groupTitle":"巡逻与爬梯","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"靠近梯子后按下的键；国服默认是上方向键。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:321"],"refCount":1,"line":104},{"key":"LADDER_TRY_PROB","label":"抓梯尝试概率","type":"float","default":0.35,"group":"无怪巡逻","groupTitle":"巡逻与爬梯","feature":"patrol","featureName":"巡逻与爬梯（导航）","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"每次巡逻决策尝试爬梯的概率，避免每次都钻梯子。","inline":"每次巡逻决策尝试爬梯的概率（避免每次都钻梯子）","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:382"],"refCount":1,"line":105},{"key":"LADDER_COOLDOWN","label":"抓梯冷却","type":"float","default":8.0,"group":"无怪巡逻","groupTitle":"巡逻与爬梯","feature":"patrol","featureName":"巡逻与爬梯（导航）","control":"number","options":null,"min":0,"max":60,"step":0.1,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"两次抓梯尝试之间的冷却。","inline":"两次抓梯尝试之间的冷却","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:392"],"refCount":1,"line":106},{"key":"LADDER_APPROACH_TOLERANCE","label":"抓梯水平容差","type":"int","default":70,"group":"无怪巡逻","groupTitle":"巡逻与爬梯","feature":"patrol","featureName":"巡逻与爬梯（导航）","control":"number","options":null,"min":0,"max":400,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"离梯子水平距离在此范围内才按抓梯键。","inline":"离梯子水平距离在此范围内才按抓梯键","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:391"],"refCount":1,"line":107},{"key":"LADDER_APPROACH_TIMEOUT","label":"走向梯子超时","type":"float","default":3.0,"group":"无怪巡逻","groupTitle":"巡逻与爬梯","feature":"patrol","featureName":"巡逻与爬梯（导航）","control":"number","options":null,"min":0,"max":30,"step":0.1,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"走向梯子的最长时间，超时就放弃本次换层。","inline":"走向梯子的最长时间，超时就放弃换层","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:387"],"refCount":1,"line":108},{"key":"TARGET_LOCK_TIMEOUT","label":"同目标锁定超时","type":"float","default":8.0,"group":"同目标超时 / 卡死脱困","groupTitle":"脱困与黑名单","feature":"escape","featureName":"脱困与黑名单","control":"number","options":null,"min":0,"max":120,"step":0.5,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"锁定同一只怪超过该秒数还没打死就临时拉黑。","inline":"锁定同一只怪超过该秒数还没打死 → 临时拉黑","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:311"],"refCount":1,"line":111},{"key":"TARGET_STUCK_TIMEOUT","label":"卡死判定时间","type":"float","default":2.0,"group":"同目标超时 / 卡死脱困","groupTitle":"脱困与黑名单","feature":"escape","featureName":"脱困与黑名单","control":"number","options":null,"min":0,"max":30,"step":0.1,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"想走却走不动超过该秒数就判定卡死并脱困。","inline":"想走却走不动超过该秒数 → 判定卡死","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:329"],"refCount":1,"line":112},{"key":"TARGET_STUCK_MOVE_PX","label":"卡死位移阈值","type":"int","default":14,"group":"同目标超时 / 卡死脱困","groupTitle":"脱困与黑名单","feature":"escape","featureName":"脱困与黑名单","control":"number","options":null,"min":0,"max":200,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"玩家位移小于该像素视为「没动」。","inline":"玩家位移小于该像素视为“没动”","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:325"],"refCount":1,"line":113},{"key":"TARGET_BLACKLIST_SEC","label":"黑名单有效期","type":"float","default":12.0,"group":"同目标超时 / 卡死脱困","groupTitle":"脱困与黑名单","feature":"escape","featureName":"脱困与黑名单","control":"number","options":null,"min":0,"max":300,"step":0.5,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"拉黑到期后自动恢复，不能永久漏怪。","inline":"拉黑有效期：过期自动恢复，不能永久漏怪","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"},"refs":["combat_fsm.py:66"],"refCount":1,"line":114},{"key":"TARGET_BLACKLIST_RADIUS","label":"黑名单命中半径","type":"float","default":50.0,"group":"同目标超时 / 卡死脱困","groupTitle":"脱困与黑名单","feature":"escape","featureName":"脱困与黑名单","control":"number","options":null,"min":0,"max":300,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"判定「同一只怪」与黑名单命中的像素半径。","inline":"判定“同一只怪”/黑名单命中的像素半径","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:67","combat_fsm.py:308"],"refCount":2,"line":115},{"key":"KEY_DOWN","label":"下方向键","type":"str","default":"down","group":"安全下跳（ALLOW_BELOW_LAYER_TARGET=True 时生效）","groupTitle":"安全下跳","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"安全下跳时先按住的键。","inline":"下方向键","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:334","controller.py:369","controller.py:379"],"refCount":3,"line":118},{"key":"DOWN_JUMP_HOLD_SEC","label":"下跳按住时长","type":"float","default":0.12,"group":"安全下跳（ALLOW_BELOW_LAYER_TARGET=True 时生效）","groupTitle":"安全下跳","feature":"downjump","featureName":"安全下跳","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"先按住「下」多久再点跳。","inline":"先按住“下”多久再点跳","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:358","controller.py:366"],"refCount":2,"line":119},{"key":"DOWN_JUMP_TOTAL_SEC","label":"下跳总时长","type":"float","default":0.4,"group":"安全下跳（ALLOW_BELOW_LAYER_TARGET=True 时生效）","groupTitle":"安全下跳","feature":"downjump","featureName":"安全下跳","control":"number","options":null,"min":0,"max":3,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"整个下跳时序的总时长，下键保持到此时刻。","inline":"整个下跳时序的总时长（下键保持到此时刻）","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:367"],"refCount":1,"line":120},{"key":"DOWN_JUMP_TIMEOUT","label":"下跳超时保护","type":"float","default":1.2,"group":"安全下跳（ALLOW_BELOW_LAYER_TARGET=True 时生效）","groupTitle":"安全下跳","feature":"downjump","featureName":"安全下跳","control":"number","options":null,"min":0,"max":5,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"超过该时间仍未完成就松键并退避，避免一直按着下键。","inline":"超时保护：超过该时间仍未完成就松键并退避","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:351"],"refCount":1,"line":121},{"key":"DOWN_JUMP_COOLDOWN","label":"下跳冷却","type":"float","default":1.5,"group":"安全下跳（ALLOW_BELOW_LAYER_TARGET=True 时生效）","groupTitle":"安全下跳","feature":"downjump","featureName":"安全下跳","control":"number","options":null,"min":0,"max":10,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"两次下跳之间的最小间隔。","inline":"两次下跳之间的冷却","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:338","controller.py:372"],"refCount":2,"line":122},{"key":"DOWN_JUMP_BACKOFF","label":"下跳失败退避","type":"float","default":1.0,"group":"安全下跳（ALLOW_BELOW_LAYER_TARGET=True 时生效）","groupTitle":"安全下跳","feature":"downjump","featureName":"安全下跳","control":"number","options":null,"min":0,"max":10,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"下跳失败/超时后的额外冷却。","inline":"下跳失败/超时后的额外退避","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:353"],"refCount":1,"line":123},{"key":"PLAYER_ANCHOR_X","label":"本体锚点 X","type":"float","default":0.5,"group":"玩家本体识别/跟踪","groupTitle":"本体识别","feature":"player","featureName":"本体识别","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"自己的角色在画面中的大致横向位置（0~1 相对坐标）。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"锚点偏离实际站位会锁到路人，建议先用预览窗确认。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23","main.py:30"],"refCount":2,"line":127},{"key":"PLAYER_ANCHOR_Y","label":"本体锚点 Y","type":"float","default":0.58,"group":"玩家本体识别/跟踪","groupTitle":"本体识别","feature":"player","featureName":"本体识别","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"自己的角色在画面中的大致纵向位置（0~1 相对坐标）。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"锚点偏离实际站位会锁到路人，建议先用预览窗确认。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23","main.py:30"],"refCount":2,"line":128},{"key":"PLAYER_ANCHOR_RADIUS","label":"锚点候选半径","type":"int","default":420,"group":"玩家本体识别/跟踪","groupTitle":"本体识别","feature":"player","featureName":"本体识别","control":"number","options":null,"min":0,"max":1000,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"距离锚点超过该值的 Player 不作为本体候选。","inline":"距离锚点超过此值的 Player 不作为本体候选","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":129},{"key":"PLAYER_TRACK_MAX_DIST","label":"本体跟踪最大跳变","type":"int","default":260,"group":"玩家本体识别/跟踪","groupTitle":"本体识别","feature":"player","featureName":"本体识别","control":"number","options":null,"min":0,"max":800,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"与上一帧本体位置超过该值则丢弃跟踪。","inline":"与上一帧本体位置超过此值则丢弃跟踪","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":130},{"key":"PLAYER_GRACE_SEC","label":"本体漏检沿用时长","type":"float","default":0.45,"group":"玩家本体识别/跟踪","groupTitle":"本体识别","feature":"player","featureName":"本体识别","control":"number","options":null,"min":0,"max":2,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"短暂漏检时沿用上一帧玩家位置的时间。","inline":"短时间漏检时沿用上一帧玩家位置","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["main.py:30"],"refCount":1,"line":131},{"key":"INFERENCE_INTERVAL","label":"推理间隔","type":"float","default":0.08,"group":"推理/显示","groupTitle":"推理与显示","feature":"runtime","featureName":"推理性能与显示","control":"number","options":null,"min":0.01,"max":2,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"两次 YOLO 推理的最小间隔；跳帧时复用最近一次结果。","inline":"推理最小间隔（秒）；目标响应约 12.5Hz","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["main.py:30"],"refCount":1,"line":134},{"key":"MAX_FPS","label":"主循环帧率上限","type":"int","default":60,"group":"推理/显示","groupTitle":"推理与显示","feature":"runtime","featureName":"推理性能与显示","control":"number","options":null,"min":1,"max":240,"step":1,"unit":"FPS","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"限制空转，避免吃满 CPU。","inline":"主循环上限，避免空转吃满 CPU","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["main.py:30"],"refCount":1,"line":135},{"key":"DEBUG_MODE","label":"调试输出","type":"bool","default":true,"group":"推理/显示","groupTitle":"推理与显示","feature":"runtime","featureName":"推理性能与显示","control":"switch","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"在控制台打印攻击/跳跃/补药等动作。","inline":"控制台调试输出","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":136},{"key":"SHOW_WINDOW","label":"显示预览窗口","type":"bool","default":true,"group":"推理/显示","groupTitle":"推理与显示","feature":"runtime","featureName":"推理性能与显示","control":"switch","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"是否显示 YOLO 检测预览窗；关闭后只能看日志。","inline":"是否显示 YOLO 预览窗口","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"预览窗在启动时创建，改后需重启。"},"refs":["main.py:30"],"refCount":1,"line":137},{"key":"LOG_DIR","label":"日志目录","type":"str","default":"logs","group":"推理/显示","groupTitle":"推理与显示","feature":"runtime","featureName":"推理性能与显示","control":"path","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"运行日志输出目录，启动时创建。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"日志句柄在启动时创建，改后需重启。"},"refs":["main.py:30"],"refCount":1,"line":138},{"key":"LOG_LEVEL","label":"日志级别","type":"str","default":"INFO","group":"推理/显示","groupTitle":"推理与显示","feature":"runtime","featureName":"推理性能与显示","control":"select","options":["DEBUG","INFO","WARNING","ERROR","CRITICAL"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"DEBUG / INFO / WARNING / ERROR / CRITICAL；启动时读取。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"日志级别在启动时设置一次，改后需重启。"},"refs":["main.py:30"],"refCount":1,"line":139},{"key":"HP_BAR_REGION","label":"HP 条区域","type":"dict","default":{"x":503,"y":750,"width":105,"height":14},"group":"HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）","groupTitle":"血蓝条与补药","feature":"potion","featureName":"喝药补蓝","control":"region","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"基准分辨率下的 HP 条 ROI（x / y / 宽 / 高），其他分辨率按比例缩放。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"坐标偏了会误判满血或 0%，导致不补药或狂按。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["hp_bar_detector.py:38","ui_detector.py:7"],"refCount":2,"line":142},{"key":"MP_BAR_REGION","label":"MP 条区域","type":"dict","default":{"x":611,"y":750,"width":105,"height":14},"group":"HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）","groupTitle":"血蓝条与补药","feature":"potion","featureName":"喝药补蓝","control":"region","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"基准分辨率下的 MP 条 ROI（x / y / 宽 / 高），其他分辨率按比例缩放。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"坐标偏了会误判满蓝或 0%，导致不补蓝或狂按。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["ui_detector.py:7"],"refCount":1,"line":143},{"key":"BAR_BASE_SIZE","label":"坐标基准分辨率","type":"tuple","default":[1366,768],"group":"HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）","groupTitle":"血蓝条与补药","feature":"potion","featureName":"喝药补蓝","control":"size","options":null,"min":320,"max":3840,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"HP/MP 坐标基于此客户区尺寸，其他分辨率自动按比例缩放。","inline":"HP/MP 坐标基于此客户区尺寸，其他分辨率自动按比例缩放","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["hp_bar_detector.py:38","ui_detector.py:7"],"refCount":2,"line":144},{"key":"HP_THRESHOLD","label":"补血阈值","type":"float","default":0.5,"group":"HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）","groupTitle":"血蓝条与补药","feature":"potion","featureName":"喝药补蓝","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"HP 百分比低于该值时按补血键。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"阈值过低容易来不及补血。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38","ui_detector.py:7"],"refCount":2,"line":145},{"key":"MP_THRESHOLD","label":"补蓝阈值","type":"float","default":0.5,"group":"HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）","groupTitle":"血蓝条与补药","feature":"potion","featureName":"喝药补蓝","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"MP 百分比低于该值时按补蓝键。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38","ui_detector.py:7"],"refCount":2,"line":146},{"key":"HEAL_COOLDOWN","label":"补药冷却","type":"float","default":0.3,"group":"HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）","groupTitle":"血蓝条与补药","feature":"potion","featureName":"喝药补蓝","control":"number","options":null,"min":0,"max":5,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"两次补药动作之间的最小间隔。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":147},{"key":"POTION_MIN_VALID","label":"有效读数下限","type":"float","default":0.01,"group":"HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）","groupTitle":"血蓝条与补药","feature":"potion","featureName":"喝药补蓝","control":"number","options":null,"min":0,"max":0.5,"step":0.001,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"HP/MP 读数低于该值视为 UI 无效/角色死亡，不狂按补药。","inline":"HP/MP 读数低于此值视为“UI 无效/已死亡”，不狂按补药","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38","main.py:30"],"refCount":2,"line":148}],"constraints":["不改 models/best.pt 与类别映射（CLASS_* 字段只读，不参与导出）。","不动按键释放链路（controller.release_all / keyboard_backend atexit）。","本轮只新增网页 UI，不修改任何 Python 运行时。"]};
-const BUILD_TIME = "2026-12-16 12:43:43";
+const SCHEMA = {"source":"src/config.py","generatedAt":"2026-12-16 14:41:36","fieldCount":86,"lockedCount":6,"hotCount":29,"unusedCount":1,"keyOptionSource":"keyboard_backend._SCAN_CODES","keyOptions":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"groups":[{"raw":"YOLO 模型配置","title":"识别模型","desc":"模型文件、置信度、推理尺寸与设备；决定「看见什么」。","feature":"model","type":"electric","fieldCount":10,"lockedCount":0,"keys":["MODEL_PATH","WINDOW_TITLE","CONF_THRESHOLD","MONSTER_CONF_THRESHOLD","PLAYER_CONF_THRESHOLD","IOU_THRESHOLD","IMGSZ","MAX_DET","USE_HALF","DEVICE"]},{"raw":"YOLO 类别","title":"类别映射","desc":"与 best.pt 的类名/类别 ID 绑定，只读保护，不参与导出。","feature":"model","type":"psychic","fieldCount":6,"lockedCount":6,"keys":["CLASS_PLAYER_NAME","CLASS_MONSTER_NAMES","CLASS_LADDER_NAME","CLASS_PLAYER","CLASS_MONSTER","CLASS_LADDER"]},{"raw":"输入后端","title":"输入后端","desc":"Interception 驱动注入或 SendInput 回退；启动时创建，改后需重启。","feature":"backend","type":"steel","fieldCount":2,"lockedCount":0,"keys":["INPUT_BACKEND","INTERCEPTION_LIB_DIR"]},{"raw":"游戏键位","title":"游戏键位","desc":"移动、跳跃、攻击、喝药等按键名；支持键盘后端已收录的键名。","feature":"keys","type":"fighting","fieldCount":6,"lockedCount":0,"keys":["KEY_LEFT","KEY_RIGHT","KEY_JUMP","KEY_ATTACK","KEY_HEAL","KEY_MP"]},{"raw":"战斗/移动","title":"战斗与移动","desc":"攻击/停止半径、同层判断、目标迟滞、跳跃接近与攻击节奏。","feature":"combat","type":"fire","fieldCount":13,"lockedCount":0,"keys":["ATTACK_RADIUS","ATTACK_STOP_RADIUS","MOVE_DEADZONE","TARGET_SWITCH_MARGIN","SAME_PLATFORM_THRESHOLD","TARGET_MAX_VERTICAL","ALLOW_ABOVE_LAYER_TARGET","ALLOW_BELOW_LAYER_TARGET","ATTACK_DELAY","JUMP_COOLDOWN","JUMP_DY_THRESHOLD","JUMP_HORIZONTAL_MAX","MOVE_DELAY"]},{"raw":"群攻 / 单攻","title":"群攻与单攻","desc":"按周边怪数切换群攻键；半径按角色中心统计。","feature":"groupatk","type":"dragon","fieldCount":3,"lockedCount":0,"keys":["KEY_ATTACK_GROUP","GROUP_ATTACK_MONSTER_COUNT","GROUP_ATTACK_RADIUS"]},{"raw":"Buff 技能","title":"Buff 技能","desc":"Buff 键位与冷却表；同一帧最多补一个，避免互相顶掉。","feature":"buff","type":"fairy","fieldCount":1,"lockedCount":0,"keys":["BUFF_SKILLS"]},{"raw":"拾取","title":"拾取","desc":"拾取键、拾取间隔与「不打断攻击」的间隙条件。","feature":"pickup","type":"ground","fieldCount":3,"lockedCount":0,"keys":["KEY_PICKUP","PICKUP_INTERVAL","PICKUP_ATTACK_GAP"]},{"raw":"拟人化（按键保持 / 攻击跳跃冷却抖动）","title":"拟人化","desc":"按键保持时长、冷却随机抖动与分布，降低机械感。","feature":"humanize","type":"normal","fieldCount":5,"lockedCount":0,"keys":["HUMANIZE_ENABLED","KEY_HOLD_SEC","JITTER_DISTRIBUTION","ATTACK_COOLDOWN_JITTER","JUMP_COOLDOWN_JITTER"]},{"raw":"无怪巡逻","title":"巡逻与爬梯","desc":"视野无怪时左右巡逻，并按概率走向梯子尝试换层。","feature":"patrol","type":"grass","fieldCount":8,"lockedCount":0,"keys":["IDLE_PATROL_SEC","PATROL_SWITCH_SEC","PATROL_EDGE_MARGIN","KEY_LADDER_GRAB","LADDER_TRY_PROB","LADDER_COOLDOWN","LADDER_APPROACH_TOLERANCE","LADDER_APPROACH_TIMEOUT"]},{"raw":"同目标超时 / 卡死脱困","title":"脱困与黑名单","desc":"同一目标打太久或想走走不动时临时拉黑并跳跃脱困。","feature":"escape","type":"ghost","fieldCount":5,"lockedCount":0,"keys":["TARGET_LOCK_TIMEOUT","TARGET_STUCK_TIMEOUT","TARGET_STUCK_MOVE_PX","TARGET_BLACKLIST_SEC","TARGET_BLACKLIST_RADIUS"]},{"raw":"安全下跳（ALLOW_BELOW_LAYER_TARGET=True 时生效）","title":"安全下跳","desc":"「按住下 → 点跳 → 保持 → 松开」的时序、冷却与超时退避。","feature":"downjump","type":"flying","fieldCount":6,"lockedCount":0,"keys":["KEY_DOWN","DOWN_JUMP_HOLD_SEC","DOWN_JUMP_TOTAL_SEC","DOWN_JUMP_TIMEOUT","DOWN_JUMP_COOLDOWN","DOWN_JUMP_BACKOFF"]},{"raw":"玩家本体识别/跟踪","title":"本体识别","desc":"多个 Player 中用画面锚点 + 上一帧位置选出「我」。","feature":"player","type":"water","fieldCount":5,"lockedCount":0,"keys":["PLAYER_ANCHOR_X","PLAYER_ANCHOR_Y","PLAYER_ANCHOR_RADIUS","PLAYER_TRACK_MAX_DIST","PLAYER_GRACE_SEC"]},{"raw":"推理/显示","title":"推理与显示","desc":"推理间隔、主循环帧率、调试输出、预览窗与日志。","feature":"runtime","type":"ice","fieldCount":6,"lockedCount":0,"keys":["INFERENCE_INTERVAL","MAX_FPS","DEBUG_MODE","SHOW_WINDOW","LOG_DIR","LOG_LEVEL"]},{"raw":"HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）","title":"血蓝条与补药","desc":"血/蓝条 ROI、缩放基准、补药阈值、冷却与无效读数保护。","feature":"potion","type":"poison","fieldCount":7,"lockedCount":0,"keys":["HP_BAR_REGION","MP_BAR_REGION","BAR_BASE_SIZE","HP_THRESHOLD","MP_THRESHOLD","HEAL_COOLDOWN","POTION_MIN_VALID"]}],"features":[{"id":"model","name":"YOLO 识别","kind":"config","note":"9 个可调参数 + 6 个只读类别映射。模型与类别映射本轮不改。","fieldCount":15,"editableCount":9,"hotCount":0},{"id":"capture","name":"抓帧与窗口","kind":"partial","note":"仅窗口标题可配；截图方式（mss 抓客户区）与预览窗位置写死在 main.py。","fieldCount":1,"editableCount":1,"hotCount":0},{"id":"backend","name":"输入后端","kind":"config","note":"Interception / SendInput 选择与 DLL 目录；启动时创建。","fieldCount":2,"editableCount":2,"hotCount":0},{"id":"keys","name":"游戏键位","kind":"config","note":"10 个键位；群攻键、抓梯键与 Buff 键默认是占位值，需按国服改。","fieldCount":10,"editableCount":10,"hotCount":4},{"id":"combat","name":"战斗与移动","kind":"config","note":"攻击/停止半径、同层与高差、跳跃接近、攻击间隔。","fieldCount":13,"editableCount":13,"hotCount":0},{"id":"groupatk","name":"群攻与单攻","kind":"config","note":"按周边怪数选键，半径按角色中心统计。","fieldCount":2,"editableCount":2,"hotCount":2},{"id":"buff","name":"Buff 技能","kind":"config","note":"可增删的键位 + 冷却表，默认 5/6 为占位键。","fieldCount":1,"editableCount":1,"hotCount":0},{"id":"pickup","name":"拾取","kind":"config","note":"拾取键、最小间隔、攻击间隙条件。","fieldCount":2,"editableCount":2,"hotCount":2},{"id":"humanize","name":"拟人化","kind":"config","note":"按键保持与冷却抖动，可整体关闭。","fieldCount":5,"editableCount":5,"hotCount":5},{"id":"patrol","name":"巡逻与爬梯（导航）","kind":"config","note":"画面内左右巡逻 + 按概率抓梯；本仓库没有小地图/拓扑寻路。","fieldCount":7,"editableCount":7,"hotCount":7},{"id":"escape","name":"脱困与黑名单","kind":"config","note":"同目标超时/卡死判定与临时黑名单。","fieldCount":5,"editableCount":5,"hotCount":4},{"id":"downjump","name":"安全下跳","kind":"config","note":"默认关闭（ALLOW_BELOW_LAYER_TARGET=False），开启后才生效。","fieldCount":5,"editableCount":5,"hotCount":5},{"id":"player","name":"本体识别","kind":"config","note":"锚点 + 跟踪；模型只有一个 Player 类，需靠参数减少误锁路人。","fieldCount":5,"editableCount":5,"hotCount":0},{"id":"runtime","name":"推理性能与显示","kind":"config","note":"推理间隔、帧率上限、调试输出、预览窗、日志。","fieldCount":6,"editableCount":6,"hotCount":0},{"id":"potion","name":"喝药补蓝","kind":"config","note":"血/蓝条 HSV 检测 ROI、阈值与补药冷却。","fieldCount":7,"editableCount":7,"hotCount":0},{"id":"startstop","name":"启动 / 停止","kind":"code","note":"q / s / F12 / Ctrl+C 写死在 main.py，没有配置项。","fieldCount":0,"editableCount":0,"hotCount":0},{"id":"autologin","name":"自动上下线","kind":"missing","note":"本仓库未实现：没有登录、选角、换线或定时上下线代码。","fieldCount":0,"editableCount":0,"hotCount":0},{"id":"pathfind","name":"地图拓扑寻路 / 小地图定位","kind":"missing","note":"本仓库无 navigation、map_data、小地图黄点模块；只有画面内巡逻。","fieldCount":0,"editableCount":0,"hotCount":0},{"id":"security","name":"停机与按键释放","kind":"code","note":"controller.release_all + keyboard_backend atexit，无配置项；本轮未改动。","fieldCount":0,"editableCount":0,"hotCount":0}],"fields":[{"key":"MODEL_PATH","label":"模型路径","type":"str","default":"models\\best.pt","group":"YOLO 模型配置","groupTitle":"识别模型","feature":"model","featureName":"YOLO 识别","control":"path","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"YOLO 权重文件路径；相对路径按项目根目录解析，打包后优先读取 exe 同目录的 models。","inline":"模型路径（相对项目根目录）","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"模型只在启动阶段加载一次，改后需重启进程。"},"refs":["main.py:30"],"refCount":1,"line":13},{"key":"WINDOW_TITLE","label":"游戏窗口标题","type":"str","default":"冒险岛怀旧服","group":"YOLO 模型配置","groupTitle":"识别模型","feature":"capture","featureName":"抓帧与窗口","control":"text","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"用于查找并激活游戏窗口；精确匹配失败时按标题包含关键词枚举，兼容标题带区服/版本号。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"窗口在启动时查找，只有窗口丢失后才会重新查找。"},"refs":["main.py:30","window_manager.py:9"],"refCount":2,"line":14},{"key":"CONF_THRESHOLD","label":"基础置信度","type":"float","default":0.35,"group":"YOLO 模型配置","groupTitle":"识别模型","feature":"model","featureName":"YOLO 识别","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"送进 YOLO 的最低置信度；实际取基础/玩家/怪物三者最小值，之后按类别门槛再过滤。","inline":"送进 YOLO 的基础置信度；最终按类别再过滤","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":16},{"key":"MONSTER_CONF_THRESHOLD","label":"怪物置信度门槛","type":"float","default":0.45,"group":"YOLO 模型配置","groupTitle":"识别模型","feature":"model","featureName":"YOLO 识别","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"怪物检测框的最终置信度下限，低于该值不会进入目标候选。","inline":"怪物最低置信度","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":17},{"key":"PLAYER_CONF_THRESHOLD","label":"玩家置信度门槛","type":"float","default":0.3,"group":"YOLO 模型配置","groupTitle":"识别模型","feature":"model","featureName":"YOLO 识别","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"玩家检测框的最终置信度下限；自己的角色偶尔被遮挡，可略低于怪物门槛。","inline":"玩家最低置信度（自己的角色偶尔会被遮挡）","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":18},{"key":"IOU_THRESHOLD","label":"NMS IOU 阈值","type":"float","default":0.45,"group":"YOLO 模型配置","groupTitle":"识别模型","feature":"model","featureName":"YOLO 识别","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"非极大值抑制的 IOU 阈值，越小去重越激进。","inline":"NMS IOU","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":19},{"key":"IMGSZ","label":"推理输入尺寸","type":"int","default":640,"group":"YOLO 模型配置","groupTitle":"识别模型","feature":"model","featureName":"YOLO 识别","control":"number","options":null,"min":320,"max":1280,"step":32,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"YOLO 输入边长（会按 32 对齐）；越小越快，但小目标更易漏检。","inline":"YOLO 输入尺寸","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":20},{"key":"MAX_DET","label":"单帧最大检测数","type":"int","default":30,"group":"YOLO 模型配置","groupTitle":"识别模型","feature":"model","featureName":"YOLO 识别","control":"number","options":null,"min":1,"max":300,"step":1,"unit":"个","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"一张画面最多保留的检测框数量，防止极端画面拖慢后处理。","inline":"单帧最多检测数","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":21},{"key":"USE_HALF","label":"半精度推理","type":"bool","default":false,"group":"YOLO 模型配置","groupTitle":"识别模型","feature":"model","featureName":"YOLO 识别","control":"switch","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"CUDA 下半精度可提速；CPU 上开启会报错或变慢。","inline":"CUDA 下可设 True 提速；CPU 保持 False","locked":false,"lockReason":"","risk":{"level":"high","text":"CPU 环境请保持关闭，否则推理可能直接失败。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":22},{"key":"DEVICE","label":"推理设备","type":"str","default":"","group":"YOLO 模型配置","groupTitle":"识别模型","feature":"model","featureName":"YOLO 识别","control":"text","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":true,"suggestions":["","cpu","0"],"placeholder":"留空自动 / cpu / 0","desc":"留空=自动选择；cpu=强制 CPU；0=第一张 GPU。","inline":"\"\"=自动；\"cpu\"；\"0\"=第一张 GPU","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":23},{"key":"CLASS_PLAYER_NAME","label":"玩家类名","type":"str","default":"Player","group":"YOLO 类别","groupTitle":"类别映射","feature":"model","featureName":"YOLO 识别","control":"readonly","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"模型 names 中代表玩家的类名，优先于兜底 ID 使用。","inline":"","locked":true,"lockReason":"类别映射与 best.pt 绑定，本轮约束禁止修改。","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":29},{"key":"CLASS_MONSTER_NAMES","label":"怪物类名列表","type":"tuple","default":["Mushroom","Pig","Slime","Snail","Stump"],"group":"YOLO 类别","groupTitle":"类别映射","feature":"model","featureName":"YOLO 识别","control":"readonly","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"模型 names 中被视为怪物的类名集合。","inline":"","locked":true,"lockReason":"类别映射与 best.pt 绑定，本轮约束禁止修改。","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":30},{"key":"CLASS_LADDER_NAME","label":"梯子类名","type":"str","default":"Ladder","group":"YOLO 类别","groupTitle":"类别映射","feature":"model","featureName":"YOLO 识别","control":"readonly","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"梯子单独识别，用于巡逻换层，不会进入怪物列表。","inline":"","locked":true,"lockReason":"类别映射与 best.pt 绑定，本轮约束禁止修改。","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":32},{"key":"CLASS_PLAYER","label":"玩家兜底 ID","type":"int","default":4,"group":"YOLO 类别","groupTitle":"类别映射","feature":"model","featureName":"YOLO 识别","control":"readonly","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"模型 names 缺失时使用的玩家类别 ID。","inline":"","locked":true,"lockReason":"类别映射与 best.pt 绑定，本轮约束禁止修改。","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":34},{"key":"CLASS_MONSTER","label":"怪物兜底 ID 列表","type":"list","default":[2,3,5,6,7],"group":"YOLO 类别","groupTitle":"类别映射","feature":"model","featureName":"YOLO 识别","control":"readonly","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"模型 names 缺失时使用的怪物类别 ID 集合。","inline":"","locked":true,"lockReason":"类别映射与 best.pt 绑定，本轮约束禁止修改。","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23","utils.py:15"],"refCount":2,"line":35},{"key":"CLASS_LADDER","label":"梯子兜底 ID","type":"int","default":1,"group":"YOLO 类别","groupTitle":"类别映射","feature":"model","featureName":"YOLO 识别","control":"readonly","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"模型 names 缺失时使用的梯子类别 ID。","inline":"","locked":true,"lockReason":"类别映射与 best.pt 绑定，本轮约束禁止修改。","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":36},{"key":"INPUT_BACKEND","label":"按键后端","type":"str","default":"auto","group":"输入后端","groupTitle":"输入后端","feature":"backend","featureName":"输入后端","control":"select","options":["auto","interception","sendinput"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"auto=优先 Interception，不可用回退 SendInput；interception=强制尝试但失败仍回退；sendinput=只用 SendInput。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"改错会落到 SendInput，部分 Unity 客户端会丢弃合成按键。"},"apply":{"mode":"restart","note":"按键后端在控制器构造时创建一次，改后需重启。"},"refs":["keyboard_backend.py:27"],"refCount":1,"line":42},{"key":"INTERCEPTION_LIB_DIR","label":"Interception 库目录","type":"str","default":"vendor\\interception\\library","group":"输入后端","groupTitle":"输入后端","feature":"backend","featureName":"输入后端","control":"path","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"Interception DLL 所在目录，按 Python 位数自动选择 x64 / x86 子目录。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"DLL 在后端创建时加载一次，改后需重启。"},"refs":["keyboard_backend.py:27"],"refCount":1,"line":46},{"key":"KEY_LEFT","label":"左移键","type":"str","default":"left","group":"游戏键位","groupTitle":"游戏键位","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"按住向左移动的方向键。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"键位错误会导致误操作，请按国服实际键位设置。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":49},{"key":"KEY_RIGHT","label":"右移键","type":"str","default":"right","group":"游戏键位","groupTitle":"游戏键位","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"按住向右移动的方向键。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"键位错误会导致误操作，请按国服实际键位设置。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":50},{"key":"KEY_JUMP","label":"跳跃键","type":"str","default":"space","group":"游戏键位","groupTitle":"游戏键位","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"跳跃与下跳时序里使用的跳跃键。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"键位错误会导致误操作，请按国服实际键位设置。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":51},{"key":"KEY_ATTACK","label":"普攻键","type":"str","default":"e","group":"游戏键位","groupTitle":"游戏键位","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"普通攻击键；周边怪数达到阈值时改用群攻键。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"键位错误会导致误操作，请按国服实际键位设置。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":52},{"key":"KEY_HEAL","label":"回血药键","type":"str","default":"1","group":"游戏键位","groupTitle":"游戏键位","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"HP 低于阈值时按下的补血键。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"键位错误会导致误操作，请按国服实际键位设置。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":53},{"key":"KEY_MP","label":"回蓝药键","type":"str","default":"2","group":"游戏键位","groupTitle":"游戏键位","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"MP 低于阈值时按下的补蓝键。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"键位错误会导致误操作，请按国服实际键位设置。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":54},{"key":"ATTACK_RADIUS","label":"攻击半径","type":"int","default":250,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0,"max":800,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"目标进入该距离才尝试攻击（画面像素）。","inline":"进入这个距离才尝试攻击","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":57},{"key":"ATTACK_STOP_RADIUS","label":"停止移动半径","type":"int","default":190,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0,"max":800,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"进入该距离就松开方向键，防止贴脸抖动；应小于攻击半径。","inline":"到这个距离就松方向键，防止贴脸/来回抖","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"},"refs":["combat_fsm.py:317","controller.py:38"],"refCount":2,"line":58},{"key":"MOVE_DEADZONE","label":"水平死区","type":"int","default":18,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0,"max":200,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"目标在角色中心附近时不再左右微调，避免抽动。","inline":"水平死区，避免目标在中心附近时左右抽动","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":59},{"key":"TARGET_SWITCH_MARGIN","label":"目标切换迟滞","type":"int","default":30,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0,"max":300,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"新目标必须比当前目标近这么多才切换，防止两只怪之间来回抖。","inline":"新目标必须比当前目标近这么多才切换（防抖）","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["utils.py:15"],"refCount":1,"line":60},{"key":"SAME_PLATFORM_THRESHOLD","label":"同层判定阈值","type":"int","default":45,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0,"max":300,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"用检测框底边（脚底）的 y 差判断是否同一层。","inline":"用检测框底边判断是否同一层（像素）","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"},"refs":["combat_fsm.py:245","combat_fsm.py:281","utils.py:15"],"refCount":3,"line":61},{"key":"TARGET_MAX_VERTICAL","label":"异层最大高差","type":"int","default":170,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0,"max":600,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"异层目标的允许高差，超过则不选。","inline":"异层目标允许的最大高差","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"},"refs":["combat_fsm.py:247","combat_fsm.py:282","utils.py:15"],"refCount":3,"line":62},{"key":"ALLOW_ABOVE_LAYER_TARGET","label":"允许打上方怪","type":"bool","default":true,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"switch","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"允许选择上方异层目标，控制器会跳跃接近。","inline":"允许选上方异层目标（控制器会跳跃接近）","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["utils.py:15"],"refCount":1,"line":63},{"key":"ALLOW_BELOW_LAYER_TARGET","label":"允许打下方怪","type":"bool","default":false,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"switch","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"允许选择下方异层目标，并启用「按住下 + 点跳」的安全下跳时序。","inline":"不允许选下方目标（跳下去会掉平台）","locked":false,"lockReason":"","risk":{"level":"high","text":"开启后角色可能跳下平台、拉到更多怪，建议先小范围验证。"},"apply":{"mode":"restart","note":"同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"},"refs":["combat_fsm.py:226","combat_fsm.py:283","utils.py:15"],"refCount":3,"line":64},{"key":"ATTACK_DELAY","label":"攻击间隔","type":"float","default":0.35,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0.05,"max":5,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"两次攻击之间的基础冷却；拟人化开启时再叠加随机抖动。","inline":"攻击间隔","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":65},{"key":"JUMP_COOLDOWN","label":"跳跃间隔","type":"float","default":0.8,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0.1,"max":10,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"两次跳跃之间的基础冷却，同样会叠加抖动。","inline":"跳跃间隔","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":66},{"key":"JUMP_DY_THRESHOLD","label":"起跳高差阈值","type":"int","default":55,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0,"max":600,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"目标高于自己超过该值才考虑跳跃；低于自己跳会掉平台。","inline":"目标**高于自己**超过此值才考虑跳（低于自己跳会掉平台）","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":67},{"key":"JUMP_HORIZONTAL_MAX","label":"起跳水平距离","type":"int","default":130,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0,"max":600,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"目标水平距离在此范围内才起跳。","inline":"目标水平距离在此范围内才起跳","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":68},{"key":"MOVE_DELAY","label":"旧版移动延时","type":"float","default":0.2,"group":"战斗/移动","groupTitle":"战斗与移动","feature":"combat","featureName":"战斗与移动","control":"number","options":null,"min":0,"max":2,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"兼容旧接口的遗留参数；新控制器为非阻塞移动，不再使用。","inline":"兼容旧代码；新控制器不再阻塞等待","locked":false,"lockReason":"","risk":null,"apply":{"mode":"unused","note":"当前代码未引用该常量。"},"refs":[],"refCount":0,"line":69},{"key":"KEY_ATTACK_GROUP","label":"群攻技能键","type":"str","default":"r","group":"群攻 / 单攻","groupTitle":"群攻与单攻","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"周边怪数达到阈值时改按这个键。默认 r 是占位键，需按实际技能键修改。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"默认 r 只是占位键，未改可能放不出群攻。"},"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:222"],"refCount":1,"line":73},{"key":"GROUP_ATTACK_MONSTER_COUNT","label":"群攻触发怪数","type":"int","default":3,"group":"群攻 / 单攻","groupTitle":"群攻与单攻","feature":"groupatk","featureName":"群攻与单攻","control":"number","options":null,"min":1,"max":20,"step":1,"unit":"只","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"玩家周边半径内的怪数 ≥ 该值改用群攻键，否则单攻。","inline":"周边怪数 >= 该值用群攻，否则单攻","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:221","controller.py:282","controller.py:416"],"refCount":3,"line":74},{"key":"GROUP_ATTACK_RADIUS","label":"周边统计半径","type":"int","default":220,"group":"群攻 / 单攻","groupTitle":"群攻与单攻","feature":"groupatk","featureName":"群攻与单攻","control":"number","options":null,"min":0,"max":1000,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"「周边」按角色中心统计，不是全屏怪数。","inline":"“周边”统计半径（像素，按角色中心）——不是全屏怪数","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:261"],"refCount":1,"line":75},{"key":"BUFF_SKILLS","label":"Buff 技能表","type":"list","default":[{"key":"5","cooldown":180.0},{"key":"6","cooldown":180.0}],"group":"Buff 技能","groupTitle":"Buff 技能","feature":"buff","featureName":"Buff 技能","control":"bufflist","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"每项包含按键与冷却秒数；重复按键只保留第一条，每帧最多补一个 Buff。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"默认 5/6 是占位键，未改成实际 Buff 键会空放。"},"apply":{"mode":"restart","note":"只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"},"refs":["combat_fsm.py:106"],"refCount":1,"line":80},{"key":"KEY_PICKUP","label":"拾取键","type":"str","default":"z","group":"拾取","groupTitle":"拾取","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"游戏内的拾取/捡物键。","inline":"拾取键（游戏内拾取/捡物键）","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:317"],"refCount":1,"line":86},{"key":"PICKUP_INTERVAL","label":"拾取最小间隔","type":"float","default":1.8,"group":"拾取","groupTitle":"拾取","feature":"pickup","featureName":"拾取","control":"number","options":null,"min":0.2,"max":10,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"两次拾取之间的最小间隔，避免一路狂按。","inline":"两次拾取的最小间隔，避免一路狂按","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:424"],"refCount":1,"line":87},{"key":"PICKUP_ATTACK_GAP","label":"拾取攻击间隙","type":"float","default":0.18,"group":"拾取","groupTitle":"拾取","feature":"pickup","featureName":"拾取","control":"number","options":null,"min":0,"max":2,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"只在攻击冷却剩余 ≥ 该值的间隙拾取，避免打断攻击。","inline":"只在“攻击冷却剩余 >= 该值”的间隙拾取，不打断攻击","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:427"],"refCount":1,"line":88},{"key":"HUMANIZE_ENABLED","label":"拟人化总开关","type":"bool","default":true,"group":"拟人化（按键保持 / 攻击跳跃冷却抖动）","groupTitle":"拟人化","feature":"humanize","featureName":"拟人化","control":"switch","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"关闭后按键保持固定为下限，且攻击/跳跃不再叠加随机冷却。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:71"],"refCount":1,"line":91},{"key":"KEY_HOLD_SEC","label":"按键保持时长","type":"tuple","default":[0.045,0.085],"group":"拟人化（按键保持 / 攻击跳跃冷却抖动）","groupTitle":"拟人化","feature":"humanize","featureName":"拟人化","control":"range","options":null,"min":0,"max":1,"step":0.005,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"一次按键从按下到松开的随机范围；非阻塞实现，到点由主循环收尾。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:56"],"refCount":1,"line":93},{"key":"JITTER_DISTRIBUTION","label":"抖动分布","type":"str","default":"uniform","group":"拟人化（按键保持 / 攻击跳跃冷却抖动）","groupTitle":"拟人化","feature":"humanize","featureName":"拟人化","control":"select","options":["uniform","normal"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"uniform=均匀分布；normal=正态分布（截断在 0~抖动上限）。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:73"],"refCount":1,"line":95},{"key":"ATTACK_COOLDOWN_JITTER","label":"攻击冷却抖动","type":"float","default":0.1,"group":"拟人化（按键保持 / 攻击跳跃冷却抖动）","groupTitle":"拟人化","feature":"humanize","featureName":"拟人化","control":"number","options":null,"min":0,"max":2,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"在攻击间隔之上额外随机 0~该值，只增加不减少。","inline":"攻击冷却在 ATTACK_DELAY 之上额外随机 0~该值","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:226"],"refCount":1,"line":96},{"key":"JUMP_COOLDOWN_JITTER","label":"跳跃冷却抖动","type":"float","default":0.12,"group":"拟人化（按键保持 / 攻击跳跃冷却抖动）","groupTitle":"拟人化","feature":"humanize","featureName":"拟人化","control":"number","options":null,"min":0,"max":2,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"在跳跃间隔之上额外随机 0~该值。","inline":"跳跃冷却在 JUMP_COOLDOWN 之上额外随机 0~该值","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:237","controller.py:339","controller.py:362","controller.py:372"],"refCount":4,"line":97},{"key":"IDLE_PATROL_SEC","label":"无怪转巡逻延时","type":"float","default":1.5,"group":"无怪巡逻","groupTitle":"巡逻与爬梯","feature":"patrol","featureName":"巡逻与爬梯（导航）","control":"number","options":null,"min":0,"max":30,"step":0.1,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"视野内无目标超过该时间就左右巡逻，不再原地待机。","inline":"视野内无目标超过该时间就左右巡逻，不再原地待机","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:343"],"refCount":1,"line":100},{"key":"PATROL_SWITCH_SEC","label":"巡逻换向时长","type":"tuple","default":[1.2,2.6],"group":"无怪巡逻","groupTitle":"巡逻与爬梯","feature":"patrol","featureName":"巡逻与爬梯（导航）","control":"range","options":null,"min":0,"max":30,"step":0.1,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"单方向巡逻持续时间的随机范围。","inline":"单方向巡逻持续时间的随机范围","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:354","combat_fsm.py:397"],"refCount":2,"line":101},{"key":"PATROL_EDGE_MARGIN","label":"贴边折返距离","type":"int","default":90,"group":"无怪巡逻","groupTitle":"巡逻与爬梯","feature":"patrol","featureName":"巡逻与爬梯（导航）","control":"number","options":null,"min":0,"max":400,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"距画面左右边缘小于该值就折返，避免撞墙。","inline":"距离画面左右边缘小于该像素就折返，避免撞墙","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:358"],"refCount":1,"line":102},{"key":"KEY_LADDER_GRAB","label":"抓梯键","type":"str","default":"up","group":"无怪巡逻","groupTitle":"巡逻与爬梯","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"靠近梯子后按下的键；国服默认是上方向键。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:321"],"refCount":1,"line":104},{"key":"LADDER_TRY_PROB","label":"抓梯尝试概率","type":"float","default":0.35,"group":"无怪巡逻","groupTitle":"巡逻与爬梯","feature":"patrol","featureName":"巡逻与爬梯（导航）","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"每次巡逻决策尝试爬梯的概率，避免每次都钻梯子。","inline":"每次巡逻决策尝试爬梯的概率（避免每次都钻梯子）","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:382"],"refCount":1,"line":105},{"key":"LADDER_COOLDOWN","label":"抓梯冷却","type":"float","default":8.0,"group":"无怪巡逻","groupTitle":"巡逻与爬梯","feature":"patrol","featureName":"巡逻与爬梯（导航）","control":"number","options":null,"min":0,"max":60,"step":0.1,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"两次抓梯尝试之间的冷却。","inline":"两次抓梯尝试之间的冷却","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:392"],"refCount":1,"line":106},{"key":"LADDER_APPROACH_TOLERANCE","label":"抓梯水平容差","type":"int","default":70,"group":"无怪巡逻","groupTitle":"巡逻与爬梯","feature":"patrol","featureName":"巡逻与爬梯（导航）","control":"number","options":null,"min":0,"max":400,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"离梯子水平距离在此范围内才按抓梯键。","inline":"离梯子水平距离在此范围内才按抓梯键","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:391"],"refCount":1,"line":107},{"key":"LADDER_APPROACH_TIMEOUT","label":"走向梯子超时","type":"float","default":3.0,"group":"无怪巡逻","groupTitle":"巡逻与爬梯","feature":"patrol","featureName":"巡逻与爬梯（导航）","control":"number","options":null,"min":0,"max":30,"step":0.1,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"走向梯子的最长时间，超时就放弃本次换层。","inline":"走向梯子的最长时间，超时就放弃换层","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:387"],"refCount":1,"line":108},{"key":"TARGET_LOCK_TIMEOUT","label":"同目标锁定超时","type":"float","default":8.0,"group":"同目标超时 / 卡死脱困","groupTitle":"脱困与黑名单","feature":"escape","featureName":"脱困与黑名单","control":"number","options":null,"min":0,"max":120,"step":0.5,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"锁定同一只怪超过该秒数还没打死就临时拉黑。","inline":"锁定同一只怪超过该秒数还没打死 → 临时拉黑","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:311"],"refCount":1,"line":111},{"key":"TARGET_STUCK_TIMEOUT","label":"卡死判定时间","type":"float","default":2.0,"group":"同目标超时 / 卡死脱困","groupTitle":"脱困与黑名单","feature":"escape","featureName":"脱困与黑名单","control":"number","options":null,"min":0,"max":30,"step":0.1,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"想走却走不动超过该秒数就判定卡死并脱困。","inline":"想走却走不动超过该秒数 → 判定卡死","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:329"],"refCount":1,"line":112},{"key":"TARGET_STUCK_MOVE_PX","label":"卡死位移阈值","type":"int","default":14,"group":"同目标超时 / 卡死脱困","groupTitle":"脱困与黑名单","feature":"escape","featureName":"脱困与黑名单","control":"number","options":null,"min":0,"max":200,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"玩家位移小于该像素视为「没动」。","inline":"玩家位移小于该像素视为“没动”","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:325"],"refCount":1,"line":113},{"key":"TARGET_BLACKLIST_SEC","label":"黑名单有效期","type":"float","default":12.0,"group":"同目标超时 / 卡死脱困","groupTitle":"脱困与黑名单","feature":"escape","featureName":"脱困与黑名单","control":"number","options":null,"min":0,"max":300,"step":0.5,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"拉黑到期后自动恢复，不能永久漏怪。","inline":"拉黑有效期：过期自动恢复，不能永久漏怪","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"},"refs":["combat_fsm.py:66"],"refCount":1,"line":114},{"key":"TARGET_BLACKLIST_RADIUS","label":"黑名单命中半径","type":"float","default":50.0,"group":"同目标超时 / 卡死脱困","groupTitle":"脱困与黑名单","feature":"escape","featureName":"脱困与黑名单","control":"number","options":null,"min":0,"max":300,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"判定「同一只怪」与黑名单命中的像素半径。","inline":"判定“同一只怪”/黑名单命中的像素半径","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["combat_fsm.py:67","combat_fsm.py:308"],"refCount":2,"line":115},{"key":"KEY_DOWN","label":"下方向键","type":"str","default":"down","group":"安全下跳（ALLOW_BELOW_LAYER_TARGET=True 时生效）","groupTitle":"安全下跳","feature":"keys","featureName":"游戏键位","control":"key","options":["esc","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace","tab","q","w","e","r","t","y","u","i","o","p","leftbracket","rightbracket","enter","ctrl","a","s","d","f","g","h","j","k","l","semicolon","quote","backquote","shift","backslash","z","x","c","v","b","n","m","comma","period","slash","alt","space","capslock","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","home","up","pageup","left","right","end","down","pagedown","insert","delete"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"安全下跳时先按住的键。","inline":"下方向键","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:334","controller.py:369","controller.py:379"],"refCount":3,"line":118},{"key":"DOWN_JUMP_HOLD_SEC","label":"下跳按住时长","type":"float","default":0.12,"group":"安全下跳（ALLOW_BELOW_LAYER_TARGET=True 时生效）","groupTitle":"安全下跳","feature":"downjump","featureName":"安全下跳","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"先按住「下」多久再点跳。","inline":"先按住“下”多久再点跳","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:358","controller.py:366"],"refCount":2,"line":119},{"key":"DOWN_JUMP_TOTAL_SEC","label":"下跳总时长","type":"float","default":0.4,"group":"安全下跳（ALLOW_BELOW_LAYER_TARGET=True 时生效）","groupTitle":"安全下跳","feature":"downjump","featureName":"安全下跳","control":"number","options":null,"min":0,"max":3,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"整个下跳时序的总时长，下键保持到此时刻。","inline":"整个下跳时序的总时长（下键保持到此时刻）","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:367"],"refCount":1,"line":120},{"key":"DOWN_JUMP_TIMEOUT","label":"下跳超时保护","type":"float","default":1.2,"group":"安全下跳（ALLOW_BELOW_LAYER_TARGET=True 时生效）","groupTitle":"安全下跳","feature":"downjump","featureName":"安全下跳","control":"number","options":null,"min":0,"max":5,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"超过该时间仍未完成就松键并退避，避免一直按着下键。","inline":"超时保护：超过该时间仍未完成就松键并退避","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:351"],"refCount":1,"line":121},{"key":"DOWN_JUMP_COOLDOWN","label":"下跳冷却","type":"float","default":1.5,"group":"安全下跳（ALLOW_BELOW_LAYER_TARGET=True 时生效）","groupTitle":"安全下跳","feature":"downjump","featureName":"安全下跳","control":"number","options":null,"min":0,"max":10,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"两次下跳之间的最小间隔。","inline":"两次下跳之间的冷却","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:338","controller.py:372"],"refCount":2,"line":122},{"key":"DOWN_JUMP_BACKOFF","label":"下跳失败退避","type":"float","default":1.0,"group":"安全下跳（ALLOW_BELOW_LAYER_TARGET=True 时生效）","groupTitle":"安全下跳","feature":"downjump","featureName":"安全下跳","control":"number","options":null,"min":0,"max":10,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"下跳失败/超时后的额外冷却。","inline":"下跳失败/超时后的额外退避","locked":false,"lockReason":"","risk":null,"apply":{"mode":"hot","note":"所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"},"refs":["controller.py:353"],"refCount":1,"line":123},{"key":"PLAYER_ANCHOR_X","label":"本体锚点 X","type":"float","default":0.5,"group":"玩家本体识别/跟踪","groupTitle":"本体识别","feature":"player","featureName":"本体识别","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"自己的角色在画面中的大致横向位置（0~1 相对坐标）。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"锚点偏离实际站位会锁到路人，建议先用预览窗确认。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23","main.py:30"],"refCount":2,"line":127},{"key":"PLAYER_ANCHOR_Y","label":"本体锚点 Y","type":"float","default":0.58,"group":"玩家本体识别/跟踪","groupTitle":"本体识别","feature":"player","featureName":"本体识别","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"自己的角色在画面中的大致纵向位置（0~1 相对坐标）。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"锚点偏离实际站位会锁到路人，建议先用预览窗确认。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23","main.py:30"],"refCount":2,"line":128},{"key":"PLAYER_ANCHOR_RADIUS","label":"锚点候选半径","type":"int","default":420,"group":"玩家本体识别/跟踪","groupTitle":"本体识别","feature":"player","featureName":"本体识别","control":"number","options":null,"min":0,"max":1000,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"距离锚点超过该值的 Player 不作为本体候选。","inline":"距离锚点超过此值的 Player 不作为本体候选","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":129},{"key":"PLAYER_TRACK_MAX_DIST","label":"本体跟踪最大跳变","type":"int","default":260,"group":"玩家本体识别/跟踪","groupTitle":"本体识别","feature":"player","featureName":"本体识别","control":"number","options":null,"min":0,"max":800,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"与上一帧本体位置超过该值则丢弃跟踪。","inline":"与上一帧本体位置超过此值则丢弃跟踪","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["detector.py:23"],"refCount":1,"line":130},{"key":"PLAYER_GRACE_SEC","label":"本体漏检沿用时长","type":"float","default":0.45,"group":"玩家本体识别/跟踪","groupTitle":"本体识别","feature":"player","featureName":"本体识别","control":"number","options":null,"min":0,"max":2,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"短暂漏检时沿用上一帧玩家位置的时间。","inline":"短时间漏检时沿用上一帧玩家位置","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["main.py:30"],"refCount":1,"line":131},{"key":"INFERENCE_INTERVAL","label":"推理间隔","type":"float","default":0.08,"group":"推理/显示","groupTitle":"推理与显示","feature":"runtime","featureName":"推理性能与显示","control":"number","options":null,"min":0.01,"max":2,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"两次 YOLO 推理的最小间隔；跳帧时复用最近一次结果。","inline":"推理最小间隔（秒）；目标响应约 12.5Hz","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["main.py:30"],"refCount":1,"line":134},{"key":"MAX_FPS","label":"主循环帧率上限","type":"int","default":60,"group":"推理/显示","groupTitle":"推理与显示","feature":"runtime","featureName":"推理性能与显示","control":"number","options":null,"min":1,"max":240,"step":1,"unit":"FPS","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"限制空转，避免吃满 CPU。","inline":"主循环上限，避免空转吃满 CPU","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["main.py:30"],"refCount":1,"line":135},{"key":"DEBUG_MODE","label":"调试输出","type":"bool","default":true,"group":"推理/显示","groupTitle":"推理与显示","feature":"runtime","featureName":"推理性能与显示","control":"switch","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"在控制台打印攻击/跳跃/补药等动作。","inline":"控制台调试输出","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":136},{"key":"SHOW_WINDOW","label":"显示预览窗口","type":"bool","default":true,"group":"推理/显示","groupTitle":"推理与显示","feature":"runtime","featureName":"推理性能与显示","control":"switch","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"是否显示 YOLO 检测预览窗；关闭后只能看日志。","inline":"是否显示 YOLO 预览窗口","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"预览窗在启动时创建，改后需重启。"},"refs":["main.py:30"],"refCount":1,"line":137},{"key":"LOG_DIR","label":"日志目录","type":"str","default":"logs","group":"推理/显示","groupTitle":"推理与显示","feature":"runtime","featureName":"推理性能与显示","control":"path","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"运行日志输出目录，启动时创建。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"日志句柄在启动时创建，改后需重启。"},"refs":["main.py:30"],"refCount":1,"line":138},{"key":"LOG_LEVEL","label":"日志级别","type":"str","default":"INFO","group":"推理/显示","groupTitle":"推理与显示","feature":"runtime","featureName":"推理性能与显示","control":"select","options":["DEBUG","INFO","WARNING","ERROR","CRITICAL"],"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"DEBUG / INFO / WARNING / ERROR / CRITICAL；启动时读取。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"日志级别在启动时设置一次，改后需重启。"},"refs":["main.py:30"],"refCount":1,"line":139},{"key":"HP_BAR_REGION","label":"HP 条区域","type":"dict","default":{"x":503,"y":750,"width":105,"height":14},"group":"HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）","groupTitle":"血蓝条与补药","feature":"potion","featureName":"喝药补蓝","control":"region","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"基准分辨率下的 HP 条 ROI（x / y / 宽 / 高），其他分辨率按比例缩放。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"坐标偏了会误判满血或 0%，导致不补药或狂按。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["hp_bar_detector.py:38","ui_detector.py:7"],"refCount":2,"line":142},{"key":"MP_BAR_REGION","label":"MP 条区域","type":"dict","default":{"x":611,"y":750,"width":105,"height":14},"group":"HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）","groupTitle":"血蓝条与补药","feature":"potion","featureName":"喝药补蓝","control":"region","options":null,"min":null,"max":null,"step":null,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"基准分辨率下的 MP 条 ROI（x / y / 宽 / 高），其他分辨率按比例缩放。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"坐标偏了会误判满蓝或 0%，导致不补蓝或狂按。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["ui_detector.py:7"],"refCount":1,"line":143},{"key":"BAR_BASE_SIZE","label":"坐标基准分辨率","type":"tuple","default":[1366,768],"group":"HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）","groupTitle":"血蓝条与补药","feature":"potion","featureName":"喝药补蓝","control":"size","options":null,"min":320,"max":3840,"step":1,"unit":"px","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"HP/MP 坐标基于此客户区尺寸，其他分辨率自动按比例缩放。","inline":"HP/MP 坐标基于此客户区尺寸，其他分辨率自动按比例缩放","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["hp_bar_detector.py:38","ui_detector.py:7"],"refCount":2,"line":144},{"key":"HP_THRESHOLD","label":"补血阈值","type":"float","default":0.5,"group":"HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）","groupTitle":"血蓝条与补药","feature":"potion","featureName":"喝药补蓝","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"HP 百分比低于该值时按补血键。","inline":"","locked":false,"lockReason":"","risk":{"level":"medium","text":"阈值过低容易来不及补血。"},"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38","ui_detector.py:7"],"refCount":2,"line":145},{"key":"MP_THRESHOLD","label":"补蓝阈值","type":"float","default":0.5,"group":"HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）","groupTitle":"血蓝条与补药","feature":"potion","featureName":"喝药补蓝","control":"number","options":null,"min":0,"max":1,"step":0.01,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"MP 百分比低于该值时按补蓝键。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38","ui_detector.py:7"],"refCount":2,"line":146},{"key":"HEAL_COOLDOWN","label":"补药冷却","type":"float","default":0.3,"group":"HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）","groupTitle":"血蓝条与补药","feature":"potion","featureName":"喝药补蓝","control":"number","options":null,"min":0,"max":5,"step":0.01,"unit":"秒","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"两次补药动作之间的最小间隔。","inline":"","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38"],"refCount":1,"line":147},{"key":"POTION_MIN_VALID","label":"有效读数下限","type":"float","default":0.01,"group":"HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）","groupTitle":"血蓝条与补药","feature":"potion","featureName":"喝药补蓝","control":"number","options":null,"min":0,"max":0.5,"step":0.001,"unit":"","allowEmpty":false,"suggestions":null,"placeholder":"","desc":"HP/MP 读数低于该值视为 UI 无效/角色死亡，不狂按补药。","inline":"HP/MP 读数低于此值视为“UI 无效/已死亡”，不狂按补药","locked":false,"lockReason":"","risk":null,"apply":{"mode":"restart","note":"代码在模块导入时绑定该常量，修改后需重启进程。"},"refs":["controller.py:38","main.py:30"],"refCount":2,"line":148}],"constraints":["不改 models/best.pt 与类别映射（CLASS_* 字段只读，不参与导出）。","不动按键释放链路（controller.release_all / keyboard_backend atexit）。","本轮只新增网页 UI，不修改任何 Python 运行时。"]};
+const BUILD_TIME = "2026-12-16 14:41:36";
 const LS_KEY = "auto-main-config-draft-v1";
 
 const fields = SCHEMA.fields;
 const fieldMap = new Map(fields.map(f => [f.key, f]));
 const groups = SCHEMA.groups;
+const TYPES = {
+  electric: { label: "电", color: "#e8c21a" },
+  psychic: { label: "超能", color: "#d96aa8" },
+  steel: { label: "钢", color: "#9aa8b5" },
+  fighting: { label: "格斗", color: "#c85a45" },
+  fire: { label: "火", color: "#e2622a" },
+  dragon: { label: "龙", color: "#7a62d8" },
+  fairy: { label: "妖精", color: "#e39ac2" },
+  ground: { label: "地面", color: "#c9a15a" },
+  normal: { label: "一般", color: "#b3aa8f" },
+  grass: { label: "草", color: "#74b45a" },
+  ghost: { label: "幽灵", color: "#8570ad" },
+  flying: { label: "飞行", color: "#93a2d9" },
+  water: { label: "水", color: "#5a95d1" },
+  ice: { label: "冰", color: "#7cc7c7" },
+  poison: { label: "毒", color: "#a76ab8" }
+};
+const TYPE_LABELS = { bool: "开关", int: "整数", float: "小数", str: "文本", tuple: "元组", list: "列表", dict: "字典" };
 const keyOptions = SCHEMA.keyOptions || [];
 const clone = v => JSON.parse(JSON.stringify(v));
 const defaults = {};
@@ -663,7 +824,7 @@ function fieldHTML(f) {
       '<div class="ftitle"><span class="fname">' + esc(f.label) + "</span>" +
         '<code class="fkey">config.' + f.key + "</code></div>" +
       '<div class="badges">' +
-        '<span class="badge type">' + f.type + "</span>" +
+        '<span class="badge type">' + (TYPE_LABELS[f.type] || f.type) + "</span>" +
         applyBadge(f) +
         (f.risk ? '<span class="badge risk" title="' + esc(f.risk.text) + '">谨慎</span>' : "") +
         (f.locked ? '<span class="badge lock">只读</span>' : "") +
@@ -692,14 +853,20 @@ function fieldHTML(f) {
 function groupHTML(g, index) {
   const members = g.keys.map(k => fieldMap.get(k)).filter(Boolean).filter(matchFilter);
   if (!members.length) return "";
-  return '<section class="group" id="group-' + index + '" data-index="' + index + '">' +
-    '<div class="ghead"><div><h2>' + esc(g.title) + "</h2><p>" + esc(g.desc) + "</p></div>" +
+  const t = TYPES[g.type] || TYPES.normal;
+  const no = "#" + String(index + 1).padStart(3, "0");
+  return '<section class="group" id="group-' + index + '" data-index="' + index + '" style="--type:' + t.color + '">' +
+    '<div class="ghead"><div class="gheadMain"><div class="gtitleRow">' +
+    '<span class="gNo">' + no + '</span><h2>' + esc(g.title) + "</h2>" +
+    '<span class="typeChip" style="background:' + t.color + '">' + t.label + "</span></div>" +
+    "<p>" + esc(g.desc) + "</p></div>" +
     '<div class="gcount">' + members.length + " / " + g.fieldCount + " 项</div></div>" +
     '<div class="fields">' + members.map(fieldHTML).join("") + "</div></section>";
 }
 
 /* ── 筛选与渲染 ───────────────────────────────────────── */
 function matchFilter(f) {
+  if (filter === "editable" && f.locked) return false;
   if (filter === "modified" && (f.locked || !isDirty(f.key))) return false;
   if (filter === "hot" && f.apply.mode !== "hot") return false;
   if (filter === "restart" && f.apply.mode !== "restart") return false;
@@ -729,8 +896,11 @@ function renderGroups() {
 function renderNav() {
   $("#nav").innerHTML = groups.map((g, i) => {
     const dirty = g.keys.some(k => { const f = fieldMap.get(k); return f && !f.locked && isDirty(k); });
-    return '<button class="navItem' + (dirty ? " dirty" : "") + '" data-nav="' + i + '">' +
-      "<span>" + esc(g.title) + '</span><span style="display:flex;align-items:center;gap:6px">' +
+    const t = TYPES[g.type] || TYPES.normal;
+    const no = "#" + String(i + 1).padStart(3, "0");
+    return '<button class="navItem' + (dirty ? " dirty" : "") + '" data-nav="' + i + '" style="--type:' + t.color + '">' +
+      '<span class="dexNo">' + no + '</span><span class="navTitle">' + esc(g.title) + "</span>" +
+      '<span class="navRight"><span class="typeTag" style="background:' + t.color + '">' + t.label + "</span>" +
       '<span class="dot"></span><span class="cnt">' + g.fieldCount + "</span></span></button>";
   }).join("");
 }
@@ -747,12 +917,24 @@ function refreshNav() {
 function refreshStats() {
   const modified = changedFields().length;
   const invalid = errors.size;
-  $("#stats").innerHTML =
-    '<span class="stat">字段<b>' + fields.length + "</b></span>" +
-    '<span class="stat">可编辑<b>' + (fields.length - SCHEMA.lockedCount) + "</b></span>" +
-    '<span class="stat">运行时生效<b>' + fieldCount("hot") + "</b></span>" +
-    '<span class="stat' + (modified ? " warn" : "") + '">已修改<b>' + modified + "</b></span>" +
-    (invalid ? '<span class="stat bad">校验失败<b>' + invalid + "</b></span>" : "");
+  const total = $("#sbTotal");
+  if (total) total.textContent = fields.length;
+  const editable = $("#sbEditable");
+  if (editable) editable.textContent = fields.length - SCHEMA.lockedCount;
+  $("#sbModified").textContent = modified;
+  $("#sbErrors").textContent = invalid;
+  const exportState = $("#sbExport");
+  if (invalid) {
+    exportState.textContent = "不可用 · " + invalid + " 项待修正";
+    exportState.className = "bad";
+  } else if (modified) {
+    exportState.textContent = "可用 · " + modified + " 项改动";
+    exportState.className = "ok";
+  } else {
+    exportState.textContent = "可用 · 暂无改动";
+    exportState.className = "ok";
+  }
+  $("#sbErrors").className = invalid ? "bad" : "";
   const exportBtn = $("#btnExport");
   exportBtn.disabled = invalid > 0;
   exportBtn.title = invalid ? "存在校验失败的字段，请先修正" : "导出改动的 YAML 片段与 diff";
@@ -977,6 +1159,7 @@ function helpHTML() {
     "<li><b>打开方式：</b>直接双击 <code>webui/config_panel.html</code>；或仓库根目录执行 <code>python -m http.server 8000</code>，访问 <code>http://localhost:8000/webui/config_panel.html</code>。</li>" +
     "<li><b>字段来源：</b>由 <code>tools/gen_config_webui.py</code> 解析 <code>src/config.py</code> 生成；类型、默认值、分组、引用位置均为自动读取，说明/范围/风险为人工标注。</li>" +
     "<li><b>生效方式：</b>标「运行时生效」的字段在代码中以 <code>cfg.X</code> 读取；标「需重启」的字段在模块导入时已绑定，改 <code>config.py</code> 后必须重启进程。</li>" +
+    "<li><b>视觉素材：</b>精灵球、属性色卡、像素边框均为纯 CSS/SVG 自绘；仓库没有 <code>media/</code> 目录与宝可梦素材授权说明，因此未打包任何外部图片或 CDN 资源。</li>" +
     "</ol>" +
     '<div class="subHead">接线真实配置（下一阶段，需要改后端）</div>' +
     '<ol class="hintList">' +
@@ -1059,19 +1242,30 @@ function renderFeatures() {
 }
 
 const CHIPS = [
-  ["all", "全部"], ["modified", "已修改"], ["hot", "运行时生效"],
+  ["all", "全部"], ["editable", "可编辑"], ["modified", "已修改"], ["hot", "运行时生效"],
   ["restart", "需重启"], ["risk", "有风险"], ["locked", "只读"],
 ];
+
+function chipCount(id) {
+  if (id === "all") return fields.length;
+  if (id === "editable") return fields.length - SCHEMA.lockedCount;
+  if (id === "modified") return changedFields().length;
+  if (id === "hot") return fieldCount("hot");
+  if (id === "restart") return fieldCount("restart");
+  if (id === "risk") return fields.filter(f => f.risk).length;
+  if (id === "locked") return SCHEMA.lockedCount;
+  return 0;
+}
 
 function renderChips() {
   $("#chips").innerHTML =
     CHIPS.map(([id, label]) =>
       '<button class="chip' + (filter === id ? " active" : "") + '" data-chip="' + id + '">' +
-      label + (id === "modified" ? '<span class="n" id="chip-modified">' + changedFields().length + "</span>" : "") +
-      "</button>"
+      label + '<span class="n"' + (id === "modified" ? ' id="chip-modified"' : "") + ">" +
+      chipCount(id) + "</span></button>"
     ).join("") +
     '<span style="width:1px;height:18px;background:var(--line);margin:0 3px"></span>' +
-    '<button class="chip" data-act="resetAll" style="color:var(--dim)">全部重置</button>';
+    '<button class="chip" data-act="resetAll" style="color:#b32b22">全部重置</button>';
 }
 
 /* ── 初始化 ───────────────────────────────────────────── */

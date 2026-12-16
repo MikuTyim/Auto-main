@@ -38,41 +38,42 @@ OUT_JSON = ROOT / "webui" / "config_schema.json"
 INIT_FUNCS = {"init", "__init__", "_setup_logging", "main"}
 
 # ── 分组展示信息（键 = config.py 里的分节标题原文）─────────────────────
+# 每组的属性只用于图鉴色卡，不影响任何字段语义。
 GROUPS = [
     ("YOLO 模型配置", "识别模型", "model",
-     "模型文件、置信度、推理尺寸与设备；决定「看见什么」。"),
+     "模型文件、置信度、推理尺寸与设备；决定「看见什么」。", "electric"),
     ("YOLO 类别", "类别映射", "model",
-     "与 best.pt 的类名/类别 ID 绑定，只读保护，不参与导出。"),
+     "与 best.pt 的类名/类别 ID 绑定，只读保护，不参与导出。", "psychic"),
     ("输入后端", "输入后端", "backend",
-     "Interception 驱动注入或 SendInput 回退；启动时创建，改后需重启。"),
+     "Interception 驱动注入或 SendInput 回退；启动时创建，改后需重启。", "steel"),
     ("游戏键位", "游戏键位", "keys",
-     "移动、跳跃、攻击、喝药等按键名；支持键盘后端已收录的键名。"),
+     "移动、跳跃、攻击、喝药等按键名；支持键盘后端已收录的键名。", "fighting"),
     ("战斗/移动", "战斗与移动", "combat",
-     "攻击/停止半径、同层判断、目标迟滞、跳跃接近与攻击节奏。"),
+     "攻击/停止半径、同层判断、目标迟滞、跳跃接近与攻击节奏。", "fire"),
     ("群攻 / 单攻", "群攻与单攻", "groupatk",
-     "按周边怪数切换群攻键；半径按角色中心统计。"),
+     "按周边怪数切换群攻键；半径按角色中心统计。", "dragon"),
     ("Buff 技能", "Buff 技能", "buff",
-     "Buff 键位与冷却表；同一帧最多补一个，避免互相顶掉。"),
+     "Buff 键位与冷却表；同一帧最多补一个，避免互相顶掉。", "fairy"),
     ("拾取", "拾取", "pickup",
-     "拾取键、拾取间隔与「不打断攻击」的间隙条件。"),
+     "拾取键、拾取间隔与「不打断攻击」的间隙条件。", "ground"),
     ("拟人化（按键保持 / 攻击跳跃冷却抖动）", "拟人化", "humanize",
-     "按键保持时长、冷却随机抖动与分布，降低机械感。"),
+     "按键保持时长、冷却随机抖动与分布，降低机械感。", "normal"),
     ("无怪巡逻", "巡逻与爬梯", "patrol",
-     "视野无怪时左右巡逻，并按概率走向梯子尝试换层。"),
+     "视野无怪时左右巡逻，并按概率走向梯子尝试换层。", "grass"),
     ("同目标超时 / 卡死脱困", "脱困与黑名单", "escape",
-     "同一目标打太久或想走走不动时临时拉黑并跳跃脱困。"),
+     "同一目标打太久或想走走不动时临时拉黑并跳跃脱困。", "ghost"),
     ("安全下跳（ALLOW_BELOW_LAYER_TARGET=True 时生效）", "安全下跳", "downjump",
-     "「按住下 → 点跳 → 保持 → 松开」的时序、冷却与超时退避。"),
+     "「按住下 → 点跳 → 保持 → 松开」的时序、冷却与超时退避。", "flying"),
     ("玩家本体识别/跟踪", "本体识别", "player",
-     "多个 Player 中用画面锚点 + 上一帧位置选出「我」。"),
+     "多个 Player 中用画面锚点 + 上一帧位置选出「我」。", "water"),
     ("推理/显示", "推理与显示", "runtime",
-     "推理间隔、主循环帧率、调试输出、预览窗与日志。"),
+     "推理间隔、主循环帧率、调试输出、预览窗与日志。", "ice"),
     ("HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）", "血蓝条与补药", "potion",
-     "血/蓝条 ROI、缩放基准、补药阈值、冷却与无效读数保护。"),
+     "血/蓝条 ROI、缩放基准、补药阈值、冷却与无效读数保护。", "poison"),
 ]
 
-GROUP_MAP = {raw: {"title": title, "feature": feature, "desc": desc}
-             for raw, title, feature, desc in GROUPS}
+GROUP_MAP = {raw: {"title": title, "feature": feature, "desc": desc, "type": type_id}
+             for raw, title, feature, desc, type_id in GROUPS}
 
 # ── 功能模块（用于覆盖报告；没有配置项的模块也列出来）──────────────────
 FEATURES = [
@@ -581,7 +582,7 @@ def build_schema():
                 raise SystemExit(f'{f["key"]} 默认值 {f["default"]!r} 不在可选项 {f["options"]!r} 中')
 
     for group in GROUPS:
-        raw, title, feature, desc = group
+        raw, title, feature, desc, type_id = group
         members = [f for f in fields if f["group"] == raw]
         if not members:
             raise SystemExit(f"分组 {raw!r} 没有解析到字段")
@@ -597,13 +598,14 @@ def build_schema():
         features.append(rec)
 
     groups = []
-    for raw, title, feature, desc in GROUPS:
+    for raw, title, feature, desc, type_id in GROUPS:
         members = [f for f in fields if f["group"] == raw]
         groups.append({
             "raw": raw,
             "title": title,
             "desc": desc,
             "feature": feature,
+            "type": type_id,
             "fieldCount": len(members),
             "lockedCount": len([f for f in members if f["locked"]]),
             "keys": [f["key"] for f in members],
