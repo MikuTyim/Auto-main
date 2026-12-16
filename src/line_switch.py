@@ -76,6 +76,11 @@ class ChannelAction:
                  for i, step in enumerate(self.steps)]
         return f"{self.name}[{len(self.steps)}步] " + " -> ".join(names)
 
+    @property
+    def step_index(self):
+        """当前步骤序号（1 起）；未激活时返回 0，供事件日志使用。"""
+        return int(self._index) + 1 if self.active else 0
+
     # ── 启动 / 中止 ─────────────────────────────────────────────────
     def start(self, now, signature=None):
         if not bool(cfg.CHANNEL_ACTION_ENABLED):

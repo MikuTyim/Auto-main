@@ -62,7 +62,11 @@ class StuckWatchdog:
             reason = f"爬梯/换台连续失败 {failures} 次"
             self.last_reason = reason
             self.note_escape(now)
-            return {"stuck": True, "severity": severity, "reason": reason}
+            return {"stuck": True, "severity": severity, "reason": reason,
+                    "no_move_s": (0.0 if self.anchor is None else
+                                  round(max(0.0, now - self.anchor_at), 2)),
+                    "move_px": None, "climb_fails": failures,
+                    "escape_count": len(self.escapes)}
 
         if self.anchor is None:
             self.anchor = (float(point[0]), float(point[1]))
@@ -83,7 +87,10 @@ class StuckWatchdog:
         reason = f"小地图 {now - self.anchor_at:.1f}s 几乎无位移"
         self.last_reason = reason
         self.note_escape(now)
-        return {"stuck": True, "severity": severity, "reason": reason}
+        return {"stuck": True, "severity": severity, "reason": reason,
+                "no_move_s": round(max(0.0, now - self.anchor_at), 2),
+                "move_px": round(moved, 2), "climb_fails": failures,
+                "escape_count": len(self.escapes)}
 
     def _severity(self, now):
         window = float(cfg.STUCK_ESCAPE_WINDOW_SEC)

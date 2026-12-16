@@ -451,6 +451,11 @@ LOGIN_GUARD_CONFIRM_FRAMES = 5     # 连续命中多少帧才确认（防单帧�
 LOGIN_GUARD_CLEAR_FRAMES = 3       # 连续未命中多少帧才认为已回到游戏
 LOGIN_GUARD_ACTION = "pause"       # pause=抬键冻结挂机等待；exit=安全退出
 
+# ----- 启动前自检（实机灰度前加固）-----
+# False=WARN 只告警；True=WARN 也升级为 FAIL 拒绝启动。
+# 必须做成配置键：webui 启动参数白名单只放行 dry-run/no-window/debug-save。
+PREFLIGHT_STRICT = False
+
 # ----- 3) 无药 / 持续低血兜底 -----
 LOW_HP_FALLBACK_ENABLED = False
 LOW_HP_SAFE_THRESHOLD = 0.30   # 补药后仍低于该值才算“补不回来”

@@ -3330,6 +3330,34 @@ def test_map_switch_integration():
         cfg.MAP_FP_SIZE, cfg.MINIMAP_ROI = old
 
 
+def _import_main_for_test():
+    """导入 src.main；Linux 沙箱缺 pywin32/mss 时补最小模块桩。
+
+    桩只提供模块名与 pywintypes.error，窗口/截图/按键函数都没有实现；测试只
+    调用纯逻辑方法（_apply_topology/_reload_topology/_map_switch_step/热键
+    回调），不会触达真实窗口。Windows 上真实依赖存在，本函数不装桩。
+    """
+    stubs = []
+    for name in ("pywintypes", "win32gui", "win32con", "mss"):
+        try:
+            __import__(name)
+            continue
+        except Exception:                                        # noqa: BLE001
+            pass
+        module = types.ModuleType(name)
+        if name == "pywintypes":
+            module.error = type("error", (Exception,), {})
+        sys.modules[name] = module
+        stubs.append(name)
+    try:
+        from src import main as main_mod
+        return main_mod, ""
+    except Exception as exc:                                     # noqa: BLE001
+        for name in stubs:
+            sys.modules.pop(name, None)
+        return None, f"{type(exc).__name__}: {exc}"
+
+
 def _make_main_stub(main_mod, fsm, controller, manager):
     """造一个“只够主循环跑”的 AutoMapleStory 实例。
 
@@ -3348,10 +3376,13 @@ def _make_main_stub(main_mod, fsm, controller, manager):
     app.controller = controller
     app.topology_manager = manager
     app.topology_source = "manual"
+    app.topology_score = None
     app.map_recognition = MapRecognition()
     app.map_ocr = None
     app._last_map_switch_at = float("-inf")
     app._map_switch_note = ""
+    app._map_blocked_reason = ""
+    app._map_blocked_at = 0.0
     app.last_signature = None
     return app
 
@@ -3370,19 +3401,9 @@ def _drive_map_switch_frames(app, sig_a, sig_b, base=0.0):
 def test_map_switch_no_topology():
     print("\n【45】纯分层模式（无拓扑）主循环不炸（P0 回归）")
     import tempfile
-    try:
-        from src import main as main_mod
-    except ModuleNotFoundError as e:
-        # pywin32（win32gui/win32con/pywintypes）/winsound 只有 Windows 有轮子：
-        # Linux CI 上属于环境不满足，标 skip，不当成回归也不假装通过
-        if sys.platform != "win32" and (e.name or "").startswith(("win32", "pywintypes", "winsound")):
-            skip("可导入 src.main（pywin32/mss 齐全）", f"Windows 专属依赖缺失：{e.name}")
-            return
-        check("可导入 src.main（pywin32/mss 齐全）", False, f"{e}")
-        return
-    except Exception as e:                                       # noqa: BLE001
-        # 其它依赖缺失就是回归（主循环模块必须可导入），不做静默跳过
-        check("可导入 src.main（pywin32/mss 齐全）", False, f"{e}")
+    main_mod, import_error = _import_main_for_test()
+    if main_mod is None:
+        check("可导入 src.main（pywin32/mss 齐全）", False, import_error)
         return
     old = (cfg.MAP_TOPOLOGY, cfg.MAP_TOPOLOGY_PATH,
            cfg.MAP_AUTO_SWITCH_ENABLED, cfg.MAP_FP_SIZE, cfg.MINIMAP_ROI)
@@ -3483,6 +3504,595 @@ def test_foreign_map_json_rejected():
     check("外部 JSON 不会被当成指纹库", manager.fingerprints == {})
 
 
+def test_apply_topology_signature():
+    print("\n【47】P0：_apply_topology 真实签名 / F5-F6 与自动识图共用一条路径")
+    import tempfile
+    main_mod, import_error = _import_main_for_test()
+    if main_mod is None:
+        check("可导入 src.main 走真实 _apply_topology", False, import_error)
+        return
+    directory = tempfile.mkdtemp(prefix="auto_p0_apply_")
+    _write_two_topologies(directory)
+    save_fingerprint(directory, "one", make_minimap_frame(pattern=0))
+    manager = TopologyManager(directory)
+    clock = FakeClock(50.0)
+    controller, _events = make_controller(clock, stub_press=True)
+    fsm = CombatFSM(controller, clock=clock, rng=random.Random(0))
+    app = _make_main_stub(main_mod, fsm, controller, manager)
+    app.anomaly = types.SimpleNamespace(
+        paused=False, reset_baselines=lambda *a, **k: None)
+
+    # 1) 默认签名（两参数）不能再 NameError：source/score 都有默认值
+    topo = manager.load("one")
+    error = ""
+    try:
+        app._apply_topology(topo, "手动两参数")
+    except Exception as exc:                                     # noqa: BLE001
+        error = f"{type(exc).__name__}: {exc}"
+    check("_apply_topology(topo, message) 两参数可调用", not error, error)
+    check("两参数调用后来源记为 manual", app.topology_source == "manual",
+          app.topology_source)
+    check("两参数调用后 score 为 None", app.topology_score is None,
+          repr(app.topology_score))
+    check("两参数调用后寻路拓扑已生效",
+          fsm.topology.active and len(fsm.topology.platforms) == 2,
+          f"{fsm.topology.platforms}")
+
+    # 2) 自动识图的 source/score 三个关键字参数必须被接住（原 TypeError 现场）
+    error = ""
+    try:
+        app._apply_topology(topo, "自动识图", source="minimap", score=0.93)
+    except Exception as exc:                                     # noqa: BLE001
+        error = f"{type(exc).__name__}: {exc}"
+    check("_apply_topology(source=, score=) 可调用", not error, error)
+    check("自动识图来源被记录", app.topology_source == "minimap",
+          app.topology_source)
+    check("自动识图分数被记录",
+          app.topology_score is not None
+          and abs(app.topology_score - 0.93) < 1e-6,
+          repr(app.topology_score))
+
+    # 3) _reload_topology 走真实实现（不是 lambda 替换）
+    manager2 = TopologyManager(directory)
+    app2 = _make_main_stub(main_mod, fsm, controller, manager2)
+    app2.anomaly = types.SimpleNamespace(
+        paused=False, reset_baselines=lambda *a, **k: None)
+    error = ""
+    try:
+        ok = app2._reload_topology()
+    except Exception as exc:                                     # noqa: BLE001
+        ok, error = False, f"{type(exc).__name__}: {exc}"
+    check("_reload_topology 真实路径不抛 TypeError/NameError", not error, error)
+    check("_reload_topology 成功并记为 manual",
+          bool(ok) and app2.topology_source == "manual",
+          f"ok={ok} src={app2.topology_source}")
+    check("_reload_topology 真的重置了寻路拓扑",
+          fsm.topology.active and manager2.current in ("one", "two"),
+          f"current={manager2.current}")
+
+    # 4) _cycle_topology 真实路径
+    before_cycle = manager2.current
+    error = ""
+    try:
+        ok = app2._cycle_topology()
+    except Exception as exc:                                     # noqa: BLE001
+        ok, error = False, f"{type(exc).__name__}: {exc}"
+    check("_cycle_topology 真实路径不抛异常", not error, error)
+    check("_cycle_topology 切换到另一张图并记为 manual",
+          bool(ok) and app2.topology_source == "manual"
+          and manager2.current not in ("", before_cycle)
+          and manager2.current in ("one", "two"),
+          f"{before_cycle} -> {manager2.current}")
+
+    # 5) 自动识图端到端：recognize → load → _apply_topology(source/score)
+    manager3 = TopologyManager(directory)
+    app3 = _make_main_stub(main_mod, fsm, controller, manager3)
+    app3.anomaly = types.SimpleNamespace(
+        paused=False, reset_baselines=lambda *a, **k: None)
+    error = ""
+    try:
+        switched = app3._auto_recognize_map(100.0,
+                                            make_minimap_frame(pattern=0))
+    except Exception as exc:                                     # noqa: BLE001
+        switched, error = False, f"{type(exc).__name__}: {exc}"
+    check("自动识图真实路径不抛 TypeError（原 P0 现场）", not error, error)
+    check("自动识图命中后热切拓扑", bool(switched) and manager3.current == "one",
+          f"switched={switched} current={manager3.current}")
+    check("自动识图来源/分数进入实例状态",
+          app3.topology_source == "minimap"
+          and (app3.topology_score or 0) > 0.9,
+          f"{app3.topology_source}/{app3.topology_score}")
+    check("自动切图后记录冷却时间", app3._last_map_switch_at == 100.0,
+          repr(app3._last_map_switch_at))
+
+
+def test_hotkey_failure_visible():
+    print("\n【48】F5/F6 失败必须可见（不能被 except: pass 吞掉）")
+    import logging
+    main_mod, import_error = _import_main_for_test()
+    if main_mod is None:
+        check("可导入 src.main 走真实热键回调", False, import_error)
+        return
+
+    class _Key:
+        f5 = "f5"
+        f6 = "f6"
+        f12 = "f12"
+
+    captured = {}
+
+    class _Listener:
+        def __init__(self, on_press=None):
+            captured["cb"] = on_press
+            self.daemon = False
+
+        def start(self):
+            captured["started"] = True
+
+        def stop(self):
+            pass
+
+    fake_pynput = types.ModuleType("pynput")
+    fake_keyboard = types.ModuleType("pynput.keyboard")
+    fake_keyboard.Key = _Key
+    fake_keyboard.Listener = _Listener
+    fake_pynput.keyboard = fake_keyboard
+    saved = {name: sys.modules.get(name)
+             for name in ("pynput", "pynput.keyboard")}
+    sys.modules["pynput"] = fake_pynput
+    sys.modules["pynput.keyboard"] = fake_keyboard
+
+    records = []
+
+    class _Capture(logging.Handler):
+        def emit(self, record):
+            records.append(record.getMessage())
+
+    logger = logging.getLogger("auto-maple")
+    old_level = logger.level
+    handler = _Capture()
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    try:
+        app = main_mod.AutoMapleStory.__new__(main_mod.AutoMapleStory)
+        app.running = True
+        app.controller = types.SimpleNamespace(release_all=lambda: True)
+        app.topology_manager = types.SimpleNamespace(
+            reload=lambda: (_ for _ in ()).throw(RuntimeError("boom-f5")),
+            switch_next=lambda: (_ for _ in ()).throw(RuntimeError("boom-f6")))
+        app._install_stop_hotkey()
+        check("热键监听已启动（F5/F6 回调存在）",
+              captured.get("started") and callable(captured.get("cb")))
+        callback = captured.get("cb")
+        error = ""
+        try:
+            callback(_Key.f5)
+        except Exception as exc:                                 # noqa: BLE001
+            error = f"{type(exc).__name__}: {exc}"
+        check("F5 失败不把监听线程打崩", not error, error)
+        check("F5 失败写日志而不是静默",
+              any("热键处理失败" in line and "boom-f5" in line
+                  for line in records), f"{records[-3:]}")
+        records.clear()
+        callback(_Key.f6)
+        check("F6 失败同样写日志",
+              any("热键处理失败" in line and "boom-f6" in line
+                  for line in records), f"{records[-3:]}")
+        callback(_Key.f12)
+        check("F12 停止仍有效（热键回调没被整体改坏）",
+              app.running is False)
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(old_level)
+        for name, module in saved.items():
+            if module is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = module
+
+
+def test_event_format():
+    print("\n【49】事件日志：单行 key=value / 固定字段顺序 / seq 与 dur_ms")
+    import logging
+    import re
+    from src.run_logging import CORE_FIELDS, EventLogger
+
+    class _Capture(logging.Handler):
+        def __init__(self):
+            super().__init__()
+            self.lines = []
+
+        def emit(self, record):
+            self.lines.append(record.getMessage())
+
+    capture = _Capture()
+    logger = logging.getLogger("auto-maple.test-event")
+    logger.handlers.clear()
+    logger.addHandler(capture)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+    clock = FakeClock(1.0)
+    events = EventLogger(sid="abcd1234", logger=logger, clock=clock)
+
+    line = events.event(
+        "map_switch", phase="enter", from_="one", to="two", src="minimap",
+        score=0.93, margin=0.12, fp=1, diff=35.2, stable_ms=3000,
+        dur_ms=1200, result="ok", msg="hello world")
+    keys = re.findall(r"(\w+)=", line)
+    check("事件字段顺序与固定清单一致", keys == list(CORE_FIELDS),
+          f"{keys}")
+    check("事件是单行（msg 里的内容不会换行）", "\n" not in line, line)
+    check("ts 是 ISO 时间戳", line.startswith("ts=")
+          and "T" in line.split()[0], line[:40])
+    check("lvl=EVENT / sid 固定 / seq 从 1 开始",
+          " lvl=EVENT " in line and " sid=abcd1234 " in line
+          and " seq=1 " in line, line[:120])
+    check("from/to 用关键字别名输出",
+          " from=one " in line and " to=two " in line, line)
+    check("msg 是最后一个字段且带引号", line.endswith('msg="hello world"'),
+          line[-40:])
+    clock.set(1.25)
+    check("dur_ms 用 monotonic 计算",
+          abs(events.elapsed_ms(1.0) - 250.0) < 1.0,
+          f"{events.elapsed_ms(1.0)}")
+    second = events.event("session", result="ok", msg="")
+    check("seq 单调递增", " seq=2 " in second, second[:120])
+    extra = events.event(
+        "stuck_escape", no_move_s=1.2, move_px=3.0, climb_fails=3,
+        escape_count=2, action="reverse_move", msg="卡死")
+    check("事件专属字段（no_move_s/action 等）都输出",
+          all(key in extra for key in (
+              "no_move_s=1.2", "move_px=3.0", "climb_fails=3",
+              "escape_count=2", "action=reverse_move")), extra)
+    check("专属字段之后 msg 仍是最后一项", extra.endswith('msg="卡死"'), extra)
+
+
+def test_run_logging_channels():
+    print("\n【50】运行日志：双通道/异步/心跳分流/不重复/抬键文案保留")
+    import glob
+    import logging
+    import logging.handlers
+    import tempfile
+    from src import run_logging
+    from tools.webui_control_server import classify_release
+
+    directory = tempfile.mkdtemp(prefix="auto_log_")
+    session = run_logging.setup_logging(directory, "INFO", force=True)
+    logger = session["logger"]
+    try:
+        check("日志器 propagate=False（不重复写 root）",
+              logger.propagate is False)
+        check("只在 auto-maple 挂一个 QueueHandler",
+              len(logger.handlers) == 1
+              and isinstance(logger.handlers[0],
+                             logging.handlers.QueueHandler))
+        handlers = session["handlers"]
+        daily = next(h for h in handlers
+                     if isinstance(h, run_logging.DailyFileHandler))
+        rolling = next(h for h in handlers
+                       if isinstance(h, run_logging.RollingFileHandler))
+        check("按天文件保留 14 天", daily.keep_days == 14, daily.keep_days)
+        check("run.log 按 10MB×5 滚动",
+              rolling.maxBytes == 10 * 1024 * 1024
+              and rolling.backupCount == 5,
+              f"{rolling.maxBytes}/{rolling.backupCount}")
+        check("文件 UTF-8 + backslashreplace",
+              daily.encoding.lower() == "utf-8"
+              and daily.errors == "backslashreplace"
+              and rolling.errors == "backslashreplace",
+              f"{daily.encoding}/{daily.errors}/{rolling.errors}")
+        check("异步写盘线程已启动",
+              session["listener"] is not None
+              and session["listener"]._thread.is_alive())
+
+        again = run_logging.setup_logging(directory, "INFO")
+        check("重复 setup 不会重复挂 handler",
+              again is session and len(logger.handlers) == 1)
+        check("重复 setup 不会产生第三个运行日志文件",
+              len(glob.glob(os.path.join(directory, "run_*.log"))) == 1,
+              glob.glob(os.path.join(directory, "run_*.log")))
+
+        logger.info("✅ 已退出；左右/下键已兜底抬起，共处理 3 帧")
+        logger.error("⚠️ 已退出，但抬键失败：请手动确认角色没有继续移动/"
+                     "没有按着下键（共 3 帧）")
+        run_logging.heartbeat("[状态] 心跳测试 fps=30.0 推理=40.0ms")
+    finally:
+        run_logging.shutdown_logging()
+
+    daily_path = session["paths"]["daily"]
+    rolling_path = session["paths"]["rolling"]
+    heartbeat_path = session["paths"]["heartbeat"]
+    check("按天文件已落盘", os.path.isfile(daily_path), daily_path)
+    check("run.log 已落盘", os.path.isfile(rolling_path), rolling_path)
+    check("心跳心跳文件已落盘", os.path.isfile(heartbeat_path), heartbeat_path)
+    daily_lines = open(daily_path, encoding="utf-8").read().splitlines()
+    rolling_lines = open(rolling_path, encoding="utf-8").read().splitlines()
+    heartbeat_lines = open(heartbeat_path,
+                           encoding="utf-8").read().splitlines()
+    check("按天文件首行 channel=live",
+          daily_lines[0].startswith("# channel=live"), daily_lines[:1])
+    check("run.log 首行 channel=audit",
+          rolling_lines[0].startswith("# channel=audit"), rolling_lines[:1])
+    check("心跳文件首行标注自己的通道",
+          heartbeat_lines[0].startswith("# channel=heartbeat"),
+          heartbeat_lines[:1])
+    daily_text = "\n".join(daily_lines)
+    check("收尾中文文案原样进文件（webui 靠它判 released）",
+          "已退出；左右/下键已兜底抬起" in daily_text
+          and "已退出，但抬键失败" in daily_text)
+    check("心跳不占事件日志",
+          "[状态] 心跳测试" in "\n".join(heartbeat_lines)
+          and "[状态] 心跳测试" not in daily_text)
+    check("webui classify_release 仍能判定失败（失败优先）",
+          classify_release(daily_lines[-20:]) is False)
+
+    # 只有成功标记的日志：新格式行不能把 classify_release 带偏
+    directory2 = tempfile.mkdtemp(prefix="auto_log_ok_")
+    session2 = run_logging.setup_logging(directory2, "INFO", force=True)
+    try:
+        session2["logger"].info(
+            "✅ 已退出；左右/下键已兜底抬起，共处理 5 帧")
+    finally:
+        run_logging.shutdown_logging()
+    ok_lines = open(session2["paths"]["daily"],
+                    encoding="utf-8").read().splitlines()
+    check("webui classify_release 对新日志仍能识别成功",
+          classify_release(ok_lines) is True, ok_lines[-3:])
+
+
+def test_preflight_static():
+    print("\n【51】启动自检 static：模型/拓扑/窗口/DPI/后端/配置/依赖矩阵")
+    import json
+    import tempfile
+    from src import preflight
+
+    class _Pre:
+        def __init__(self, mode="auto", ready=True, detail=""):
+            self.mode = mode
+            self.ready = ready
+            self.detail = detail
+
+    root = tempfile.mkdtemp(prefix="auto_pre_")
+    model = os.path.join(root, "best.pt")
+    with open(model, "wb") as fh:
+        fh.write(b"fake-model")
+    topo_dir = os.path.join(root, "topos")
+    os.makedirs(topo_dir)
+    _write_two_topologies(topo_dir)
+    good = dict(root=root, model_path=model, topology_dir=topo_dir,
+                window_rect={"width": 1366, "height": 768}, dpi=96,
+                input_precheck=_Pre(), config_report={"errors": [],
+                                                      "warnings": []},
+                query_env=False)
+    report = preflight.static(**good)
+    check("全部满足时自检 OK", report.status == "OK", report.lines())
+
+    missing = dict(good, model_path=os.path.join(root, "missing.pt"))
+    check("模型缺失 → FAIL",
+          preflight.static(**missing).status == "FAIL")
+    empty = os.path.join(root, "empty.pt")
+    open(empty, "wb").close()
+    check("模型为空文件 → FAIL",
+          preflight.static(**dict(good, model_path=empty)).has_fail)
+
+    bad_dir = os.path.join(root, "bad_topo")
+    os.makedirs(bad_dir)
+    with open(os.path.join(bad_dir, "broken.json"), "w",
+              encoding="utf-8") as fh:
+        fh.write("{not json")
+    with open(os.path.join(bad_dir, "foreign.json"), "w",
+              encoding="utf-8") as fh:
+        json.dump({"name": "0", "footholds": [{"x1": 0, "y1": 1}]}, fh)
+    bad_report = preflight.static(**dict(good, topology_dir=bad_dir))
+    check("损坏/外部 JSON 逐个 load 后 → FAIL",
+          bad_report.has_fail
+          and any("broken.json" in line for line in bad_report.fail_lines()),
+          bad_report.fail_lines())
+
+    fp_dir = os.path.join(root, "fp_only_broken")
+    os.makedirs(fp_dir)
+    _write_two_topologies(fp_dir)
+    with open(os.path.join(fp_dir, "one.fp.json"), "w",
+              encoding="utf-8") as fh:
+        fh.write("{broken fp")
+    check("*.fp.json 指纹文件不参与拓扑校验",
+          preflight.static(**dict(good, topology_dir=fp_dir)).status == "OK")
+
+    size_report = preflight.static(
+        **dict(good, window_rect={"width": 1920, "height": 1080}))
+    check("客户区不是 1366×768 → FAIL",
+          size_report.has_fail
+          and any("客户区尺寸" in line for line in size_report.fail_lines()))
+    dpi_report = preflight.static(**dict(good, dpi=120))
+    check("DPI 不是 96 → FAIL",
+          dpi_report.has_fail
+          and any("系统 DPI" in line for line in dpi_report.fail_lines()))
+    unknown_env = preflight.static(
+        **dict(good, window_rect=None, dpi=None, query_env=False))
+    check("读不到窗口/DPI 时只告警（非 Windows 不误杀）",
+          not unknown_env.has_fail and unknown_env.has_warn,
+          unknown_env.lines())
+    strict_report = preflight.static(
+        **dict(good, window_rect=None, dpi=None, query_env=False, strict=True))
+    check("strict=True 时 WARN 升级为 FAIL",
+          strict_report.status == "FAIL", strict_report.lines())
+
+    fallback = preflight.static(
+        **dict(good, input_precheck=_Pre("auto", False, "驱动未安装")))
+    check("非 dry-run 将回退 SendInput → FAIL",
+          fallback.has_fail
+          and any("按键后端" in line for line in fallback.fail_lines()))
+    check("dry-run 不因后端未就绪而 FAIL",
+          preflight.static(**dict(
+              good, dry_run=True,
+              input_precheck=_Pre("auto", False))).status == "OK")
+    check("显式 sendinput 不算回退",
+          preflight.static(**dict(
+              good, input_precheck=_Pre("sendinput", False))).status == "OK")
+    cfg_report = preflight.static(
+        **dict(good, config_report={"errors": ["BAD_KEY 超出范围"],
+                                    "warnings": []}))
+    check("消费 apply_custom_config 的 errors → FAIL",
+          cfg_report.has_fail
+          and any("BAD_KEY" in line for line in cfg_report.fail_lines()))
+    check("没有配置报告 → WARN（不另写一套校验）",
+          preflight.static(**dict(good, config_report=None)).has_warn)
+
+    # 依赖矩阵（只测纯判定函数，不改其它全局配置）
+    keys = ("LOW_HP_FALLBACK_ENABLED", "LOW_HP_FALLBACK_ACTION",
+            "CHANNEL_ACTION_ENABLED", "KEY_CHANNEL_SELECT", "KEY_TOWN_SCROLL",
+            "LOGIN_GUARD_ENABLED", "LOGIN_GUARD_ROI",
+            "LOGIN_GUARD_TEMPLATE_PATH", "DASH_ENABLED", "KEY_DASH")
+    snapshot = {key: getattr(cfg, key) for key in keys}
+
+    def reset_cfg():
+        for key, value in snapshot.items():
+            setattr(cfg, key, value)
+
+    def dep_report():
+        rep = preflight.Report()
+        preflight._check_dependencies(rep)
+        return rep
+
+    try:
+        reset_cfg()
+        base = dep_report()
+        check("默认全关：键位占位为空不告警",
+              not base.has_fail
+              and any("键位:换线/回城" in line and line.startswith("OK")
+                      for line in base.lines()), base.lines())
+
+        reset_cfg()
+        cfg.LOW_HP_FALLBACK_ENABLED = True
+        cfg.LOW_HP_FALLBACK_ACTION = "town"
+        cfg.CHANNEL_ACTION_ENABLED = False
+        rep = dep_report()
+        check("低血兜底=town 但换线关闭 → FAIL",
+              rep.has_fail
+              and any("依赖:低血兜底" in line for line in rep.fail_lines()))
+
+        reset_cfg()
+        cfg.LOGIN_GUARD_ENABLED = True
+        cfg.LOGIN_GUARD_ROI = None
+        cfg.LOGIN_GUARD_TEMPLATE_PATH = ""
+        rep = dep_report()
+        check("登录守护开启但 ROI/模板都空 → FAIL",
+              rep.has_fail
+              and any("依赖:登录守护" in line for line in rep.fail_lines()))
+
+        reset_cfg()
+        cfg.CHANNEL_ACTION_ENABLED = True
+        cfg.KEY_CHANNEL_SELECT = ""
+        rep = dep_report()
+        check("换线开启但 KEY_CHANNEL_SELECT 为空 → FAIL",
+              rep.has_fail
+              and any("键位:换线" in line for line in rep.fail_lines()))
+
+        reset_cfg()
+        cfg.CHANNEL_ACTION_ENABLED = True
+        cfg.KEY_CHANNEL_SELECT = "x"
+        cfg.KEY_TOWN_SCROLL = ""
+        cfg.LOW_HP_FALLBACK_ENABLED = True
+        cfg.LOW_HP_FALLBACK_ACTION = "town"
+        rep = dep_report()
+        check("回城键位为空且低血兜底要回城 → FAIL",
+              rep.has_fail
+              and any("键位:回城" in line for line in rep.fail_lines()))
+
+        reset_cfg()
+        cfg.CHANNEL_ACTION_ENABLED = True
+        cfg.KEY_CHANNEL_SELECT = "x"
+        cfg.KEY_TOWN_SCROLL = "y"
+        rep = dep_report()
+        check("换线/回城键位都填好 → 依赖项全 OK", not rep.has_fail,
+              rep.lines())
+    finally:
+        reset_cfg()
+
+
+def test_preflight_after_model():
+    print("\n【52】启动自检 after_model：类别/兜底 ID/预热，strict 与 skip 语义")
+
+    class _Det:
+        def __init__(self, names=None, player_ids=None, monster_ids=None,
+                     ladder_ids=None, warm_ms=45.0):
+            self.names = {"0": "Player", "1": "Mushroom", "2": "Ladder"} \
+                if names is None else names
+            self.player_ids = {0} if player_ids is None else player_ids
+            self.monster_ids = {1} if monster_ids is None else monster_ids
+            self.ladder_ids = {2} if ladder_ids is None else ladder_ids
+            self.warm_ms = warm_ms
+            self.warm_calls = 0
+
+        def warmup(self):
+            self.warm_calls += 1
+            return self.warm_ms
+
+    det = _Det()
+    report = preflight_after_model_call(det)
+    check("类别解析非空 + 预热正常 → OK",
+          report.status == "OK" and det.warm_calls == 1, report.lines())
+    check("预热耗时回传给调用方", report.warm_ms == 45.0,
+          repr(report.warm_ms))
+
+    bad = _Det(player_ids=set())
+    report = preflight_after_model_call(bad)
+    check("Player 类别解析为空 → FAIL", report.has_fail, report.lines())
+
+    fallback = _Det(names={}, player_ids={4}, monster_ids={2},
+                    ladder_ids=set())
+    report = preflight_after_model_call(fallback)
+    check("使用兜底 ID → WARN", report.has_warn and not report.has_fail,
+          report.lines())
+
+    slow = _Det(warm_ms=700.0)
+    report = preflight_after_model_call(slow)
+    check("预热 >500ms → WARN", report.has_warn, report.lines())
+    report = preflight_after_model_call(slow, strict=True)
+    check("strict=True 时预热超时升级为 FAIL", report.has_fail, report.lines())
+    failed_warm = _Det(warm_ms=-1.0)
+    report = preflight_after_model_call(failed_warm)
+    check("预热失败（负值）→ WARN", report.has_warn, report.lines())
+
+    # skip：main 用 outcome() 决定是否拒绝启动，这里有 FAIL 但允许继续
+    hard = _Det(player_ids=set())
+    report = preflight_after_model_call(hard)
+    gate = preflight_outcome(report)
+    check("有 FAIL 时默认拒绝启动", gate["blocked"] is True)
+    gate = preflight_outcome(report, skip=True)
+    check("--skip-preflight 时不再拒绝且保留 FAIL 原文",
+          gate["blocked"] is False and gate["fail_lines"])
+
+
+def preflight_after_model_call(detector, strict=False):
+    """统一口径：测试与 main 都检查 cfg.PREFLIGHT_STRICT，这里显式传值。"""
+    from src import preflight
+    return preflight.after_model(detector, strict=strict)
+
+
+def preflight_outcome(report, skip=False):
+    from src import preflight
+    return preflight.outcome(report, skip=skip)
+
+
+def test_skip_preflight_flag():
+    print("\n【53】--skip-preflight 参数存在且 event 字段可承载跳过记录")
+    args = build_arg_parser().parse_args(["--skip-preflight"])
+    check("命令行接受 --skip-preflight", bool(args.skip_preflight))
+    default = build_arg_parser().parse_args([])
+    check("默认不跳过自检", default.skip_preflight is False)
+    from src.run_logging import format_event
+    line = format_event("abcd1234", 9, {
+        "event": "preflight_skipped", "result": "skip",
+        "err": "FAIL 模型文件：不存在", "msg": "--skip-preflight"})
+    check("preflight_skipped 事件单行可解析",
+          "event=preflight_skipped" in line and "\n" not in line, line)
+    check("preflight_skipped 字段顺序不变",
+          line.index("lvl=EVENT") < line.index("seq=9")
+          < line.index("event=preflight_skipped")
+          < line.index('msg="--skip-preflight"'), line)
+
+
 def main():
     test_parse_excludes_player()
     test_select_player()
@@ -3541,6 +4151,13 @@ def main():
     test_map_switch_integration()
     test_map_switch_no_topology()
     test_foreign_map_json_rejected()
+    test_apply_topology_signature()
+    test_hotkey_failure_visible()
+    test_event_format()
+    test_run_logging_channels()
+    test_preflight_static()
+    test_preflight_after_model()
+    test_skip_preflight_flag()
     print("-" * 60)
     print(f"通过 {PASS}，失败 {FAIL}，跳过 {SKIP}，待验证 {PENDING}")
     return 0 if FAIL == 0 else 1

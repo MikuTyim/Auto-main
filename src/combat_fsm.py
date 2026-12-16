@@ -209,6 +209,8 @@ class CombatFSM:
         self._blocked_goals = {}      # 受阻目标平台 -> 暂时避让到期
         self._replan_at = 0.0
         self._ladder_fail_count = 0   # 爬梯/换台累计失败次数（看门狗输入）
+        # 最近一次卡死脱困的现场（事件日志用；None=本次运行还没触发过）
+        self.last_stuck = None
         self._landing_until = float("-inf")   # 换层落地缓冲截止
         self._patrol_pause_until = 0.0        # 巡逻折返停顿截止
         self._buff_plan = None                # Buff 前摇计划 (key, 到点时刻)
@@ -973,6 +975,8 @@ class CombatFSM:
         if info.get("severity") == "pause":
             self._self_pause_until = now + float(cfg.STUCK_PAUSE_SEC)
             self.state = "stuck_pause"
+            info["action"] = "pause"
+            self.last_stuck = dict(info)
             return self._say(
                 f"卡死脱困连续无效（{info.get('reason', '')}），"
                 f"安全暂停 {float(cfg.STUCK_PAUSE_SEC):.0f}s")
@@ -983,6 +987,8 @@ class CombatFSM:
         self._ladder_fail_count = 0
         self._idle_since = now
         self.state = "stuck_escape"
+        info["action"] = "reverse_move" + ("+jump" if jumped else "")
+        self.last_stuck = dict(info)
         return self._say(
             f"卡死自愈：{info.get('reason', '')}，反向微移"
             f"{' + 小跳' if jumped else ''}，已重算路径")
