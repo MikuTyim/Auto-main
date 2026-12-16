@@ -35,6 +35,16 @@ CLASS_PLAYER = 4
 CLASS_MONSTER = [2, 3, 5, 6, 7]
 CLASS_LADDER = 1
 
+# ----- 输入后端 -----
+# auto: 优先 Interception（驱动层注入，游戏识别为真实键盘），不可用回退 SendInput；
+# interception: 强制用 Interception（失败仍回退，但启动日志会明确报错）；
+# sendinput: 只用 pydirectinput/pyautogui（原来的行为）。
+INPUT_BACKEND = "auto"
+# Interception 库目录（相对项目根目录），按 Python 位数自动选 x64/x86 子目录。
+# 驱动安装：管理员运行 "vendor\interception\command line installer\install-interception.exe" /install，
+# 安装后必须重启；日常运行按键不需要管理员权限。
+INTERCEPTION_LIB_DIR = r"vendor\interception\library"
+
 # ----- 游戏键位 -----
 KEY_LEFT = "left"
 KEY_RIGHT = "right"

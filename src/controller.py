@@ -18,6 +18,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import random
 import time
@@ -40,6 +41,9 @@ from .config import (
     JUMP_HORIZONTAL_MAX, KEY_ATTACK, KEY_HEAL, KEY_JUMP, KEY_LEFT, KEY_MP,
     KEY_RIGHT, MOVE_DEADZONE, MP_THRESHOLD, POTION_MIN_VALID,
 )
+from .keyboard_backend import create_backend
+
+logger = logging.getLogger("auto-maple.controller")
 
 
 def _log(msg):
@@ -87,7 +91,11 @@ class GameController:
         self.held_dir = None          # 'left' / 'right' / None
         self.last_hp_percent = 1.0
         self.last_mp_percent = 1.0
-        self.backend = _INPUT_BACKEND
+        # 默认 Interception，不可用时自动回退 SendInput；原因留在 backend_reason
+        self.keyboard = create_backend()
+        self.backend = self.keyboard.name
+        self.backend_reason = self.keyboard.reason
+        self._last_key_error = ""
         self._last_action = "等待中"
         # 非阻塞按键：key -> 该松开的时刻；由 tick() 统一收尾
         self._pending_up = {}
@@ -100,21 +108,25 @@ class GameController:
         return float(self.clock())
 
     # ── 底层按键 ─────────────────────────────────────────────────────
+    def _report_key_error(self, action, key, exc):
+        """按键失败必须可见：日志 + 界面状态，重复报错只打一次。"""
+        msg = f"{action}({key}) 失败[{self.backend}]: {exc}"
+        if msg != self._last_key_error:
+            self._last_key_error = msg
+            logger.warning("⌨️ %s", msg)
+        self._last_action = f"按键失败（{self.backend}）"
+
     def _key_down(self, key):
-        if _input is None:
-            return
         try:
-            _input.keyDown(key)
+            self.keyboard.key_down(key)
         except Exception as e:                                   # noqa: BLE001
-            _log(f"⚠️ keyDown({key}) 失败: {e}")
+            self._report_key_error("keyDown", key, e)
 
     def _key_up(self, key):
-        if _input is None:
-            return
         try:
-            _input.keyUp(key)
+            self.keyboard.key_up(key)
         except Exception as e:                                   # noqa: BLE001
-            _log(f"⚠️ keyUp({key}) 失败: {e}")
+            self._report_key_error("keyUp", key, e)
 
     def _press(self, key):
         """按一下：立即按下，tick() 到点松开（保持时间带抖动）。
@@ -164,7 +176,13 @@ class GameController:
             self._key_up(key)
         self._cancel_down_jump()
         self.set_direction(None)
-        self._last_action = "已停止（按键已释放）"
+        try:
+            self.keyboard.release_all()
+            self._last_action = "已停止（按键已释放）"
+        except Exception as e:                                   # noqa: BLE001
+            # 这里不能吞：方向键卡住会让角色一直跑，必须让人看到
+            self._last_action = "已停止，但按键释放失败（见日志）"
+            logger.critical("⌨️ 释放全部按键失败（%s）: %s", self.backend, e)
 
     # ── 兼容旧接口（非阻塞版）───────────────────────────────────────
     def move_toward_target(self, player_pos, target_pos):
