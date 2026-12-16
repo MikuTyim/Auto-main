@@ -293,7 +293,9 @@ OVERRIDE_HTTP_URL = ""            # http 源：返回 {"in_minigame": true} 的�
 OVERRIDE_TCP_HOST = "127.0.0.1"   # tcp 源
 OVERRIDE_TCP_PORT = 8765
 OVERRIDE_HTTP_TIMEOUT = 0.4       # 单次网络读取超时，别把主循环卡住
-OVERRIDE_POLL_INTERVAL_SEC = 0.5  # 轮询间隔
+# [保留项] 当前 OverrideBridge 由主循环每帧调用 update() 轮询，尚未按该间隔节流；
+# 改这个值目前不会生效，留作后续做“按间隔轮询”的配置位。
+OVERRIDE_POLL_INTERVAL_SEC = 0.5  # 预留：轮询间隔
 OVERRIDE_TIMEOUT_SEC = 90.0       # 已在接管中但信号失联多久算异常
 OVERRIDE_STALE_ACTION = "pause"   # pause=保持安全暂停（默认）；resume=当作结束恢复挂机
 OVERRIDE_IDLE_SLEEP_SEC = 0.15    # 接管期间每帧休眠，降低空转 CPU
