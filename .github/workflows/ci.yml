@@ -112,35 +112,44 @@ jobs:
 
       - name: 运行离线自检（逐批统计 通过 / 失败 / 跳过）
         run: |
+          # GitHub Actions 默认拿 `bash -e` 执行 run 块：第一批非零退出就会整步中止，
+          # 汇总表只剩表头、artifact 里只有一个日志。这里先关掉 -e，每批单独捕退出码跑完，
+          # 最后再按「有任一非零」统一判定失败。
+          set +e
           set -uo pipefail
           mkdir -p ci-logs
           summary="$GITHUB_STEP_SUMMARY"
           {
             echo "## 离线自检结果（ubuntu-latest · Python $PYTHON_VERSION）"
             echo
-            echo "| 批次 | 结论 | 通过 | 失败 | 跳过 | 待验证 | 耗时 |"
-            echo "| --- | --- | ---: | ---: | ---: | ---: | ---: |"
+            echo "| 批次 | 结论 | 通过 | 失败 | 跳过 | 待验证 | 耗时 | 退出码 |"
+            echo "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |"
           } >> "$summary"
 
           overall=0
+          failed_batches=0
+          failed_names=""
           total_pass=0; total_fail=0; total_skip=0; total_pending=0; batches=0
 
           for script in tools/verify_*.py; do
             name="$(basename "$script" .py)"
             if [ "$name" = "verify_webui_panel" ]; then
               echo "HANDOFF $name：由 webui-panel 独立任务执行（Playwright/Chromium）"
-              echo "| $name | 独立任务 | - | - | - | - | - |" >> "$summary"
+              echo "| $name | 独立任务 | - | - | - | - | - | - |" >> "$summary"
               continue
             fi
             if [ -n "${SKIP_SCRIPTS// /}" ] && [[ " ${SKIP_SCRIPTS} " == *" ${name} "* ]]; then
               echo "SKIP $name：Windows 真机 / 驱动 / GPU 专属，本 runner 不适用"
-              echo "| $name | 跳过 | - | - | - | - | - |" >> "$summary"
+              echo "| $name | 跳过 | - | - | - | - | - | - |" >> "$summary"
               total_skip=$((total_skip + 1))
               continue
             fi
+
             batches=$((batches + 1))
             log="ci-logs/${name}.log"
             start=$(date +%s)
+            # 每批单独 set +e：退出码必须自己接住，不能让 -e 或后续 sed/grep 影响判定
+            set +e
             python -m "tools.${name}" > "$log" 2>&1
             code=$?
             secs=$(( $(date +%s) - start ))
@@ -153,27 +162,37 @@ jobs:
             total_skip=$((total_skip + s)); total_pending=$((total_pending + d))
             if [ "$code" -eq 0 ] && [ "$f" -eq 0 ]; then
               verdict="通过"
-              echo "OK   $name：通过 $p，失败 $f，跳过 $s，待验证 $d（${secs}s）"
+              echo "OK   $name：通过 $p，失败 $f，跳过 $s，待验证 $d（${secs}s，exit=$code）"
             else
               verdict="失败"
               overall=1
+              failed_batches=$((failed_batches + 1))
+              failed_names="${failed_names}${name} "
               echo "FAIL $name：通过 $p，失败 $f，跳过 $s，待验证 $d（${secs}s，exit=$code）"
+              echo "::error title=${name}（exit=$code）::本批次失败，完整输出见 artifact ci-logs/${name}.log，下方为末尾 40 行"
               grep -E '\[FAIL\]' "$log" | head -20 | while IFS= read -r bad; do
                 echo "::error title=${name}::${bad}"
               done
               echo "----- ${name} 输出末尾 40 行 -----"
               tail -40 "$log"
+              echo "----- ${name} 末尾结束 -----"
             fi
-            echo "| $name | $verdict | $p | $f | $s | $d | ${secs}s |" >> "$summary"
+            echo "| $name | $verdict | $p | $f | $s | $d | ${secs}s | $code |" >> "$summary"
           done
 
           if [ "$overall" -eq 0 ]; then
-            echo "| **合计（$batches 批）** | **通过** | **$total_pass** | **$total_fail** | **$total_skip** | **$total_pending** | - |" >> "$summary"
+            echo "| **合计（$batches 批）** | **通过** | **$total_pass** | **$total_fail** | **$total_skip** | **$total_pending** | - | 0 |" >> "$summary"
             echo "全部 $batches 批离线自检通过：通过 $total_pass，失败 $total_fail，跳过 $total_skip，待验证 $total_pending"
           else
-            echo "| **合计（$batches 批）** | **失败** | **$total_pass** | **$total_fail** | **$total_skip** | **$total_pending** | - |" >> "$summary"
-            echo "离线自检失败：通过 $total_pass，失败 $total_fail，跳过 $total_skip，待验证 $total_pending"
+            echo "| **合计（$batches 批）** | **失败 $failed_batches 批** | **$total_pass** | **$total_fail** | **$total_skip** | **$total_pending** | - | 非零 |" >> "$summary"
+            echo "" >> "$summary"
+            echo "失败批次：${failed_names}" >> "$summary"
+            echo "离线自检失败：$failed_batches/$batches 批非零退出（${failed_names}）；通过 $total_pass，失败 $total_fail，跳过 $total_skip，待验证 $total_pending"
           fi
+
+          echo "----- 写入 step summary 的统计表 -----"
+          grep '^|' "$summary"
+          echo "-------------------------------------"
           exit "$overall"
 
       - name: 上传自检日志

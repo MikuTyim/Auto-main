@@ -18,6 +18,10 @@
 
 为什么指纹不放在每帧主循环：块中位数降采样是纯 Python 遍历（约 6 万像素），
 只在“过图稳定后”触发一次，没必要也不应该每帧跑。
+
+规划层状态（第一步）：每张图的禁用边存在拓扑 JSON 同目录的 nav_state.json，
+由 map_topology.NavStateFile 读完挂到 MapTopology 上；本模块只保证扫描目录时
+不把 nav_state.json 当成一张地图（否则 F6 会轮到它并报“没有 platforms”）。
 """
 
 from __future__ import annotations
@@ -29,7 +33,9 @@ from dataclasses import dataclass, field
 
 from . import config as cfg
 from .line_switch import signature_diff
-from .map_topology import MapTopology, load_topology, parse_topology
+from .map_topology import (
+    MapTopology, load_topology, nav_state_path, parse_topology,
+)
 from .minimap_tracker import minimap_roi_points
 
 FINGERPRINT_SUFFIX = ".fp.json"
@@ -432,9 +438,19 @@ class TopologyManager:
         self.scan()
 
     # ── 索引 ────────────────────────────────────────────────────────
+    def _nav_state_name(self):
+        """sidecar 文件名（小写）：扫描拓扑目录时必须跳过它。
+
+        否则 nav_state.json 会被当成第 N+1 张“地图”，F6 轮到它就报
+        “没有 platforms 字段”，日志里全是假故障。
+        """
+        raw = str(getattr(cfg, "NAV_STATE_FILENAME", "") or "").strip()
+        return (os.path.basename(raw) or "nav_state.json").lower()
+
     def scan(self):
         self.index = {}
         self.errors = []
+        sidecar = self._nav_state_name()
         if not self.directory or not os.path.isdir(self.directory):
             pass
         else:
@@ -448,6 +464,8 @@ class TopologyManager:
                 # <name>.fp.json 是第八阶段的指纹库，不能当成拓扑索引项
                 if not lower.endswith(".json") or lower.endswith(
                         FINGERPRINT_SUFFIX):
+                    continue
+                if lower == sidecar:
                     continue
                 stem = os.path.splitext(name)[0]
                 self.index[stem] = os.path.join(self.directory, name)
@@ -481,6 +499,20 @@ class TopologyManager:
                 f"（{self.fingerprint_dir}）")
 
     # ── 加载 ────────────────────────────────────────────────────────
+    def nav_state_path(self, name=None):
+        """某张图（默认当前图）的导航状态 sidecar 路径；无对应文件返回 ""。
+
+        规划层的禁用边存在拓扑 JSON 同目录的 nav_state.json（不写回地图 JSON），
+        这里只负责把路径算出来，读写在 map_topology.NavStateFile 里。
+        """
+        key = str(name if name is not None else self.current or "").strip()
+        path = self.index.get(key)
+        if path is None and key and os.path.isfile(key):
+            path = key
+        if not path:
+            return ""
+        return nav_state_path(path)
+
     def load(self, name):
         """按名字加载；名字为空返回 None。损坏 JSON 记错误并返回 None。"""
         name = str(name or "").strip()
@@ -495,6 +527,12 @@ class TopologyManager:
                 self.errors.append(f"拓扑目录里没有 {name!r}")
                 return None
         topo = load_topology(path=path)
+        if getattr(topo, "sample", False):
+            # 示例/模板的坐标全是编的，激活它去挂机会直接走掉平台。
+            self.errors.append(
+                f"{name}: 这是示例拓扑（sample=true），不可用于挂机；"
+                f"请复制成自己的地图名并重新标定")
+            return None
         if not topo.active:
             # 常见情况：目录里混进了别的项目的地图 JSON（没有 platforms 字段）。
             # parse_topology 对“没有 platforms”不会产出 error，这里补一句人话，
@@ -505,27 +543,44 @@ class TopologyManager:
         self.current = name
         return topo
 
+    def _load_first_usable(self):
+        """目录里第一个真正可用的拓扑（跳过示例/损坏/外部 JSON）。"""
+        for name in self.names:
+            topo = self.load(name)
+            if topo is not None:
+                return topo, name
+        return None, ""
+
     def reload(self):
-        """重新扫目录并重载当前地图；返回 (topology|None, message)。"""
+        """重新扫目录并重载当前地图；返回 (topology|None, message)。
+
+        previous 为空（首次加载）时挑第一个可用拓扑；previous 已从目录消失时
+        不再兜底 names[0]——旧行为会把示例/外部 JSON 静默当成本图，F5 一按就
+        用错拓扑挂机。这时返回 None，让调用方提示用户按 F6 显式选择。
+        """
         previous = self.current
         self.scan()
         if previous and previous in self.index:
             topo = self.load(previous)
             return topo, (f"重载 {previous}" if topo else f"{previous} 重载失败")
-        if self.names:
-            topo = self.load(self.names[0])
-            if topo is None:
-                # 目录里全是别项目的 JSON（没有 platforms）时别报“改载成功”
-                return None, f"{self.names[0]} 加载失败（目录里没有合法拓扑？）"
-            return topo, f"原拓扑已消失，改载 {self.names[0]}"
-        return None, "拓扑目录为空或不存在"
+        if previous:
+            return None, (f"原拓扑 {previous} 已不在拓扑目录，未自动改载其它图；"
+                          f"请按 F6 显式选择")
+        topo, name = self._load_first_usable()
+        if topo is None:
+            return None, "拓扑目录里没有可用拓扑（示例/损坏/外部 JSON 都会被跳过）"
+        return topo, f"首次加载 {name}"
 
     def switch_next(self):
         name = self.next_name()
         if not name:
             return None, "没有可切换的拓扑"
         topo = self.load(name)
-        return topo, (f"切换到 {name}" if topo else f"{name} 加载失败")
+        if topo is not None:
+            return topo, f"切换到 {name}"
+        # 失败原因（示例/损坏/坐标系不符）要直接带给 F6，不能只说“加载失败”
+        reason = self.errors[-1] if self.errors else "未知原因"
+        return None, f"{name} 加载失败：{reason}"
 
     # ── 过图识图（第八阶段）──────────────────────────────────────────
     def recognize(self, frame, ocr=None, roi=None, size=None):
@@ -607,4 +662,4 @@ def topology_from_dict(data, source="inline"):
 __all__ = ["TopologyManager", "MapTopology", "MapRecognition",
            "MapSwitchWatcher", "fingerprint_path", "fingerprint_similarity",
            "load_fingerprints", "map_name_ocr_stub", "minimap_fingerprint",
-           "save_fingerprint", "topology_from_dict"]
+           "nav_state_path", "save_fingerprint", "topology_from_dict"]

@@ -3,12 +3,13 @@
 
 职责边界：
   · 只做“看检测结果 → 决定按键”的决策，不截图、不推理、不阻塞睡眠；
-  · 玩家由 main 的 _update_player/select_player 负责，这里只消费 monsters/ladders；
+  · 玩家由 main 的 _update_player/select_player 负责，这里只消费 monsters（ladders 形参仅为兼容 main 透传，第二步起不参与决策）；
   · 所有按键都走 GameController，冷却/抖动/保持时长也由控制器统一实现；
   · 所有时限都吃外部传入的 now（默认 time.time），方便离线自检用假时钟测边界。
 
 本模块解决的问题：
-  · 视野内长时间无怪时左右巡逻，并按概率尝试爬梯换层（Ladder 由 detector 单独暴露）；
+  · 视野内长时间无怪时左右巡逻；换层入口只走拓扑 ladder 边的 x 坐标 + 抓梯键，
+    frame.ladders（YOLO 梯子框）只用于可视化，不再参与决策；
   · 同一只怪打太久 / 想走却走不动 → 临时拉黑该坐标 + 跳跃脱困，黑名单到期自动恢复；
   · ALLOW_BELOW_LAYER_TARGET=True 时，对下方目标走“按住下 + 点跳”的安全下跳时序；
   · Buff 按各自冷却补放、拾取只在无目标或攻击间隙触发、群攻阈值按周边半径统计。
@@ -16,6 +17,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import random
 import time
@@ -26,8 +28,12 @@ from .controller import humanize_pm
 from .dash import DashSkill
 from .map_topology import load_topology
 from .monster_state import count_platform_alive, platform_band
+from .motion_control import MotionControl
+from .step_executor import StepExecutor
 from .stuck_watchdog import StuckWatchdog
 from .utils import select_nearest_monster
+
+logger = logging.getLogger("auto-maple.fsm")
 
 
 def _center(obj):
@@ -144,7 +150,8 @@ class BuffScheduler:
 class CombatFSM:
     """战斗/巡逻闭环。update() 每帧调用一次，返回给 UI 显示的动作文本。"""
 
-    def __init__(self, controller, clock=None, rng=None):
+    def __init__(self, controller, clock=None, rng=None, pose=None,
+                 resolver=None):
         self.controller = controller
         self.clock = clock or time.time
         if clock is not None:
@@ -178,7 +185,10 @@ class CombatFSM:
 
         # 第三阶段：平台与换台
         self.platform_alive = 0
-        self.path_cache_clears = 0    # 仓库无 path cache：显式空实现计数
+        # 路径缓存清空总次数；分类计数见 path_cache_breaks（正常规划/受阻/超时/卡死）
+        self.path_cache_clears = 0
+        self.path_cache_breaks = {"plan": 0, "blocked": 0, "timeout": 0,
+                                  "stuck": 0}
         self._full_since = None       # 本平台满怪开始计时的时刻
         self._avoid_until = {}        # platform_id -> 避让到期时间
         self._switch_until = 0.0      # 本次换台动作的截止时间
@@ -209,6 +219,8 @@ class CombatFSM:
         self._blocked_goals = {}      # 受阻目标平台 -> 暂时避让到期
         self._replan_at = 0.0
         self._ladder_fail_count = 0   # 爬梯/换台累计失败次数（看门狗输入）
+        # node_for 未命中的一次性告警已覆盖的 layer key（避免每帧刷屏）
+        self._node_miss_warned = set()
         # 最近一次卡死脱困的现场（事件日志用；None=本次运行还没触发过）
         self.last_stuck = None
         self._landing_until = float("-inf")   # 换层落地缓冲截止
@@ -219,12 +231,26 @@ class CombatFSM:
         # 安全暂停截止；用 -inf 而不是 0，假时钟从 0/负数起步时不会误判“暂停中”
         self._self_pause_until = float("-inf")
 
+        # 第一步闭环：局部运动控制 + 非阻塞步骤执行器。
+        # 默认（NAV_STEP_EXECUTOR_ENABLED=False）不参与决策，构造本身零按键。
+        self._motion = MotionControl(controller, clock=self.clock)
+        self._step_executor = StepExecutor(self._motion, clock=self.clock)
+        self.last_receipt = None      # 最近一次步骤回执（成功/失败，事件日志用）
+        self._failopen_warned = set()  # 出边全禁用 fail-open 告警去重（层+平台）
+
+        # 状态估计消费点：默认不注入（None），band() 仍走 LayerResolver。
+        self.pose = pose              # PoseEstimator | None
+        self._resolver = resolver     # LayerResolver | None（None 时按需创建）
+
     # ── 对外主入口 ──────────────────────────────────────────────────
     def update(self, player, monsters, ladders=(), now=None, frame_width=0,
                allow_switch=True, layer_band=None, layer_source="screen",
                minimap_point=None, minimap_valid=False, stuck_enabled=True):
         now = self.clock() if now is None else float(now)
         monsters = list(monsters or ())
+        # ladders 仍按原签名接收（main 直接透传 frame.ladders），但第二步起不参与
+        # 任何决策：换层只认拓扑 ladder 边的 x。模型没有梯子类时这里恒为空，
+        # 属于正常状态，不能因此少走巡逻/换台分支。
         ladders = list(ladders or ())
         self.layer_band = None if layer_band is None else int(layer_band)
         self.layer_source = str(layer_source or "screen")
@@ -269,10 +295,13 @@ class CombatFSM:
         self.steady = self._update_steady(now, player)
         self._update_bounds(player)
 
-        # 看门狗：小地图几乎无位移 / 爬梯连续失败 → 抬键 + 轻量脱困 + 重算路径
+        # 看门狗：小地图几乎无位移 / 爬梯连续失败 → 抬键 + 轻量脱困 + 重算路径。
+        # 有目标且在停止半径内（或刚出过手）时，小地图黄点不动是“站桩输出”的
+        # 正常现象，不能记成卡死——否则每 5.5s 就会反向微移一次、最后安全暂停。
         stuck = self.watchdog.update(
             now, minimap_point if minimap_valid else None,
-            enabled=stuck_enabled, ladder_failures=self._ladder_fail_count)
+            enabled=stuck_enabled, ladder_failures=self._ladder_fail_count,
+            engaged=self._in_combat_window(now))
         if stuck["stuck"]:
             return self._on_stuck(now, stuck)
 
@@ -357,6 +386,24 @@ class CombatFSM:
             action = f"{action} | {buff_text}"
         return self._say(action)
 
+    def _in_combat_window(self, now):
+        """当前是否在“站桩输出”：有目标且已进入停止半径，或刚出过手。
+
+        只看上一帧的 target/target_dist 与控制器攻击时间戳，不额外保存状态：
+        看门狗在选目标之前就要跑（不然目标消失的第一帧还会按旧目标豁免）。
+        """
+        if (self.target is not None and self.target_dist is not None
+                and self.target_dist <= float(cfg.ATTACK_STOP_RADIUS)):
+            return True
+        last = getattr(self.controller, "last_attack_time", None)
+        if last is None:
+            return False
+        try:
+            return (float(now) - float(last)) <= float(
+                cfg.STUCK_ENGAGED_ATTACK_SEC)
+        except Exception:                                        # noqa: BLE001
+            return False
+
     # ── 外部暂停（异常/路人保护）──────────────────────────────────────
     def suspend(self, now=None, reason="暂停", clear_direction=True):
         """立刻松方向并冻结战斗决策，不推进巡逻/拉黑计时。
@@ -437,22 +484,44 @@ class CombatFSM:
         self.target_dist = None
         return self._say("接管结束，恢复挂机")
 
-    def reset_after_map_change(self, now=None, topology=None):
+    def reset_after_map_change(self, now=None, topology=None, resolver=None):
         """换线/回城/换图后的统一重置：重载拓扑、清路径与瞬态计时。
 
         地图变了以后旧拓扑的 y_band/x 全都不再成立，必须清掉路径缓存并让
         巡逻从“无怪待机”重新计时；看门狗与卡画面基准也一起复位。
+        resolver 传 LayerResolver 时同步 reset()（明瞳接口）：换图后旧的小地图
+        检测态/层 key 全部作废，否则前 0.25s 会拿上一张图的层去选拓扑节点。
         """
         now = self.clock() if now is None else float(now)
         if topology is not None:
             self.topology = topology
-        self._clear_path_cache("换图后重载拓扑")
+        if resolver is not None:
+            self._resolver = resolver
+            try:
+                resolver.reset()
+            except Exception as e:                               # noqa: BLE001
+                logger.warning("换图重置 LayerResolver 失败（继续复位 FSM）: %s", e)
+        if getattr(self, "pose", None) is not None:
+            try:
+                self.pose.reset("换图/换线")
+            except Exception as e:                               # noqa: BLE001
+                logger.warning("换图重置 PoseEstimator 失败（继续复位 FSM）: %s", e)
+        # 旧图的失败惩罚套到新图只会把好路让开：换图/换线必须清空（内存态）。
+        try:
+            self.topology.clear_edge_penalties()
+        except Exception as e:                                   # noqa: BLE001
+            logger.warning("换图清空失败惩罚失败（继续）: %s", e)
+        self._clear_path_cache("换图后重载拓扑", kind="plan")
         self._reset_lock()
         self._reset_patrol()
         self._full_since = None
         self._switch_until = 0.0
         self._switch_from_feet_y = None
         self._switch_from_layer = None
+        # 换台冷却/重规划时刻也必须清零：新图的平台 id/层 key 与旧图无关，
+        # 留着上一张图的冷却会让新图第一个平台被无端挡 20s 不换台。
+        self._switch_cooldown_until = 0.0
+        self._replan_at = 0.0
         self._buff_plan = None
         self._pickup_plan = None
         self._micro_until = 0.0
@@ -462,6 +531,8 @@ class CombatFSM:
         # 否则新图的平台会被上一张图的避让冷却无端挡住（自动切图后尤其明显）。
         self._avoid_until = {}
         self._blocked_goals = {}
+        self._node_miss_warned = set()
+        self._failopen_warned = set()
         self.watchdog.reset()
         self.controller.reset_transients(now)
         self._landing_until = now + humanize_pm(
@@ -662,6 +733,58 @@ class CombatFSM:
             return 0
         return platform_band(feet[1])
 
+    # ── 状态估计消费点（第一步；默认全关，关闭时逐字段等价）──────────
+    def band(self, feet_y):
+        """层 key 的统一入口：PoseEstimator 开启时用它，否则仍走 LayerResolver。
+
+        返回 (band_key, source)，语义与 LayerResolver.band 一致。pose=None 或
+        POSE_ESTIMATOR_ENABLED=False 时完全不碰估计器——主循环目前仍从
+        main 直接喂 layer_band，这里是给后续接线预留的唯一消费点。
+        """
+        pose = getattr(self, "pose", None)
+        if pose is not None and bool(getattr(cfg, "POSE_ESTIMATOR_ENABLED", False)):
+            self._sync_pose_flags()
+            return pose.band(feet_y)
+        resolver = self._layer_resolver()
+        if resolver is not None:
+            return resolver.band(feet_y)
+        band = self.layer_band
+        if band is None:
+            band = None if feet_y is None else platform_band(feet_y)
+        return band, "screen"
+
+    def _layer_resolver(self):
+        """按需创建/返回 LayerResolver；创建失败（缺依赖）时返回 None 走兜底。"""
+        if self._resolver is not None:
+            return self._resolver
+        try:
+            from .minimap_tracker import LayerResolver
+            self._resolver = LayerResolver()
+        except Exception as e:                                   # noqa: BLE001
+            logger.warning("LayerResolver 不可用，band() 回退屏幕带号: %s", e)
+            return None
+        return self._resolver
+
+    def _sync_pose_flags(self):
+        """把 4 个 POSE_* 开关同步到注入的估计器（不注入就什么都不做）。"""
+        pose = getattr(self, "pose", None)
+        if pose is None:
+            return
+        values = {
+            "enabled": bool(getattr(cfg, "POSE_ESTIMATOR_ENABLED", False)),
+            "snap": bool(getattr(cfg, "POSE_SNAP_ENABLED", False)),
+            "vision": bool(getattr(cfg, "POSE_VISION_ENABLED", False)),
+            # 没有单独的“增益”配置键：开关即 1.0，关即 0（完全不做冲量）。
+            "impulse_gain": 1.0 if bool(
+                getattr(cfg, "POSE_IMPULSE_ENABLED", False)) else 0.0,
+        }
+        for name, value in values.items():
+            if hasattr(pose, name):
+                try:
+                    setattr(pose, name, value)
+                except Exception:                                # noqa: BLE001
+                    pass
+
     def _should_start_switch(self, now, player, allow_switch):
         if not cfg.MOB_SWITCH_ENABLED or not allow_switch:
             self._full_since = None
@@ -713,11 +836,28 @@ class CombatFSM:
         feet = _feet(player)
         both_minimap = (self.layer_source == "minimap"
                         and self._switch_from_layer_source == "minimap")
+        # 这一段要去的平台的 y_band；有拓扑时用它判“到了没”，而不是“层变了”。
+        # 层 key 会抖（小地图平滑/跨两层梯子），按“变了”判会把没走完的段 pop 掉。
+        expected_band = self._step_target_band()
         changed = False
-        if (both_minimap and self.layer_band is not None
+        if both_minimap and expected_band is not None:
+            if (self._switch_from_layer is not None
+                    and int(expected_band) == int(self._switch_from_layer)):
+                # 同层相邻平台之间换位（y_band 相同、x 不相交，校验期已保证不重叠）：
+                # 层 key 从头到尾不变，按“层相等”判会在第一帧就把没走的段 pop 掉。
+                # 这种段只能用“走进目标平台的 x 区间”当到达判据。
+                node = self._step_target_node()
+                center = _center(player)
+                changed = (node is not None and self.layer_band is not None
+                           and int(self.layer_band) == int(expected_band)
+                           and center is not None and node.contains_x(center[0]))
+            else:
+                changed = (self.layer_band is not None
+                           and int(self.layer_band) == int(expected_band))
+        elif (both_minimap and self.layer_band is not None
                 and self._switch_from_layer is not None
                 and self.layer_band != self._switch_from_layer):
-            # 小地图层变了：这一层到了。多段路径则继续走下一段。
+            # 没有拓扑/段上没有目标节点时退回旧判据（仍要求小地图层变化）
             changed = True
         elif (not both_minimap and feet is not None
                 and self._switch_from_feet_y is not None
@@ -729,7 +869,10 @@ class CombatFSM:
             self._ladder_fail_count = 0
             self._ladder_settle_until = float("-inf")
             if self._path:
-                self._path.pop(0)
+                arrived = self._path.pop(0)
+                # 回执闭环：这一段真的换层成功 → 惩罚减 1（最低 0）。
+                self._apply_receipt(
+                    self._step_executor.note_arrived(arrived, now))
             if self._path:
                 # 还有下一段：刷新这一段的走位状态与整体超时
                 self._step_until = 0.0
@@ -750,27 +893,62 @@ class CombatFSM:
         if now >= self._switch_until:
             # 换台超时：算一次失败，交给看门狗/下一次规划
             self._ladder_fail_count += 1
-            self._clear_path_cache("换台超时")
+            if self._path:
+                # 回执闭环：整段换台超时 → 当前这一段记一次失败惩罚。
+                self._apply_receipt(
+                    self._step_executor.note_failed(
+                        self._path[0], now, "switch_timeout"))
+            self._clear_path_cache("换台超时", kind="timeout")
             self._switch_until = 0.0
             self._switch_from_feet_y = None
             self._switch_from_layer = None
             return False
         return True
 
+    def _step_target_node(self):
+        """当前这一段路径终点的平台节点；没有路径/拓扑查不到时返回 None。"""
+        if not self._path:
+            return None
+        try:
+            target_id = self._path[0].get("to")
+        except Exception:                                        # noqa: BLE001
+            return None
+        if target_id is None:
+            return None
+        return self.topology.get(target_id)
+
+    def _step_target_band(self):
+        """当前这一段路径终点的 y_band；没有路径/拓扑查不到时返回 None。"""
+        node = self._step_target_node()
+        return None if node is None else int(node.y_band)
+
     # ── 拓扑换台（第五阶段）──────────────────────────────────────────
     def _plan_path(self, now, player):
-        """按拓扑给本次换台规划最短路；无拓扑/不可达时留空，回退纯巡逻换位。"""
+        """按拓扑给本次换台规划最短路；无拓扑/不可达时留空，回退纯巡逻换位。
+
+        候选目标按 choose_goal 的 (层差, platform_id) 顺序依次试，取第一个
+        plan() 非空的——最近平台恰好不可达时不会直接放弃整次换台。
+        """
         self._reset_path()
         if not self.topology.active:
             return False
         feet = _feet(player)
+        center = _center(player)
+        px = center[0] if center is not None else None
         node = self.topology.node_for(
-            self.layer_band, feet[1] if feet is not None else None)
+            self.layer_band, feet[1] if feet is not None else None, x=px)
         if node is None:
+            self._warn_node_miss(px)
             return False
         goal = self.topology.choose_goal(
-            node.platform_id, self._avoid_until, now, self._blocked_goals)
+            node.platform_id, self._avoid_until, now, self._blocked_goals,
+            planner=lambda cand: bool(
+                self.topology.plan(node.platform_id, cand.platform_id)))
         if goal is None:
+            # 不是“没有候选”，就是“所有候选都 plan 不出来”。若本节点所有
+            # 可执行出边都被人工禁用，属于配置把路全堵死：必须明确告警并
+            # fail-open 回退巡逻，不能静默地每帧白算一遍。
+            self._warn_failopen(node)
             return False
         steps = self.topology.plan(node.platform_id, goal.platform_id)
         if not steps:
@@ -779,6 +957,26 @@ class CombatFSM:
         self._path_goal = goal.platform_id
         self._step_until = 0.0
         return True
+
+    def _warn_failopen(self, node):
+        """全部出边被禁用的 fail-open 告警（每层+平台只报一次，避免刷屏）。"""
+        try:
+            edges = [edge for edge in self.topology.neighbors(node.platform_id)
+                     if edge.executable]
+        except Exception:                                        # noqa: BLE001
+            return
+        if not edges:
+            return
+        if not all(self.topology.edge_disabled(edge) for edge in edges):
+            return
+        key = (self.layer_band, node.platform_id)
+        if key in self._failopen_warned:
+            return
+        self._failopen_warned.add(key)
+        logger.warning(
+            "🧭 平台 %s 的全部可执行出边都被禁用，本次换台 fail-open："
+            "回退巡逻，请检查 nav_state.json 的 disabled_edges",
+            node.platform_id)
 
     def _switch_step(self, now, player, ladders, frame_width):
         """有拓扑走拓扑路径；没有拓扑/不可达时保持第四阶段的巡逻+爬梯。"""
@@ -799,7 +997,19 @@ class CombatFSM:
         return action
 
     def _execute_step(self, now, player, step):
-        """执行一段路径：走到指定 x 后抓梯/下跳/起跳。"""
+        """执行一段路径：新执行器开启时走 step_executor，否则走原实现。
+
+        两条分支的按键语义、动作文本与计时字段完全一致（verify_nav_planning
+        用同一脚本分别跑两条路径做 A/B 逐帧对比）。
+        """
+        if bool(getattr(cfg, "NAV_STEP_EXECUTOR_ENABLED", False)):
+            pc = _center(player)
+            return self._step_executor.execute(
+                now, step, None if pc is None else pc[0], self)
+        return self._execute_step_legacy(now, player, step)
+
+    def _execute_step_legacy(self, now, player, step):
+        """执行一段路径：走到指定 x 后抓梯/下跳/起跳（改造前的唯一路径）。"""
         controller = self.controller
         pc = _center(player)
         if pc is None:
@@ -862,7 +1072,12 @@ class CombatFSM:
         """单段路径走不到：清空重算，并短暂避开刚才的目标平台。"""
         goal = self._path_goal
         self._ladder_fail_count += 1
-        self._clear_path_cache("换台路径受阻")
+        if self._path:
+            # 回执闭环：这一段没走到 → 记一次失败惩罚（把下一次规划让开）。
+            self._apply_receipt(
+                self._step_executor.note_failed(
+                    self._path[0], now, "step_timeout"))
+        self._clear_path_cache("换台路径受阻", kind="blocked")
         if goal is not None:
             self._blocked_goals[goal] = now + float(cfg.TOPOLOGY_STEP_RETRY_SEC)
         if self._plan_path(now, player):
@@ -871,13 +1086,41 @@ class CombatFSM:
         return (f"换台受阻且无可达平台，回退巡逻"
                 f"（累计失败 {self._ladder_fail_count} 次）")
 
+    def _apply_receipt(self, receipt):
+        """把 step_executor 的回执落到惩罚表：成功减 1、失败按阶梯加价。
+
+        NAV_STEP_EXECUTOR_ENABLED=False 时整段跳过——旧路径不产生回执，也
+        不写惩罚表，保证“关闭时逐字段等同现行为”。
+        """
+        if receipt is None or not bool(
+                getattr(cfg, "NAV_STEP_EXECUTOR_ENABLED", False)):
+            return None
+        step = getattr(receipt, "step", None)
+        if not isinstance(step, dict):
+            return None
+        try:
+            if bool(getattr(receipt, "ok", False)):
+                value = self.topology.relieve_step(step)
+            else:
+                value = self.topology.penalize_step(step)
+        except Exception as e:                                   # noqa: BLE001
+            logger.warning("步骤回执回写惩罚失败（继续）: %s", e)
+            return None
+        receipt.value = int(value)
+        self.last_receipt = receipt.as_dict()
+        logger.info("🧾 步骤回执 %s：%s（惩罚→%s）",
+                    "成功" if receipt.ok else f"失败/{receipt.reason}",
+                    step.get("key"), value)
+        return value
+
     def _switch_fallback(self, now, player, ladders, frame_width):
-        """没有拓扑数据时的老行为：追最近的梯子，没有梯子就随机巡逻。"""
-        if ladders and self._ladder_target is None \
-                and now >= self._ladder_retry_at:
-            self._ladder_target = min(
-                ladders, key=lambda l: _dist(_center(l), _center(player)))
-            self._ladder_until = now + float(cfg.LADDER_APPROACH_TIMEOUT)
+        """没有拓扑/不可达时的降级：只在本层来回巡逻，不按画面梯子框猜位置。
+
+        旧实现会从 frame.ladders 里挑最近的梯子走过去抓：模型没有梯子类时永远
+        挑不到，有梯子类时又可能挑到画面另一侧被遮挡的那把，把换台变成绕圈。
+        现在换层入口统一由拓扑 ladder 边驱动（见 _plan_path / _execute_step），
+        这里退化成纯巡逻，等下一次规划重试。
+        """
         return self._patrol(now, player, ladders, frame_width)
 
     def _reset_path(self):
@@ -886,6 +1129,9 @@ class CombatFSM:
         self._step_until = 0.0
         self._grabbed_step = False
         self._await_until = 0.0
+        executor = getattr(self, "_step_executor", None)
+        if executor is not None:
+            executor.reset()
 
     def _update_bounds(self, player):
         """本平台安全 x 区间：只在“小地图有效 + 有拓扑”时生效（防掉台）。"""
@@ -895,15 +1141,44 @@ class CombatFSM:
         if self.layer_source != "minimap" or not self.topology.active:
             return
         feet = _feet(player)
+        center = _center(player)
+        px = center[0] if center is not None else None
         node = self.topology.node_for(
-            self.layer_band, feet[1] if feet is not None else None)
+            self.layer_band, feet[1] if feet is not None else None, x=px)
         if node is None:
+            # 层 key 与拓扑对不上（最常见是 y_band 填错）时不做保护，但必须留痕：
+            # 静默退化会让人以为“防掉台开着”，实际一路裸走。
+            self._warn_node_miss(px, during="边界保护")
             return
         margin = float(cfg.PLATFORM_EDGE_MARGIN)
         if (node.x_max - node.x_min) - 2.0 * margin < float(
                 cfg.PLATFORM_EDGE_MIN_WIDTH):
             margin = 0.0           # 平台太窄，留边距反而没法走
         self.x_bounds = (node.x_min + margin, node.x_max - margin)
+
+    def refresh_bounds(self, player):
+        """外部暂停/避让期间按当前平台刷新安全区间，返回新的 x_bounds。
+
+        暂停时主循环不再每帧调 update()，x_bounds 会停在上一个平台的值；
+        avoid 模式仍按方向键，用旧边界避让可能直接把角色推出平台。
+        """
+        self._update_bounds(player)
+        return self.x_bounds
+
+    def _warn_node_miss(self, px, during="寻路"):
+        """node_for 未命中的一次性告警（每个 layer key + 用途只报一次）。"""
+        band = self.layer_band
+        key = (None if band is None else int(band), str(during))
+        if key in self._node_miss_warned:
+            return
+        self._node_miss_warned.add(key)
+        logger.warning(
+            "🧭 拓扑节点未命中（%s）：layer=%s x=%s 在 %s 拓扑里找不到节点，"
+            "已降级为不做该层保护；请核对 y_band 是否等于运行时 layer key"
+            "（PLATFORM_LAYER_SOURCE=%s）",
+            during, "none" if band is None else band,
+            "none" if px is None else f"{float(px):.0f}",
+            self.topology.source or "当前", cfg.PLATFORM_LAYER_SOURCE)
 
     def safe_direction(self, player, direction):
         """外部（CrowdGuard 避让）方向的安全校正：贴边就折返，防一路走掉平台。"""
@@ -966,8 +1241,10 @@ class CombatFSM:
 
     def _on_stuck(self, now, info):
         """看门狗触发：先抬键，再轻量脱困；连续无效则安全暂停。"""
+        held = self.controller.held_dir
+        patrol = self._patrol_dir
         self.controller.release_all()
-        self._clear_path_cache("卡死自愈")
+        self._clear_path_cache("卡死自愈", kind="stuck")
         self._reset_lock()
         self._reset_patrol()
         self.target = None
@@ -980,7 +1257,13 @@ class CombatFSM:
             return self._say(
                 f"卡死脱困连续无效（{info.get('reason', '')}），"
                 f"安全暂停 {float(cfg.STUCK_PAUSE_SEC):.0f}s")
-        reverse = "left" if self.controller.held_dir == "right" else "right"
+        if held is not None:
+            reverse = "left" if held == "right" else "right"
+        else:
+            # 手里没按方向键（待机/刚抬键）：按脱困前的巡逻方向反着走。
+            # 固定 "right" 会在只能往左走的平台边上一直顶着墙。
+            base = patrol or self.rng.choice(("left", "right"))
+            reverse = "left" if base == "right" else "right"
         self.controller.set_direction(reverse)
         self._micro_until = now + float(cfg.STUCK_ESCAPE_MOVE_SEC)
         jumped = self.controller.try_jump(now)
@@ -1005,9 +1288,16 @@ class CombatFSM:
         """该平台是否仍在避让冷却内（HUD/自检用）。"""
         return self._avoid_until.get(int(band), 0.0) > float(now)
 
-    def _clear_path_cache(self, reason=""):
-        """清空路径缓存并计数：换台开始/受阻/卡死自愈都会触发重算。"""
+    def _clear_path_cache(self, reason="", kind="plan"):
+        """清空路径缓存并计数：正常规划/受阻/超时/卡死四类分开统计。
+
+        分开统计是为了排障时能一眼看出“绕圈”属于哪一类：正常换台重算、
+        单段走不到（受阻）、整段换台超时、还是看门狗判卡死。
+        """
         self.path_cache_clears += 1
+        if kind not in self.path_cache_breaks:
+            kind = "plan"
+        self.path_cache_breaks[kind] += 1
         self._reset_path()
 
     # ── 无怪巡逻 ────────────────────────────────────────────────────
@@ -1055,10 +1345,6 @@ class CombatFSM:
                 self._patrol_dir = "left"
             elif self._patrol_dir == "left" and px <= left:
                 self._patrol_dir = "right"
-            if px >= right and self._patrol_dir == "right":
-                self._patrol_dir = "left"
-            elif px <= left and self._patrol_dir == "left":
-                self._patrol_dir = "right"
 
         controller.set_direction(self._patrol_dir)
         self.state = "patrol"
@@ -1068,43 +1354,70 @@ class CombatFSM:
         return (f"巡逻（无怪 {idle:.1f}s，向{self._patrol_dir}）"
                 + (f" | {hint}" if hint else ""))
 
-    def _ladder_step(self, now, player, ladders):
-        """无怪巡逻时按概率尝试爬梯换层；同一时间只追一个梯子。"""
+    def _ladder_step(self, now, player, _ladders=()):
+        """无怪巡逻时按概率尝试爬梯换层：只认拓扑 ladder 边的 x 坐标。
+
+        _ladders 形参只为兼容旧调用（自检里直接调 _patrol 会传），内容一律不看：
+        画面里的梯子框会漏检（模型没梯子类/被怪挡住/出屏），按它找“最近的梯子”
+        只会在看不到梯子时把角色带到墙边。无拓扑即纯巡逻，不猜梯子位置。
+        """
         controller = self.controller
 
-        # 正在接近某把梯子：继续走，超时才放弃（梯子短暂漏检也仍按记忆位置走）
+        # 正在接近某把梯子：继续走，超时才放弃（梯子边是拓扑静态数据，不依赖检测）
         if self._ladder_target is not None:
             if now > self._ladder_until:
                 self._ladder_target = None
                 self._ladder_fail_count += 1   # 看门狗的“爬梯失败”来源之一
+                self._ladder_retry_at = now + float(cfg.LADDER_COOLDOWN)
                 return ""
 
         if self._ladder_target is None:
-            if not ladders or now < self._ladder_retry_at:
+            if now < self._ladder_retry_at:
+                return ""
+            edge = self._pick_ladder_exit(player)
+            if edge is None:
                 return ""
             if self.rng.random() > float(cfg.LADDER_TRY_PROB):
                 return ""
-            px, py = _center(player)
-            self._ladder_target = min(
-                ladders, key=lambda l: _dist(_center(l), (px, py)))
+            self._ladder_target = edge
             self._ladder_until = now + float(cfg.LADDER_APPROACH_TIMEOUT)
 
-        lc = _center(self._ladder_target)
+        lx = float(self._ladder_target.walk_x)
         px = _center(player)[0]
-        if abs(lc[0] - px) <= float(cfg.LADDER_APPROACH_TOLERANCE):
+        if abs(lx - px) <= float(cfg.LADDER_APPROACH_TOLERANCE):
             self._ladder_retry_at = now + float(cfg.LADDER_COOLDOWN)
             self._ladder_settle_until = now + float(
                 cfg.PLATFORM_LADDER_SETTLE_SEC)
             self._ladder_target = None
             controller.press_ladder()
             return "抓梯尝试换层"
-        self._patrol_dir = "right" if lc[0] > px else "left"
+        self._patrol_dir = "right" if lx > px else "left"
         self._patrol_until = now + float(cfg.PATROL_SWITCH_SEC[0])
         controller.set_direction(self._patrol_dir)
         # 第八阶段：走向梯子（连接点）这段允许位移技，到梯子附近由刹车距离挡掉
-        hint = self._dash_hint(now, px, lc[0], self._patrol_dir)
-        return (f"走向梯子（{abs(lc[0] - px):.0f}px）"
+        hint = self._dash_hint(now, px, lx, self._patrol_dir)
+        return (f"走向梯子（{abs(lx - px):.0f}px）"
                 + (f" | {hint}" if hint else ""))
+
+    def _pick_ladder_exit(self, player):
+        """当前平台上最近的拓扑梯子出口；无拓扑/本平台没有梯子边返回 None。"""
+        if not self.topology.active:
+            return None
+        feet = _feet(player)
+        center = _center(player)
+        px = center[0] if center is not None else None
+        node = self.topology.node_for(
+            self.layer_band, feet[1] if feet is not None else None, x=px)
+        if node is None:
+            self._warn_node_miss(px, during="巡逻爬梯")
+            return None
+        exits = [edge for edge in self.topology.neighbors(node.platform_id)
+                 if edge.action == "ladder"]
+        if not exits:
+            return None
+        if px is None:
+            return exits[0]
+        return min(exits, key=lambda edge: abs(float(edge.walk_x) - float(px)))
 
     def _reset_patrol(self):
         self._patrol_dir = None

@@ -1,13 +1,13 @@
 {
   "source": "src/config.py",
   "generatedAt": "",
-  "fieldCount": 265,
+  "fieldCount": 287,
   "lockedCount": 6,
-  "hotCount": 182,
-  "unusedCount": 4,
+  "hotCount": 208,
+  "unusedCount": 5,
   "sourceCounts": {
-    "spec": 85,
-    "table": 180,
+    "spec": 89,
+    "table": 198,
     "auto": 0
   },
   "riskUnknownCount": 93,
@@ -120,7 +120,7 @@
       "desc": "与 best.pt 的类名/类别 ID 绑定，只读保护，不参与导出。",
       "feature": "model",
       "type": "psychic",
-      "fieldCount": 6,
+      "fieldCount": 10,
       "lockedCount": 6,
       "keys": [
         "CLASS_PLAYER_NAME",
@@ -128,7 +128,11 @@
         "CLASS_LADDER_NAME",
         "CLASS_PLAYER",
         "CLASS_MONSTER",
-        "CLASS_LADDER"
+        "CLASS_LADDER",
+        "PLAYER_CLASS_NAMES",
+        "OTHER_PLAYER_CLASS_NAMES",
+        "IGNORED_CLASS_NAMES",
+        "MONSTER_CLASS_NAMES"
       ]
     },
     {
@@ -350,7 +354,7 @@
       "desc": "小地图黄点定位与层基准；ROI/HSV 需真机标定。",
       "feature": "minimap",
       "type": "ice",
-      "fieldCount": 20,
+      "fieldCount": 28,
       "lockedCount": 0,
       "keys": [
         "MINIMAP_ENABLED",
@@ -372,7 +376,15 @@
         "MINIMAP_LAYER_BAND_PX",
         "MINIMAP_LAYER_KEY_OFFSET",
         "MINIMAP_INTERVAL_SEC",
-        "PLATFORM_LAYER_SOURCE"
+        "MINIMAP_TRUST_AGE_SEC",
+        "MINIMAP_CANVAS_MIN_MEAN",
+        "MINIMAP_CANVAS_DARK_RATIO",
+        "MINIMAP_CANVAS_DARK_LEVEL",
+        "PLATFORM_LAYER_SOURCE",
+        "POSE_ESTIMATOR_ENABLED",
+        "POSE_SNAP_ENABLED",
+        "POSE_IMPULSE_ENABLED",
+        "POSE_VISION_ENABLED"
       ]
     },
     {
@@ -407,7 +419,7 @@
       "desc": "内联拓扑或 JSON 路径；拓扑字段见 src/map_topology.py。",
       "feature": "topology",
       "type": "dragon",
-      "fieldCount": 7,
+      "fieldCount": 16,
       "lockedCount": 0,
       "keys": [
         "MAP_TOPOLOGY",
@@ -416,7 +428,16 @@
         "PLATFORM_EDGE_MARGIN",
         "PLATFORM_EDGE_MIN_WIDTH",
         "TOPOLOGY_STEP_TIMEOUT",
-        "TOPOLOGY_STEP_RETRY_SEC"
+        "TOPOLOGY_STEP_RETRY_SEC",
+        "NAV_EDGE_PENALTY_ENABLED",
+        "NAV_EDGE_PENALTY_CAP",
+        "NAV_STATE_ENABLED",
+        "NAV_STATE_FILENAME",
+        "NAV_STATE_RELOAD_SEC",
+        "NAV_STEP_EXECUTOR_ENABLED",
+        "NAV_CORRIDOR_ENABLED",
+        "NAV_CORRIDOR_MARGIN_PX",
+        "MAP_TOPOLOGY_REF_SIZE"
       ]
     },
     {
@@ -425,7 +446,7 @@
       "desc": "小地图黄点长时间无位移或爬梯连续失败时脱困/暂停。",
       "feature": "watchdog",
       "type": "fighting",
-      "fieldCount": 8,
+      "fieldCount": 9,
       "lockedCount": 0,
       "keys": [
         "STUCK_WATCHDOG_ENABLED",
@@ -435,7 +456,8 @@
         "STUCK_ESCAPE_MAX",
         "STUCK_ESCAPE_WINDOW_SEC",
         "STUCK_ESCAPE_MOVE_SEC",
-        "STUCK_PAUSE_SEC"
+        "STUCK_PAUSE_SEC",
+        "STUCK_ENGAGED_ATTACK_SEC"
       ]
     },
     {
@@ -761,9 +783,9 @@
       "name": "YOLO 识别",
       "kind": "config",
       "note": "可调参数 + 只读类别映射。模型与类别映射本轮不改。",
-      "fieldCount": 15,
-      "editableCount": 9,
-      "hotCount": 0
+      "fieldCount": 19,
+      "editableCount": 13,
+      "hotCount": 8
     },
     {
       "id": "capture",
@@ -968,9 +990,9 @@
       "name": "小地图与分层",
       "kind": "config",
       "note": "小地图黄点定位、静态 UI 拉黑与层基准来源。",
-      "fieldCount": 20,
-      "editableCount": 20,
-      "hotCount": 19
+      "fieldCount": 28,
+      "editableCount": 28,
+      "hotCount": 27
     },
     {
       "id": "nodamage",
@@ -995,18 +1017,18 @@
       "name": "平台拓扑",
       "kind": "config",
       "note": "内联拓扑或 JSON 路径，以及边界防掉台与单段超时。",
-      "fieldCount": 7,
-      "editableCount": 7,
-      "hotCount": 7
+      "fieldCount": 16,
+      "editableCount": 16,
+      "hotCount": 16
     },
     {
       "id": "watchdog",
       "name": "卡死看门狗",
       "kind": "config",
       "note": "小地图黄点无位移或爬梯连续失败时脱困/暂停。",
-      "fieldCount": 8,
-      "editableCount": 8,
-      "hotCount": 8
+      "fieldCount": 9,
+      "editableCount": 9,
+      "hotCount": 9
     },
     {
       "id": "calib",
@@ -1195,7 +1217,7 @@
         "note": "窗口在启动时查找，只有窗口丢失后才会重新查找。"
       },
       "refs": [
-        "main.py:82",
+        "main.py:81",
         "window_manager.py:9"
       ],
       "refCount": 2,
@@ -1231,7 +1253,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:23"
+        "detector.py:47"
       ],
       "refCount": 1,
       "line": 16
@@ -1266,7 +1288,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:23"
+        "detector.py:47"
       ],
       "refCount": 1,
       "line": 17
@@ -1301,7 +1323,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:23"
+        "detector.py:47"
       ],
       "refCount": 1,
       "line": 18
@@ -1336,7 +1358,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:23"
+        "detector.py:47"
       ],
       "refCount": 1,
       "line": 19
@@ -1371,7 +1393,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:23"
+        "detector.py:47"
       ],
       "refCount": 1,
       "line": 20
@@ -1406,7 +1428,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:23"
+        "detector.py:47"
       ],
       "refCount": 1,
       "line": 21
@@ -1444,7 +1466,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:23"
+        "detector.py:47"
       ],
       "refCount": 1,
       "line": 22
@@ -1483,7 +1505,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:23"
+        "detector.py:47"
       ],
       "refCount": 1,
       "line": 23
@@ -1514,16 +1536,14 @@
       "rangeNote": "",
       "source": "table",
       "apply": {
-        "mode": "restart",
-        "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "detector.py:23",
-        "preflight.py:480",
-        "preflight.py:482"
+        "detector.py:286"
       ],
-      "refCount": 3,
-      "line": 29
+      "refCount": 1,
+      "line": 34
     },
     {
       "key": "CLASS_MONSTER_NAMES",
@@ -1557,15 +1577,12 @@
       "rangeNote": "",
       "source": "table",
       "apply": {
-        "mode": "restart",
-        "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
+        "mode": "unused",
+        "note": "当前代码未引用该常量。"
       },
-      "refs": [
-        "detector.py:23",
-        "preflight.py:485"
-      ],
-      "refCount": 2,
-      "line": 30
+      "refs": [],
+      "refCount": 0,
+      "line": 37
     },
     {
       "key": "CLASS_LADDER_NAME",
@@ -1593,14 +1610,14 @@
       "rangeNote": "",
       "source": "table",
       "apply": {
-        "mode": "restart",
-        "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "detector.py:23"
+        "detector.py:258"
       ],
       "refCount": 1,
-      "line": 32
+      "line": 39
     },
     {
       "key": "CLASS_PLAYER",
@@ -1628,14 +1645,14 @@
       "rangeNote": "",
       "source": "table",
       "apply": {
-        "mode": "restart",
-        "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "detector.py:23"
+        "detector.py:272"
       ],
       "refCount": 1,
-      "line": 34
+      "line": 41
     },
     {
       "key": "CLASS_MONSTER",
@@ -1670,14 +1687,14 @@
       "source": "table",
       "apply": {
         "mode": "restart",
-        "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
+        "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
       },
       "refs": [
-        "detector.py:23",
+        "detector.py:274",
         "utils.py:15"
       ],
       "refCount": 2,
-      "line": 35
+      "line": 42
     },
     {
       "key": "CLASS_LADDER",
@@ -1705,14 +1722,168 @@
       "rangeNote": "",
       "source": "table",
       "apply": {
-        "mode": "restart",
-        "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "detector.py:23"
+        "detector.py:276"
       ],
       "refCount": 1,
-      "line": 36
+      "line": 43
+    },
+    {
+      "key": "PLAYER_CLASS_NAMES",
+      "label": "主角类名集合",
+      "type": "list",
+      "default": [
+        "Player"
+      ],
+      "group": "YOLO 类别",
+      "groupTitle": "类别映射",
+      "feature": "model",
+      "featureName": "YOLO 识别",
+      "control": "readonly",
+      "options": null,
+      "min": null,
+      "max": null,
+      "step": null,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "模型里代表自己角色的类名；左右朝向拆成多类（Player_L / Player_R）时全部写上，两个 ID 都会并进 players。留空则按模型元数据与内置别名推断。列表值请写 config_custom.yaml。",
+      "inline": "",
+      "locked": false,
+      "lockReason": "",
+      "risk": {
+        "level": "high",
+        "text": "填错会选不到本体或把路人当自己，触发抬键暂停。"
+      },
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "detector.py:250"
+      ],
+      "refCount": 1,
+      "line": 49
+    },
+    {
+      "key": "OTHER_PLAYER_CLASS_NAMES",
+      "label": "路人类名集合",
+      "type": "list",
+      "default": [],
+      "group": "YOLO 类别",
+      "groupTitle": "类别映射",
+      "feature": "model",
+      "featureName": "YOLO 识别",
+      "control": "readonly",
+      "options": null,
+      "min": null,
+      "max": null,
+      "step": null,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "只代表其他玩家的类名；为空时路人保护退回「players 里除自己之外的数量」的旧语义。列表值请写 config_custom.yaml。",
+      "inline": "",
+      "locked": false,
+      "lockReason": "",
+      "risk": {
+        "level": "medium",
+        "text": "漏填会让路人被当成同模型主角，抢图判定失效。"
+      },
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "detector.py:252"
+      ],
+      "refCount": 1,
+      "line": 52
+    },
+    {
+      "key": "IGNORED_CLASS_NAMES",
+      "label": "忽略类名集合",
+      "type": "list",
+      "default": [],
+      "group": "YOLO 类别",
+      "groupTitle": "类别映射",
+      "feature": "model",
+      "featureName": "YOLO 识别",
+      "control": "readonly",
+      "options": null,
+      "min": null,
+      "max": null,
+      "step": null,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "宠物、掉落物、地形装饰等负样本类名：既不进 players 也不进 monsters。列表值请写 config_custom.yaml。",
+      "inline": "",
+      "locked": false,
+      "lockReason": "",
+      "risk": {
+        "level": "medium",
+        "text": "需要忽略的类不填，会被通配当成怪物去攻击。"
+      },
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "detector.py:254"
+      ],
+      "refCount": 1,
+      "line": 54
+    },
+    {
+      "key": "MONSTER_CLASS_NAMES",
+      "label": "怪物类名",
+      "type": "str",
+      "default": "*",
+      "group": "YOLO 类别",
+      "groupTitle": "类别映射",
+      "feature": "model",
+      "featureName": "YOLO 识别",
+      "control": "readonly",
+      "options": null,
+      "min": null,
+      "max": null,
+      "step": null,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "默认 \"*\"：除主角/路人/忽略/梯子外的框全部算怪物；也可以填具体类名列表，只取列表内的。YAML 里写 \"*\" 或 [类名, ...] 都有效。",
+      "inline": "",
+      "locked": false,
+      "lockReason": "",
+      "risk": {
+        "level": "high",
+        "text": "通配时地面/装饰类也会算怪；必要时把地形类加进 IGNORED_CLASS_NAMES。"
+      },
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "detector.py:256"
+      ],
+      "refCount": 1,
+      "line": 58
     },
     {
       "key": "KEY_LEFT",
@@ -1829,7 +2000,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 49
+      "line": 71
     },
     {
       "key": "KEY_RIGHT",
@@ -1946,7 +2117,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 50
+      "line": 72
     },
     {
       "key": "KEY_JUMP",
@@ -2063,7 +2234,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 51
+      "line": 73
     },
     {
       "key": "KEY_ATTACK",
@@ -2180,7 +2351,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 52
+      "line": 74
     },
     {
       "key": "KEY_ATTACK_GROUP",
@@ -2297,7 +2468,7 @@
         "controller.py:301"
       ],
       "refCount": 1,
-      "line": 53
+      "line": 75
     },
     {
       "key": "KEY_HEAL",
@@ -2414,7 +2585,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 54
+      "line": 76
     },
     {
       "key": "KEY_MP",
@@ -2531,7 +2702,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 55
+      "line": 77
     },
     {
       "key": "KEY_PICKUP",
@@ -2645,7 +2816,7 @@
         "controller.py:409"
       ],
       "refCount": 1,
-      "line": 56
+      "line": 78
     },
     {
       "key": "KEY_LADDER_GRAB",
@@ -2759,7 +2930,7 @@
         "controller.py:413"
       ],
       "refCount": 1,
-      "line": 57
+      "line": 79
     },
     {
       "key": "KEY_DOWN",
@@ -2876,7 +3047,7 @@
         "controller.py:468"
       ],
       "refCount": 4,
-      "line": 58
+      "line": 80
     },
     {
       "key": "GROUP_ATTACK_MONSTER_COUNT",
@@ -2913,7 +3084,7 @@
         "controller.py:542"
       ],
       "refCount": 3,
-      "line": 61
+      "line": 83
     },
     {
       "key": "GROUP_ATTACK_RADIUS",
@@ -2945,10 +3116,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:532"
+        "combat_fsm.py:603"
       ],
       "refCount": 1,
-      "line": 62
+      "line": 84
     },
     {
       "key": "BUFF_SKILLS",
@@ -3071,10 +3242,10 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:112"
+        "combat_fsm.py:118"
       ],
       "refCount": 1,
-      "line": 66
+      "line": 88
     },
     {
       "key": "PICKUP_INTERVAL",
@@ -3106,10 +3277,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1175"
+        "combat_fsm.py:1488"
       ],
       "refCount": 1,
-      "line": 72
+      "line": 94
     },
     {
       "key": "PICKUP_ATTACK_GAP",
@@ -3141,10 +3312,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1178"
+        "combat_fsm.py:1491"
       ],
       "refCount": 1,
-      "line": 73
+      "line": 95
     },
     {
       "key": "LADDER_TRY_PROB",
@@ -3176,10 +3347,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1085"
+        "combat_fsm.py:1380"
       ],
       "refCount": 1,
-      "line": 76
+      "line": 98
     },
     {
       "key": "LADDER_COOLDOWN",
@@ -3211,10 +3382,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1095"
+        "combat_fsm.py:1371",
+        "combat_fsm.py:1388"
       ],
-      "refCount": 1,
-      "line": 77
+      "refCount": 2,
+      "line": 99
     },
     {
       "key": "LADDER_APPROACH_TOLERANCE",
@@ -3246,13 +3418,13 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:810",
-        "combat_fsm.py:1094",
+        "combat_fsm.py:1020",
+        "combat_fsm.py:1387",
         "diagnose.py:75",
-        "diagnose.py:127"
+        "diagnose.py:150"
       ],
-      "refCount": 4,
-      "line": 78
+      "refCount": 5,
+      "line": 100
     },
     {
       "key": "LADDER_APPROACH_TIMEOUT",
@@ -3284,11 +3456,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:880",
-        "combat_fsm.py:1090"
+        "combat_fsm.py:1383"
       ],
-      "refCount": 2,
-      "line": 79
+      "refCount": 1,
+      "line": 101
     },
     {
       "key": "DOWN_JUMP_HOLD_SEC",
@@ -3326,7 +3497,7 @@
         "controller.py:465"
       ],
       "refCount": 4,
-      "line": 82
+      "line": 104
     },
     {
       "key": "DOWN_JUMP_TOTAL_SEC",
@@ -3358,11 +3529,12 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:833",
-        "controller.py:466"
+        "combat_fsm.py:1043",
+        "controller.py:466",
+        "step_executor.py:134"
       ],
-      "refCount": 2,
-      "line": 83
+      "refCount": 3,
+      "line": 105
     },
     {
       "key": "DOWN_JUMP_TIMEOUT",
@@ -3397,7 +3569,7 @@
         "controller.py:448"
       ],
       "refCount": 1,
-      "line": 84
+      "line": 106
     },
     {
       "key": "DOWN_JUMP_COOLDOWN",
@@ -3433,7 +3605,7 @@
         "controller.py:471"
       ],
       "refCount": 2,
-      "line": 85
+      "line": 107
     },
     {
       "key": "DOWN_JUMP_BACKOFF",
@@ -3468,7 +3640,7 @@
         "controller.py:451"
       ],
       "refCount": 1,
-      "line": 86
+      "line": 108
     },
     {
       "key": "ATTACK_RADIUS",
@@ -3503,7 +3675,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 89
+      "line": 111
     },
     {
       "key": "ATTACK_STOP_RADIUS",
@@ -3535,11 +3707,12 @@
         "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:583",
+        "combat_fsm.py:396",
+        "combat_fsm.py:654",
         "controller.py:27"
       ],
-      "refCount": 2,
-      "line": 90
+      "refCount": 3,
+      "line": 112
     },
     {
       "key": "MOVE_DEADZONE",
@@ -3574,7 +3747,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 91
+      "line": 113
     },
     {
       "key": "TARGET_SWITCH_MARGIN",
@@ -3609,7 +3782,7 @@
         "utils.py:15"
       ],
       "refCount": 1,
-      "line": 92
+      "line": 114
     },
     {
       "key": "SAME_PLATFORM_THRESHOLD",
@@ -3641,12 +3814,12 @@
         "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:516",
-        "combat_fsm.py:546",
+        "combat_fsm.py:587",
+        "combat_fsm.py:617",
         "utils.py:15"
       ],
       "refCount": 3,
-      "line": 93
+      "line": 115
     },
     {
       "key": "TARGET_MAX_VERTICAL",
@@ -3678,12 +3851,12 @@
         "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:518",
-        "combat_fsm.py:547",
+        "combat_fsm.py:589",
+        "combat_fsm.py:618",
         "utils.py:15"
       ],
       "refCount": 3,
-      "line": 94
+      "line": 116
     },
     {
       "key": "ALLOW_ABOVE_LAYER_TARGET",
@@ -3718,7 +3891,7 @@
         "utils.py:15"
       ],
       "refCount": 1,
-      "line": 95
+      "line": 117
     },
     {
       "key": "ALLOW_BELOW_LAYER_TARGET",
@@ -3753,12 +3926,12 @@
         "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:497",
-        "combat_fsm.py:548",
+        "combat_fsm.py:568",
+        "combat_fsm.py:619",
         "utils.py:15"
       ],
       "refCount": 3,
-      "line": 96
+      "line": 118
     },
     {
       "key": "ATTACK_DELAY",
@@ -3793,7 +3966,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 97
+      "line": 119
     },
     {
       "key": "JUMP_COOLDOWN",
@@ -3825,11 +3998,12 @@
         "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:844",
-        "controller.py:27"
+        "combat_fsm.py:1054",
+        "controller.py:27",
+        "step_executor.py:148"
       ],
-      "refCount": 2,
-      "line": 98
+      "refCount": 3,
+      "line": 120
     },
     {
       "key": "JUMP_DY_THRESHOLD",
@@ -3864,7 +4038,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 99
+      "line": 121
     },
     {
       "key": "JUMP_HORIZONTAL_MAX",
@@ -3899,7 +4073,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 100
+      "line": 122
     },
     {
       "key": "MOVE_DELAY",
@@ -3932,7 +4106,7 @@
       },
       "refs": [],
       "refCount": 0,
-      "line": 101
+      "line": 123
     },
     {
       "key": "HUMANIZE_ENABLED",
@@ -3968,7 +4142,7 @@
         "controller.py:117"
       ],
       "refCount": 2,
-      "line": 108
+      "line": 130
     },
     {
       "key": "KEY_HOLD_SEC",
@@ -4006,7 +4180,7 @@
         "controller.py:81"
       ],
       "refCount": 1,
-      "line": 110
+      "line": 132
     },
     {
       "key": "JITTER_DISTRIBUTION",
@@ -4044,7 +4218,7 @@
         "controller.py:98"
       ],
       "refCount": 1,
-      "line": 112
+      "line": 134
     },
     {
       "key": "ATTACK_COOLDOWN_JITTER",
@@ -4077,7 +4251,7 @@
       },
       "refs": [],
       "refCount": 0,
-      "line": 113
+      "line": 135
     },
     {
       "key": "JUMP_COOLDOWN_JITTER",
@@ -4115,7 +4289,7 @@
         "controller.py:471"
       ],
       "refCount": 4,
-      "line": 114
+      "line": 136
     },
     {
       "key": "IDLE_PATROL_SEC",
@@ -4147,11 +4321,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:704",
-        "combat_fsm.py:1019"
+        "combat_fsm.py:827",
+        "combat_fsm.py:1309"
       ],
       "refCount": 2,
-      "line": 117
+      "line": 139
     },
     {
       "key": "PATROL_SWITCH_SEC",
@@ -4186,11 +4360,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1035",
-        "combat_fsm.py:1102"
+        "combat_fsm.py:1325",
+        "combat_fsm.py:1395"
       ],
       "refCount": 2,
-      "line": 118
+      "line": 140
     },
     {
       "key": "PATROL_EDGE_MARGIN",
@@ -4222,11 +4396,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:961",
-        "combat_fsm.py:1044"
+        "combat_fsm.py:1236",
+        "combat_fsm.py:1334"
       ],
       "refCount": 2,
-      "line": 119
+      "line": 141
     },
     {
       "key": "TARGET_LOCK_TIMEOUT",
@@ -4258,10 +4432,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:577"
+        "combat_fsm.py:648"
       ],
       "refCount": 1,
-      "line": 123
+      "line": 145
     },
     {
       "key": "TARGET_STUCK_TIMEOUT",
@@ -4293,10 +4467,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:595"
+        "combat_fsm.py:666"
       ],
       "refCount": 1,
-      "line": 124
+      "line": 146
     },
     {
       "key": "TARGET_STUCK_MOVE_PX",
@@ -4328,10 +4502,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:591"
+        "combat_fsm.py:662"
       ],
       "refCount": 1,
-      "line": 125
+      "line": 147
     },
     {
       "key": "TARGET_BLACKLIST_SEC",
@@ -4363,10 +4537,10 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:71"
+        "combat_fsm.py:77"
       ],
       "refCount": 1,
-      "line": 126
+      "line": 148
     },
     {
       "key": "TARGET_BLACKLIST_RADIUS",
@@ -4398,12 +4572,12 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:72",
-        "combat_fsm.py:574",
-        "combat_fsm.py:616"
+        "combat_fsm.py:78",
+        "combat_fsm.py:645",
+        "combat_fsm.py:687"
       ],
       "refCount": 3,
-      "line": 127
+      "line": 149
     },
     {
       "key": "CROWD_GUARD_ENABLED",
@@ -4435,10 +4609,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "monitor.py:76"
+        "monitor.py:115"
       ],
       "refCount": 1,
-      "line": 134
+      "line": 156
     },
     {
       "key": "CROWD_TRIGGER_SEC",
@@ -4470,11 +4644,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1598",
-        "monitor.py:97"
+        "main.py:1671",
+        "monitor.py:136"
       ],
       "refCount": 2,
-      "line": 135
+      "line": 157
     },
     {
       "key": "CROWD_CLEAR_SEC",
@@ -4506,10 +4680,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "monitor.py:109"
+        "monitor.py:148"
       ],
       "refCount": 1,
-      "line": 136
+      "line": 158
     },
     {
       "key": "CROWD_PRESENCE_GRACE_SEC",
@@ -4544,10 +4718,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "monitor.py:90"
+        "monitor.py:129"
       ],
       "refCount": 1,
-      "line": 137
+      "line": 159
     },
     {
       "key": "CROWD_MIN_PLAYERS",
@@ -4582,10 +4756,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "monitor.py:83"
+        "monitor.py:122"
       ],
       "refCount": 1,
-      "line": 138
+      "line": 160
     },
     {
       "key": "CROWD_ACTION",
@@ -4621,10 +4795,10 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "monitor.py:49"
+        "monitor.py:88"
       ],
       "refCount": 1,
-      "line": 140
+      "line": 162
     },
     {
       "key": "CROWD_BEEP_ENABLED",
@@ -4656,10 +4830,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "monitor.py:159"
+        "monitor.py:198"
       ],
       "refCount": 1,
-      "line": 141
+      "line": 163
     },
     {
       "key": "CROWD_BEEP_INTERVAL",
@@ -4694,10 +4868,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "monitor.py:161"
+        "monitor.py:200"
       ],
       "refCount": 1,
-      "line": 142
+      "line": 164
     },
     {
       "key": "CROWD_AVOID_MIN_DX",
@@ -4732,10 +4906,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "monitor.py:147"
+        "monitor.py:186"
       ],
       "refCount": 1,
-      "line": 143
+      "line": 165
     },
     {
       "key": "ANOMALY_ENABLED",
@@ -4767,10 +4941,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "monitor.py:239"
+        "monitor.py:278"
       ],
       "refCount": 1,
-      "line": 146
+      "line": 168
     },
     {
       "key": "HP_MP_INVALID_THRESHOLD",
@@ -4805,10 +4979,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "monitor.py:300"
+        "monitor.py:339"
       ],
       "refCount": 1,
-      "line": 148
+      "line": 170
     },
     {
       "key": "HP_MP_INVALID_SEC",
@@ -4843,10 +5017,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "monitor.py:309"
+        "monitor.py:348"
       ],
       "refCount": 1,
-      "line": 149
+      "line": 171
     },
     {
       "key": "SCREEN_STUCK_SEC",
@@ -4878,10 +5052,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "monitor.py:333"
+        "monitor.py:372"
       ],
       "refCount": 1,
-      "line": 150
+      "line": 172
     },
     {
       "key": "SCREEN_DIFF_THRESHOLD",
@@ -4913,11 +5087,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:706",
-        "monitor.py:326"
+        "main.py:711",
+        "monitor.py:365"
       ],
       "refCount": 2,
-      "line": 151
+      "line": 173
     },
     {
       "key": "CAPTURE_FAIL_ALERT_COUNT",
@@ -4952,10 +5126,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "monitor.py:280"
+        "monitor.py:319"
       ],
       "refCount": 1,
-      "line": 152
+      "line": 174
     },
     {
       "key": "CAPTURE_FAIL_STOP_COUNT",
@@ -4990,10 +5164,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "monitor.py:215"
+        "monitor.py:254"
       ],
       "refCount": 1,
-      "line": 153
+      "line": 175
     },
     {
       "key": "INFER_ERROR_ALERT_COUNT",
@@ -5028,10 +5202,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "monitor.py:293"
+        "monitor.py:332"
       ],
       "refCount": 1,
-      "line": 154
+      "line": 176
     },
     {
       "key": "ANOMALY_BEEP_ENABLED",
@@ -5063,10 +5237,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "monitor.py:346"
+        "monitor.py:385"
       ],
       "refCount": 1,
-      "line": 155
+      "line": 177
     },
     {
       "key": "ANOMALY_BEEP_INTERVAL",
@@ -5101,10 +5275,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "monitor.py:348"
+        "monitor.py:387"
       ],
       "refCount": 1,
-      "line": 156
+      "line": 178
     },
     {
       "key": "STOP_ON_ANOMALY",
@@ -5139,10 +5313,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:750"
+        "main.py:748"
       ],
       "refCount": 1,
-      "line": 157
+      "line": 179
     },
     {
       "key": "INPUT_BACKEND",
@@ -5184,7 +5358,7 @@
         "keyboard_backend.py:27"
       ],
       "refCount": 1,
-      "line": 163
+      "line": 185
     },
     {
       "key": "INTERCEPTION_LIB_DIR",
@@ -5219,7 +5393,7 @@
         "keyboard_backend.py:27"
       ],
       "refCount": 1,
-      "line": 167
+      "line": 189
     },
     {
       "key": "INPUT_DRIVER",
@@ -5255,7 +5429,7 @@
       },
       "refs": [],
       "refCount": 0,
-      "line": 170
+      "line": 192
     },
     {
       "key": "MONSTER_HP_ENABLED",
@@ -5292,7 +5466,7 @@
         "hp_bar_detector.py:564"
       ],
       "refCount": 3,
-      "line": 174
+      "line": 196
     },
     {
       "key": "MONSTER_HP_OFFSET_Y",
@@ -5331,7 +5505,7 @@
         "hp_bar_detector.py:452"
       ],
       "refCount": 2,
-      "line": 175
+      "line": 197
     },
     {
       "key": "MONSTER_HP_HEIGHT",
@@ -5370,7 +5544,7 @@
         "hp_bar_detector.py:453"
       ],
       "refCount": 2,
-      "line": 176
+      "line": 198
     },
     {
       "key": "MONSTER_HP_EXPAND_X",
@@ -5409,7 +5583,7 @@
         "hp_bar_detector.py:454"
       ],
       "refCount": 2,
-      "line": 177
+      "line": 199
     },
     {
       "key": "MONSTER_HP_HSV_LOW",
@@ -5451,7 +5625,7 @@
         "hp_bar_detector.py:520"
       ],
       "refCount": 1,
-      "line": 179
+      "line": 201
     },
     {
       "key": "MONSTER_HP_HSV_HIGH",
@@ -5493,7 +5667,7 @@
         "hp_bar_detector.py:521"
       ],
       "refCount": 1,
-      "line": 180
+      "line": 202
     },
     {
       "key": "MONSTER_HP_HSV_LOW2",
@@ -5535,7 +5709,7 @@
         "hp_bar_detector.py:523"
       ],
       "refCount": 1,
-      "line": 181
+      "line": 203
     },
     {
       "key": "MONSTER_HP_HSV_HIGH2",
@@ -5577,7 +5751,7 @@
         "hp_bar_detector.py:524"
       ],
       "refCount": 1,
-      "line": 182
+      "line": 204
     },
     {
       "key": "MONSTER_HP_MIN_HEIGHT",
@@ -5615,7 +5789,7 @@
         "hp_bar_detector.py:540"
       ],
       "refCount": 1,
-      "line": 183
+      "line": 205
     },
     {
       "key": "MONSTER_HP_MAX_HEIGHT",
@@ -5653,7 +5827,7 @@
         "hp_bar_detector.py:542"
       ],
       "refCount": 1,
-      "line": 184
+      "line": 206
     },
     {
       "key": "MONSTER_HP_MIN_ASPECT",
@@ -5691,7 +5865,7 @@
         "hp_bar_detector.py:544"
       ],
       "refCount": 1,
-      "line": 185
+      "line": 207
     },
     {
       "key": "MONSTER_HP_MIN_AREA",
@@ -5729,7 +5903,7 @@
         "hp_bar_detector.py:546"
       ],
       "refCount": 1,
-      "line": 186
+      "line": 208
     },
     {
       "key": "MONSTER_HP_WIDTH_SCALE",
@@ -5767,7 +5941,7 @@
         "hp_bar_detector.py:557"
       ],
       "refCount": 1,
-      "line": 187
+      "line": 209
     },
     {
       "key": "MONSTER_HP_DYING_RATIO",
@@ -5807,7 +5981,7 @@
         "monster_state.py:196"
       ],
       "refCount": 3,
-      "line": 188
+      "line": 210
     },
     {
       "key": "MONSTER_HP_SMOOTH_FRAMES",
@@ -5845,7 +6019,7 @@
         "monster_state.py:133"
       ],
       "refCount": 1,
-      "line": 189
+      "line": 211
     },
     {
       "key": "MONSTER_HP_LOST_DYING_SEC",
@@ -5883,7 +6057,7 @@
         "monster_state.py:201"
       ],
       "refCount": 1,
-      "line": 190
+      "line": 212
     },
     {
       "key": "MONSTER_TRACK_DIST",
@@ -5921,7 +6095,7 @@
         "monster_state.py:119"
       ],
       "refCount": 1,
-      "line": 191
+      "line": 213
     },
     {
       "key": "MONSTER_TRACK_TTL",
@@ -5959,7 +6133,7 @@
         "monster_state.py:208"
       ],
       "refCount": 1,
-      "line": 192
+      "line": 214
     },
     {
       "key": "MOB_SWITCH_ENABLED",
@@ -5991,10 +6165,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:666"
+        "combat_fsm.py:789"
       ],
       "refCount": 1,
-      "line": 197
+      "line": 219
     },
     {
       "key": "MOB_SWITCH_THRESHOLD",
@@ -6026,12 +6200,12 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:669",
-        "main.py:671",
-        "main.py:828"
+        "combat_fsm.py:792",
+        "main.py:676",
+        "main.py:848"
       ],
       "refCount": 3,
-      "line": 198
+      "line": 220
     },
     {
       "key": "MOB_SWITCH_DEBOUNCE_SEC",
@@ -6063,10 +6237,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:689"
+        "combat_fsm.py:812"
       ],
       "refCount": 1,
-      "line": 199
+      "line": 221
     },
     {
       "key": "PLATFORM_Y_TOLERANCE",
@@ -6101,7 +6275,7 @@
         "monster_state.py:63"
       ],
       "refCount": 1,
-      "line": 200
+      "line": 222
     },
     {
       "key": "PLATFORM_X_HALF_WIDTH",
@@ -6139,7 +6313,7 @@
         "monster_state.py:52"
       ],
       "refCount": 1,
-      "line": 201
+      "line": 223
     },
     {
       "key": "PLATFORM_BAND_PX",
@@ -6171,11 +6345,13 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:725",
-        "monster_state.py:45"
+        "combat_fsm.py:865",
+        "map_topology.py:697",
+        "monster_state.py:45",
+        "pose_estimator.py:723"
       ],
-      "refCount": 2,
-      "line": 202
+      "refCount": 4,
+      "line": 224
     },
     {
       "key": "PLATFORM_AVOID_SEC",
@@ -6207,10 +6383,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:694"
+        "combat_fsm.py:817"
       ],
       "refCount": 1,
-      "line": 203
+      "line": 225
     },
     {
       "key": "PLATFORM_SWITCH_COOLDOWN_SEC",
@@ -6245,10 +6421,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:696"
+        "combat_fsm.py:819"
       ],
       "refCount": 1,
-      "line": 204
+      "line": 226
     },
     {
       "key": "PLATFORM_SWITCH_TIMEOUT",
@@ -6283,11 +6459,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:697",
-        "combat_fsm.py:740"
+        "combat_fsm.py:820",
+        "combat_fsm.py:883"
       ],
       "refCount": 2,
-      "line": 205
+      "line": 227
     },
     {
       "key": "PLATFORM_STEADY_DELTA_PX",
@@ -6322,10 +6498,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:647"
+        "combat_fsm.py:718"
       ],
       "refCount": 1,
-      "line": 206
+      "line": 228
     },
     {
       "key": "PLATFORM_AIRBORNE_SETTLE_SEC",
@@ -6360,11 +6536,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:643",
-        "combat_fsm.py:655"
+        "combat_fsm.py:714",
+        "combat_fsm.py:726"
       ],
       "refCount": 2,
-      "line": 207
+      "line": 229
     },
     {
       "key": "PLATFORM_LADDER_SETTLE_SEC",
@@ -6399,11 +6575,12 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:820",
-        "combat_fsm.py:1097"
+        "combat_fsm.py:1030",
+        "combat_fsm.py:1390",
+        "step_executor.py:119"
       ],
-      "refCount": 2,
-      "line": 208
+      "refCount": 3,
+      "line": 230
     },
     {
       "key": "MINIMAP_ENABLED",
@@ -6435,12 +6612,12 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:306",
-        "minimap_tracker.py:238",
-        "minimap_tracker.py:357"
+        "main.py:310",
+        "minimap_tracker.py:361",
+        "minimap_tracker.py:512"
       ],
       "refCount": 3,
-      "line": 213
+      "line": 235
     },
     {
       "key": "MINIMAP_ROI",
@@ -6481,12 +6658,12 @@
       },
       "refs": [
         "calib_image.py:156",
-        "main.py:307",
-        "minimap_tracker.py:66",
-        "topology_manager.py:231"
+        "main.py:311",
+        "map_topology.py:703",
+        "minimap_tracker.py:93"
       ],
-      "refCount": 4,
-      "line": 216
+      "refCount": 5,
+      "line": 238
     },
     {
       "key": "MINIMAP_ROI_INSET",
@@ -6527,11 +6704,11 @@
       },
       "refs": [
         "calib_image.py:156",
-        "main.py:307",
-        "minimap_tracker.py:67"
+        "main.py:311",
+        "minimap_tracker.py:94"
       ],
       "refCount": 3,
-      "line": 220
+      "line": 242
     },
     {
       "key": "MINIMAP_SELF_HSV_LOW",
@@ -6571,10 +6748,10 @@
       },
       "refs": [
         "calib_image.py:157",
-        "minimap_tracker.py:271"
+        "minimap_tracker.py:426"
       ],
       "refCount": 2,
-      "line": 222
+      "line": 244
     },
     {
       "key": "MINIMAP_SELF_HSV_HIGH",
@@ -6614,10 +6791,10 @@
       },
       "refs": [
         "calib_image.py:158",
-        "minimap_tracker.py:272"
+        "minimap_tracker.py:427"
       ],
       "refCount": 2,
-      "line": 223
+      "line": 245
     },
     {
       "key": "MINIMAP_SELF_HSV_LOW2",
@@ -6652,10 +6829,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "minimap_tracker.py:273"
+        "minimap_tracker.py:428"
       ],
       "refCount": 1,
-      "line": 234
+      "line": 256
     },
     {
       "key": "MINIMAP_SELF_HSV_HIGH2",
@@ -6690,10 +6867,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "minimap_tracker.py:274"
+        "minimap_tracker.py:429"
       ],
       "refCount": 1,
-      "line": 235
+      "line": 257
     },
     {
       "key": "MINIMAP_MIN_AREA",
@@ -6728,10 +6905,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "minimap_tracker.py:104"
+        "minimap_tracker.py:216"
       ],
       "refCount": 1,
-      "line": 236
+      "line": 258
     },
     {
       "key": "MINIMAP_MAX_AREA",
@@ -6766,10 +6943,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "minimap_tracker.py:105"
+        "minimap_tracker.py:217"
       ],
       "refCount": 1,
-      "line": 237
+      "line": 259
     },
     {
       "key": "MINIMAP_SMOOTH_FRAMES",
@@ -6804,10 +6981,10 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "minimap_tracker.py:226"
+        "minimap_tracker.py:346"
       ],
       "refCount": 1,
-      "line": 238
+      "line": 260
     },
     {
       "key": "MINIMAP_LOST_TOLERANCE_SEC",
@@ -6839,10 +7016,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "minimap_tracker.py:381"
+        "minimap_tracker.py:546"
       ],
       "refCount": 1,
-      "line": 239
+      "line": 261
     },
     {
       "key": "MINIMAP_MATCH_RADIUS",
@@ -6874,10 +7051,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "minimap_tracker.py:159"
+        "minimap_tracker.py:271"
       ],
       "refCount": 1,
-      "line": 240
+      "line": 262
     },
     {
       "key": "MINIMAP_PREFER_TTL_SEC",
@@ -6909,10 +7086,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "minimap_tracker.py:348"
+        "minimap_tracker.py:503"
       ],
       "refCount": 1,
-      "line": 241
+      "line": 263
     },
     {
       "key": "MINIMAP_STATIC_UI_FRAMES",
@@ -6944,10 +7121,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "minimap_tracker.py:292"
+        "minimap_tracker.py:447"
       ],
       "refCount": 1,
-      "line": 242
+      "line": 264
     },
     {
       "key": "MINIMAP_STATIC_UI_TOL_PX",
@@ -6979,12 +7156,12 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "minimap_tracker.py:161",
-        "minimap_tracker.py:291",
-        "minimap_tracker.py:331"
+        "minimap_tracker.py:273",
+        "minimap_tracker.py:446",
+        "minimap_tracker.py:486"
       ],
       "refCount": 3,
-      "line": 243
+      "line": 265
     },
     {
       "key": "MINIMAP_UI_BLACKLIST_TTL_SEC",
@@ -7016,10 +7193,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "minimap_tracker.py:328"
+        "minimap_tracker.py:483"
       ],
       "refCount": 1,
-      "line": 244
+      "line": 266
     },
     {
       "key": "MINIMAP_LAYER_BAND_PX",
@@ -7051,10 +7228,13 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "minimap_tracker.py:395"
+        "map_topology.py:705",
+        "minimap_tracker.py:562",
+        "pose_estimator.py:598",
+        "pose_estimator.py:730"
       ],
-      "refCount": 1,
-      "line": 245
+      "refCount": 4,
+      "line": 267
     },
     {
       "key": "MINIMAP_LAYER_KEY_OFFSET",
@@ -7089,10 +7269,13 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "minimap_tracker.py:397"
+        "map_topology.py:702",
+        "minimap_tracker.py:564",
+        "pose_estimator.py:599",
+        "pose_estimator.py:731"
       ],
-      "refCount": 1,
-      "line": 246
+      "refCount": 4,
+      "line": 268
     },
     {
       "key": "MINIMAP_INTERVAL_SEC",
@@ -7127,10 +7310,151 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "minimap_tracker.py:361"
+        "minimap_tracker.py:516"
       ],
       "refCount": 1,
-      "line": 247
+      "line": 269
+    },
+    {
+      "key": "MINIMAP_TRUST_AGE_SEC",
+      "label": "层基准信任窗口",
+      "type": "float",
+      "default": 0.25,
+      "group": "小地图主角标记与分层基准（第四阶段）",
+      "groupTitle": "小地图与分层",
+      "feature": "minimap",
+      "featureName": "小地图与分层",
+      "control": "number",
+      "options": null,
+      "min": 0,
+      "max": 5,
+      "step": 0.05,
+      "unit": "秒",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "距最近一次真实检出不超过该时长就继续用小地图层；须大于检测节流，否则层基准每帧翻转。",
+      "inline": "",
+      "locked": false,
+      "lockReason": "",
+      "risk": null,
+      "rangeNote": "",
+      "source": "spec",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "minimap_tracker.py:702",
+        "pose_estimator.py:695"
+      ],
+      "refCount": 2,
+      "line": 275
+    },
+    {
+      "key": "MINIMAP_CANVAS_MIN_MEAN",
+      "label": "画布平均亮度下限",
+      "type": "float",
+      "default": 10.0,
+      "group": "小地图主角标记与分层基准（第四阶段）",
+      "groupTitle": "小地图与分层",
+      "feature": "minimap",
+      "featureName": "小地图与分层",
+      "control": "number",
+      "options": null,
+      "min": 0,
+      "max": 128,
+      "step": 1,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "小地图 ROI 平均灰度低于该值判画布不存在（no_canvas）；0=关闭该判据。",
+      "inline": "ROI 平均灰度下限（0~255）；只拒“几乎全黑”",
+      "locked": false,
+      "lockReason": "",
+      "risk": null,
+      "rangeNote": "",
+      "source": "spec",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "minimap_tracker.py:178"
+      ],
+      "refCount": 1,
+      "line": 283
+    },
+    {
+      "key": "MINIMAP_CANVAS_DARK_RATIO",
+      "label": "画布暗像素占比下限",
+      "type": "float",
+      "default": 0.02,
+      "group": "小地图主角标记与分层基准（第四阶段）",
+      "groupTitle": "小地图与分层",
+      "feature": "minimap",
+      "featureName": "小地图与分层",
+      "control": "number",
+      "options": null,
+      "min": 0,
+      "max": 0.5,
+      "step": 0.01,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "灰度低于暗像素阈值（MINIMAP_CANVAS_DARK_LEVEL）的像素占比低于该值判画布不存在；0=关闭该判据。",
+      "inline": "暗像素占比下限；只拒“几乎没有暗像素”的画面",
+      "locked": false,
+      "lockReason": "",
+      "risk": null,
+      "rangeNote": "",
+      "source": "spec",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "minimap_tracker.py:180"
+      ],
+      "refCount": 1,
+      "line": 284
+    },
+    {
+      "key": "MINIMAP_CANVAS_DARK_LEVEL",
+      "label": "暗像素灰度阈值",
+      "type": "int",
+      "default": 60,
+      "group": "小地图主角标记与分层基准（第四阶段）",
+      "groupTitle": "小地图与分层",
+      "feature": "minimap",
+      "featureName": "小地图与分层",
+      "control": "number",
+      "options": null,
+      "min": 0,
+      "max": 128,
+      "step": 1,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "灰度低于该值的像素算「暗像素」，参与画布暗像素占比统计。",
+      "inline": "灰度低于该值算“暗像素”",
+      "locked": false,
+      "lockReason": "",
+      "risk": null,
+      "rangeNote": "",
+      "source": "spec",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "minimap_tracker.py:125"
+      ],
+      "refCount": 1,
+      "line": 285
     },
     {
       "key": "PLATFORM_LAYER_SOURCE",
@@ -7166,11 +7490,166 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:305",
-        "minimap_tracker.py:459"
+        "combat_fsm.py:1181",
+        "main.py:309",
+        "main.py:1026",
+        "map_topology.py:710"
+      ],
+      "refCount": 6,
+      "line": 288
+    },
+    {
+      "key": "POSE_ESTIMATOR_ENABLED",
+      "label": "姿态估计器",
+      "type": "bool",
+      "default": false,
+      "group": "小地图主角标记与分层基准（第四阶段）",
+      "groupTitle": "小地图与分层",
+      "feature": "minimap",
+      "featureName": "小地图与分层",
+      "control": "switch",
+      "options": null,
+      "min": null,
+      "max": null,
+      "step": null,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "打开后用 PoseEstimator（Kalman + 短按冲量 + 吸附）替代 LayerResolver 算层基准。",
+      "inline": "True=用 4 状态 Kalman 估计器替代 LayerResolver",
+      "locked": false,
+      "lockReason": "",
+      "risk": {
+        "level": "high",
+        "text": "默认关闭；未真机核对前打开可能翻错层，导致走位/换台用错平台。"
+      },
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "combat_fsm.py:745",
+        "combat_fsm.py:774"
       ],
       "refCount": 2,
-      "line": 249
+      "line": 293
+    },
+    {
+      "key": "POSE_SNAP_ENABLED",
+      "label": "拓扑吸附",
+      "type": "bool",
+      "default": false,
+      "group": "小地图主角标记与分层基准（第四阶段）",
+      "groupTitle": "小地图与分层",
+      "feature": "minimap",
+      "featureName": "小地图与分层",
+      "control": "switch",
+      "options": null,
+      "min": null,
+      "max": null,
+      "step": null,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "允许按拓扑平台/绳梯对估计位置做吸附；仅在姿态估计器打开时生效。",
+      "inline": "True=允许按拓扑平台/绳梯做位置吸附",
+      "locked": false,
+      "lockReason": "",
+      "risk": {
+        "level": "medium",
+        "text": "吸附层错会把角色判到相邻平台。"
+      },
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "combat_fsm.py:775"
+      ],
+      "refCount": 1,
+      "line": 294
+    },
+    {
+      "key": "POSE_IMPULSE_ENABLED",
+      "label": "短按冲量",
+      "type": "bool",
+      "default": false,
+      "group": "小地图主角标记与分层基准（第四阶段）",
+      "groupTitle": "小地图与分层",
+      "feature": "minimap",
+      "featureName": "小地图与分层",
+      "control": "switch",
+      "options": null,
+      "min": null,
+      "max": null,
+      "step": null,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "把方向短按的冲量并入速度估计；仅在姿态估计器打开时生效。",
+      "inline": "True=把短按方向的冲量并入速度估计",
+      "locked": false,
+      "lockReason": "",
+      "risk": {
+        "level": "low",
+        "text": "只影响本帧速度估计，不直接改按键。"
+      },
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "combat_fsm.py:779"
+      ],
+      "refCount": 1,
+      "line": 295
+    },
+    {
+      "key": "POSE_VISION_ENABLED",
+      "label": "视觉弱观测",
+      "type": "bool",
+      "default": false,
+      "group": "小地图主角标记与分层基准（第四阶段）",
+      "groupTitle": "小地图与分层",
+      "feature": "minimap",
+      "featureName": "小地图与分层",
+      "control": "switch",
+      "options": null,
+      "min": null,
+      "max": null,
+      "step": null,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "接入 YOLO 相机位移弱观测（位置权重恒为 0，仅写诊断量）。",
+      "inline": "True=接 YOLO 相机位移弱观测（权重恒为 0）",
+      "locked": false,
+      "lockReason": "",
+      "risk": {
+        "level": "low",
+        "text": "默认关闭；只影响诊断，不改变走位。"
+      },
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "combat_fsm.py:776"
+      ],
+      "refCount": 1,
+      "line": 296
     },
     {
       "key": "TARGET_NO_DAMAGE_SEC",
@@ -7202,12 +7681,12 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:342",
-        "combat_fsm.py:625",
-        "main.py:675"
+        "combat_fsm.py:371",
+        "combat_fsm.py:696",
+        "main.py:680"
       ],
       "refCount": 3,
-      "line": 253
+      "line": 300
     },
     {
       "key": "TARGET_NO_DAMAGE_DROP",
@@ -7242,10 +7721,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:631"
+        "combat_fsm.py:702"
       ],
       "refCount": 1,
-      "line": 254
+      "line": 301
     },
     {
       "key": "TARGET_NO_DAMAGE_BLACKLIST_SEC",
@@ -7280,11 +7759,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:333",
-        "main.py:676"
+        "combat_fsm.py:362",
+        "main.py:681"
       ],
       "refCount": 2,
-      "line": 255
+      "line": 302
     },
     {
       "key": "ITEM_REQUIRE_STEADY",
@@ -7316,10 +7795,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1123"
+        "combat_fsm.py:1436"
       ],
       "refCount": 1,
-      "line": 259
+      "line": 306
     },
     {
       "key": "MAP_TOPOLOGY",
@@ -7354,10 +7833,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "map_topology.py:254"
+        "map_topology.py:849"
       ],
       "refCount": 1,
-      "line": 264
+      "line": 311
     },
     {
       "key": "MAP_TOPOLOGY_PATH",
@@ -7392,10 +7871,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "map_topology.py:257"
+        "map_topology.py:852"
       ],
       "refCount": 1,
-      "line": 265
+      "line": 312
     },
     {
       "key": "PLATFORM_EDGE_GUARD_ENABLED",
@@ -7427,10 +7906,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:893"
+        "combat_fsm.py:1139"
       ],
       "refCount": 1,
-      "line": 266
+      "line": 313
     },
     {
       "key": "PLATFORM_EDGE_MARGIN",
@@ -7465,11 +7944,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:902",
+        "combat_fsm.py:1153",
         "dash.py:93"
       ],
       "refCount": 2,
-      "line": 267
+      "line": 314
     },
     {
       "key": "PLATFORM_EDGE_MIN_WIDTH",
@@ -7504,10 +7983,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:904"
+        "combat_fsm.py:1155"
       ],
       "refCount": 1,
-      "line": 268
+      "line": 315
     },
     {
       "key": "TOPOLOGY_STEP_TIMEOUT",
@@ -7542,10 +8021,12 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:852"
+        "combat_fsm.py:1062",
+        "step_executor.py:178",
+        "step_executor.py:214"
       ],
-      "refCount": 1,
-      "line": 269
+      "refCount": 3,
+      "line": 316
     },
     {
       "key": "TOPOLOGY_STEP_RETRY_SEC",
@@ -7580,11 +8061,348 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:787",
-        "combat_fsm.py:867"
+        "combat_fsm.py:985",
+        "combat_fsm.py:1082"
       ],
       "refCount": 2,
-      "line": 270
+      "line": 317
+    },
+    {
+      "key": "NAV_EDGE_PENALTY_ENABLED",
+      "label": "失败边惩罚",
+      "type": "bool",
+      "default": false,
+      "group": "平台拓扑与换台路径（第五阶段）",
+      "groupTitle": "平台拓扑",
+      "feature": "topology",
+      "featureName": "平台拓扑",
+      "control": "switch",
+      "options": null,
+      "min": null,
+      "max": null,
+      "step": null,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "规划时把失败过的边按 1/3/7 阶梯加价，避免反复撞同一条走不通的边。",
+      "inline": "True=看历史失败；False=只按边数最短",
+      "locked": false,
+      "lockReason": "",
+      "risk": {
+        "level": "low",
+        "text": "只影响选路偏好；关闭后按边数最短规划。"
+      },
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "map_topology.py:448"
+      ],
+      "refCount": 1,
+      "line": 321
+    },
+    {
+      "key": "NAV_EDGE_PENALTY_CAP",
+      "label": "失败边惩罚上限",
+      "type": "int",
+      "default": 7,
+      "group": "平台拓扑与换台路径（第五阶段）",
+      "groupTitle": "平台拓扑",
+      "feature": "topology",
+      "featureName": "平台拓扑",
+      "control": "number",
+      "options": null,
+      "min": 1,
+      "max": 63,
+      "step": 2,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "惩罚阶梯 2^n-1（1/3/7…）的封顶值；达到上限后不再增加。",
+      "inline": "惩罚阶梯 2^n-1（1/3/7）的封顶值",
+      "locked": false,
+      "lockReason": "",
+      "risk": {
+        "level": "low",
+        "text": "只影响选路偏好，不会把边变成不可走。"
+      },
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "map_topology.py:453"
+      ],
+      "refCount": 1,
+      "line": 322
+    },
+    {
+      "key": "NAV_STATE_ENABLED",
+      "label": "导航状态 sidecar",
+      "type": "bool",
+      "default": false,
+      "group": "平台拓扑与换台路径（第五阶段）",
+      "groupTitle": "平台拓扑",
+      "feature": "topology",
+      "featureName": "平台拓扑",
+      "control": "switch",
+      "options": null,
+      "min": null,
+      "max": null,
+      "step": null,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "读写拓扑同目录的 nav_state.json（禁用边）；关闭后既不读也不写。",
+      "inline": "True=读写 nav_state.json；False=都不读不写",
+      "locked": false,
+      "lockReason": "",
+      "risk": {
+        "level": "medium",
+        "text": "关闭后已拉黑的边不再生效，可能重新撞上走不通的连接点。"
+      },
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "map_topology.py:537",
+        "map_topology.py:555",
+        "map_topology.py:570"
+      ],
+      "refCount": 3,
+      "line": 324
+    },
+    {
+      "key": "NAV_STATE_FILENAME",
+      "label": "导航状态文件名",
+      "type": "str",
+      "default": "nav_state.json",
+      "group": "平台拓扑与换台路径（第五阶段）",
+      "groupTitle": "平台拓扑",
+      "feature": "topology",
+      "featureName": "平台拓扑",
+      "control": "text",
+      "options": null,
+      "min": null,
+      "max": null,
+      "step": null,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "禁用边 sidecar 文件名，固定与拓扑 JSON 同目录；带路径会被拍平成文件名。",
+      "inline": "sidecar 文件名（不允许带路径）",
+      "locked": false,
+      "lockReason": "",
+      "risk": null,
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "map_topology.py:130",
+        "topology_manager.py:447"
+      ],
+      "refCount": 2,
+      "line": 325
+    },
+    {
+      "key": "NAV_STATE_RELOAD_SEC",
+      "label": "导航状态热重载间隔",
+      "type": "float",
+      "default": 1.0,
+      "group": "平台拓扑与换台路径（第五阶段）",
+      "groupTitle": "平台拓扑",
+      "feature": "topology",
+      "featureName": "平台拓扑",
+      "control": "number",
+      "options": null,
+      "min": 0,
+      "max": 60,
+      "step": 0.5,
+      "unit": "秒",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "规划时最多每该秒数检查一次 nav_state.json 是否变化；0=每次规划都检查。",
+      "inline": "规划时最多每该秒数检查一次 sidecar 变化；0=每次",
+      "locked": false,
+      "lockReason": "",
+      "risk": null,
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "map_topology.py:593"
+      ],
+      "refCount": 1,
+      "line": 326
+    },
+    {
+      "key": "NAV_STEP_EXECUTOR_ENABLED",
+      "label": "步骤执行器",
+      "type": "bool",
+      "default": false,
+      "group": "平台拓扑与换台路径（第五阶段）",
+      "groupTitle": "平台拓扑",
+      "feature": "topology",
+      "featureName": "平台拓扑",
+      "control": "switch",
+      "options": null,
+      "min": null,
+      "max": null,
+      "step": null,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "打开后换台步骤改走 motion_control + step_executor（非阻塞状态机 + 回执）；关闭走原路径，两者同输入下结果一致。",
+      "inline": "",
+      "locked": false,
+      "lockReason": "",
+      "risk": {
+        "level": "medium",
+        "text": "新路径默认关闭；切换前请先用自检确认 A/B 等价。"
+      },
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "combat_fsm.py:1005",
+        "combat_fsm.py:1096"
+      ],
+      "refCount": 2,
+      "line": 330
+    },
+    {
+      "key": "NAV_CORRIDOR_ENABLED",
+      "label": "走廊修正与恢复",
+      "type": "bool",
+      "default": false,
+      "group": "平台拓扑与换台路径（第五阶段）",
+      "groupTitle": "平台拓扑",
+      "feature": "topology",
+      "featureName": "平台拓扑",
+      "control": "switch",
+      "options": null,
+      "min": null,
+      "max": null,
+      "step": null,
+      "unit": "",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "走向连接点时检测横向偏移并纠正，长时间无位移则小跳脱困；仅新执行器路径生效。",
+      "inline": "",
+      "locked": false,
+      "lockReason": "",
+      "risk": {
+        "level": "low",
+        "text": "默认关闭；关闭时不额外按键，与改造前行为一致。"
+      },
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "step_executor.py:192"
+      ],
+      "refCount": 1,
+      "line": 333
+    },
+    {
+      "key": "NAV_CORRIDOR_MARGIN_PX",
+      "label": "走廊放宽",
+      "type": "int",
+      "default": 60,
+      "group": "平台拓扑与换台路径（第五阶段）",
+      "groupTitle": "平台拓扑",
+      "feature": "topology",
+      "featureName": "平台拓扑",
+      "control": "number",
+      "options": null,
+      "min": 0,
+      "max": 400,
+      "step": 5,
+      "unit": "px",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "走廊以路径起点与连接点为准向左右各放宽该像素；超出视为偏移。",
+      "inline": "走廊左右放宽（像素）；超出即视为偏移，需真机标定",
+      "locked": false,
+      "lockReason": "",
+      "risk": null,
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "step_executor.py:200"
+      ],
+      "refCount": 1,
+      "line": 334
+    },
+    {
+      "key": "MAP_TOPOLOGY_REF_SIZE",
+      "label": "拓扑参考分辨率",
+      "type": "tuple",
+      "default": [
+        1366,
+        768
+      ],
+      "group": "平台拓扑与换台路径（第五阶段）",
+      "groupTitle": "平台拓扑",
+      "feature": "topology",
+      "featureName": "平台拓扑",
+      "control": "size",
+      "options": null,
+      "min": 0,
+      "max": 4096,
+      "step": 1,
+      "unit": "px",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "拓扑 JSON 的坐标参考（窗口客户区宽, 高）；y_band 与 edge.x 的校验都按它，窗口不是 1366×768 时必须同步改。",
+      "inline": "",
+      "locked": false,
+      "lockReason": "",
+      "risk": null,
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "map_topology.py:690"
+      ],
+      "refCount": 1,
+      "line": 339
     },
     {
       "key": "STUCK_WATCHDOG_ENABLED",
@@ -7616,10 +8434,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "stuck_watchdog.py:53"
+        "stuck_watchdog.py:62"
       ],
       "refCount": 1,
-      "line": 273
+      "line": 342
     },
     {
       "key": "STUCK_NO_MOVE_SEC",
@@ -7654,10 +8472,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "stuck_watchdog.py:83"
+        "stuck_watchdog.py:98"
       ],
       "refCount": 1,
-      "line": 274
+      "line": 343
     },
     {
       "key": "STUCK_MIN_MOVE_PX",
@@ -7692,10 +8510,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "stuck_watchdog.py:78"
+        "stuck_watchdog.py:93"
       ],
       "refCount": 1,
-      "line": 275
+      "line": 344
     },
     {
       "key": "STUCK_LADDER_FAIL_LIMIT",
@@ -7730,10 +8548,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "stuck_watchdog.py:60"
+        "stuck_watchdog.py:69"
       ],
       "refCount": 1,
-      "line": 276
+      "line": 345
     },
     {
       "key": "STUCK_ESCAPE_MAX",
@@ -7768,10 +8586,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "stuck_watchdog.py:98"
+        "stuck_watchdog.py:113"
       ],
       "refCount": 1,
-      "line": 277
+      "line": 346
     },
     {
       "key": "STUCK_ESCAPE_WINDOW_SEC",
@@ -7806,11 +8624,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "stuck_watchdog.py:43",
-        "stuck_watchdog.py:96"
+        "stuck_watchdog.py:45",
+        "stuck_watchdog.py:111"
       ],
       "refCount": 2,
-      "line": 278
+      "line": 347
     },
     {
       "key": "STUCK_ESCAPE_MOVE_SEC",
@@ -7845,10 +8663,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:985"
+        "combat_fsm.py:1268"
       ],
       "refCount": 1,
-      "line": 279
+      "line": 348
     },
     {
       "key": "STUCK_PAUSE_SEC",
@@ -7883,11 +8701,46 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:976",
-        "combat_fsm.py:982"
+        "combat_fsm.py:1253",
+        "combat_fsm.py:1259"
       ],
       "refCount": 2,
-      "line": 280
+      "line": 349
+    },
+    {
+      "key": "STUCK_ENGAGED_ATTACK_SEC",
+      "label": "战斗期无位移宽限",
+      "type": "float",
+      "default": 2.0,
+      "group": "卡死看门狗（第五阶段）",
+      "groupTitle": "卡死看门狗",
+      "feature": "watchdog",
+      "featureName": "卡死看门狗",
+      "control": "number",
+      "options": null,
+      "min": 0,
+      "max": 10,
+      "step": 0.1,
+      "unit": "秒",
+      "allowEmpty": false,
+      "suggestions": null,
+      "placeholder": "",
+      "desc": "最近出过手的该秒数内，小地图不动不算卡死（站桩打怪的正常现象）；0=只认「有目标且在停止半径内」。",
+      "inline": "",
+      "locked": false,
+      "lockReason": "",
+      "risk": null,
+      "rangeNote": "",
+      "source": "table",
+      "apply": {
+        "mode": "hot",
+        "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
+      },
+      "refs": [
+        "combat_fsm.py:403"
+      ],
+      "refCount": 1,
+      "line": 352
     },
     {
       "key": "CALIB_DEFAULT_BOX",
@@ -7930,7 +8783,7 @@
         "calib_image.py:93"
       ],
       "refCount": 1,
-      "line": 284
+      "line": 356
     },
     {
       "key": "OVERRIDE_ENABLED",
@@ -7962,13 +8815,13 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:329",
-        "main.py:1175",
+        "main.py:334",
+        "main.py:1246",
         "override_bridge.py:246",
         "override_bridge.py:252"
       ],
       "refCount": 4,
-      "line": 288
+      "line": 360
     },
     {
       "key": "OVERRIDE_SOURCE",
@@ -8007,11 +8860,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:336",
+        "main.py:341",
         "override_bridge.py:210"
       ],
       "refCount": 2,
-      "line": 289
+      "line": 361
     },
     {
       "key": "OVERRIDE_FILE_PATH",
@@ -8049,7 +8902,7 @@
         "override_bridge.py:102"
       ],
       "refCount": 1,
-      "line": 290
+      "line": 362
     },
     {
       "key": "OVERRIDE_SHARED_STATE_PATH",
@@ -8087,7 +8940,7 @@
         "override_bridge.py:188"
       ],
       "refCount": 1,
-      "line": 291
+      "line": 363
     },
     {
       "key": "OVERRIDE_HTTP_URL",
@@ -8125,7 +8978,7 @@
         "override_bridge.py:120"
       ],
       "refCount": 1,
-      "line": 292
+      "line": 364
     },
     {
       "key": "OVERRIDE_TCP_HOST",
@@ -8163,7 +9016,7 @@
         "override_bridge.py:141"
       ],
       "refCount": 1,
-      "line": 293
+      "line": 365
     },
     {
       "key": "OVERRIDE_TCP_PORT",
@@ -8201,7 +9054,7 @@
         "override_bridge.py:142"
       ],
       "refCount": 1,
-      "line": 294
+      "line": 366
     },
     {
       "key": "OVERRIDE_HTTP_TIMEOUT",
@@ -8240,7 +9093,7 @@
         "override_bridge.py:143"
       ],
       "refCount": 2,
-      "line": 295
+      "line": 367
     },
     {
       "key": "OVERRIDE_POLL_INTERVAL_SEC",
@@ -8276,7 +9129,7 @@
       },
       "refs": [],
       "refCount": 0,
-      "line": 298
+      "line": 370
     },
     {
       "key": "OVERRIDE_TIMEOUT_SEC",
@@ -8308,13 +9161,13 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:332",
-        "main.py:1447",
-        "main.py:1457",
-        "main.py:1462"
+        "main.py:337",
+        "main.py:1520",
+        "main.py:1530",
+        "main.py:1535"
       ],
       "refCount": 6,
-      "line": 299
+      "line": 371
     },
     {
       "key": "OVERRIDE_STALE_ACTION",
@@ -8349,13 +9202,13 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:333",
-        "main.py:1448",
-        "main.py:1458",
-        "main.py:1459"
+        "main.py:338",
+        "main.py:1521",
+        "main.py:1531",
+        "main.py:1532"
       ],
       "refCount": 7,
-      "line": 300
+      "line": 372
     },
     {
       "key": "OVERRIDE_IDLE_SLEEP_SEC",
@@ -8387,10 +9240,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1485"
+        "main.py:1558"
       ],
       "refCount": 1,
-      "line": 301
+      "line": 373
     },
     {
       "key": "RECORD_DROP_HALF_WIDTH",
@@ -8428,7 +9281,7 @@
         "topology_recorder.py:92"
       ],
       "refCount": 1,
-      "line": 304
+      "line": 376
     },
     {
       "key": "RECORD_SAVE_ON_EXIT",
@@ -8460,10 +9313,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1751"
+        "main.py:1831"
       ],
       "refCount": 1,
-      "line": 305
+      "line": 377
     },
     {
       "key": "HUMANIZE_PM_RATIO",
@@ -8498,7 +9351,7 @@
         "controller.py:115"
       ],
       "refCount": 1,
-      "line": 308
+      "line": 380
     },
     {
       "key": "ATTACK_INTERVAL_JITTER_RATIO",
@@ -8533,7 +9386,7 @@
         "controller.py:305"
       ],
       "refCount": 1,
-      "line": 309
+      "line": 381
     },
     {
       "key": "DOWN_JUMP_HOLD_JITTER_RATIO",
@@ -8568,7 +9421,7 @@
         "controller.py:430"
       ],
       "refCount": 1,
-      "line": 310
+      "line": 382
     },
     {
       "key": "PATROL_TURN_PAUSE_SEC",
@@ -8600,10 +9453,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1032"
+        "combat_fsm.py:1322"
       ],
       "refCount": 1,
-      "line": 311
+      "line": 383
     },
     {
       "key": "BUFF_WINDUP_SEC",
@@ -8635,10 +9488,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1154"
+        "combat_fsm.py:1467"
       ],
       "refCount": 1,
-      "line": 312
+      "line": 384
     },
     {
       "key": "PICKUP_WINDUP_SEC",
@@ -8670,10 +9523,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1180"
+        "combat_fsm.py:1493"
       ],
       "refCount": 1,
-      "line": 313
+      "line": 385
     },
     {
       "key": "LADDER_LANDING_BUFFER_SEC",
@@ -8705,11 +9558,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:468",
-        "combat_fsm.py:745"
+        "combat_fsm.py:539",
+        "combat_fsm.py:888"
       ],
       "refCount": 2,
-      "line": 316
+      "line": 388
     },
     {
       "key": "CROWD_ESCALATE_TRIGGERS",
@@ -8741,10 +9594,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "monitor.py:124"
+        "monitor.py:163"
       ],
       "refCount": 1,
-      "line": 319
+      "line": 391
     },
     {
       "key": "CROWD_ESCALATE_AFTER_SEC",
@@ -8776,11 +9629,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1325",
-        "monitor.py:123"
+        "main.py:1398",
+        "monitor.py:162"
       ],
       "refCount": 2,
-      "line": 320
+      "line": 392
     },
     {
       "key": "CROWD_ESCALATE_ACTION",
@@ -8815,10 +9668,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1329"
+        "main.py:1402"
       ],
       "refCount": 1,
-      "line": 321
+      "line": 393
     },
     {
       "key": "CHANNEL_ACTION_ENABLED",
@@ -8854,12 +9707,12 @@
       },
       "refs": [
         "line_switch.py:86",
-        "main.py:341",
-        "preflight.py:384",
-        "preflight.py:411"
+        "main.py:346",
+        "preflight.py:390",
+        "preflight.py:417"
       ],
       "refCount": 4,
-      "line": 325
+      "line": 397
     },
     {
       "key": "KEY_MENU",
@@ -8973,10 +9826,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "config.py（步骤表）:334"
+        "config.py（步骤表）:406"
       ],
       "refCount": 1,
-      "line": 326
+      "line": 398
     },
     {
       "key": "KEY_CHANNEL_SELECT",
@@ -9091,11 +9944,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "preflight.py:409",
-        "config.py（步骤表）:334"
+        "preflight.py:415",
+        "config.py（步骤表）:406"
       ],
       "refCount": 2,
-      "line": 327
+      "line": 399
     },
     {
       "key": "KEY_CONFIRM",
@@ -9209,10 +10062,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "config.py（步骤表）:334"
+        "config.py（步骤表）:406"
       ],
       "refCount": 1,
-      "line": 328
+      "line": 400
     },
     {
       "key": "KEY_TOWN_SCROLL",
@@ -9327,11 +10180,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "preflight.py:410",
-        "config.py（步骤表）:341"
+        "preflight.py:416",
+        "config.py（步骤表）:413"
       ],
       "refCount": 2,
-      "line": 329
+      "line": 401
     },
     {
       "key": "CHANNEL_SWITCH_STEPS",
@@ -9394,11 +10247,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:239",
-        "main.py:873"
+        "main.py:238",
+        "main.py:893"
       ],
       "refCount": 2,
-      "line": 334
+      "line": 406
     },
     {
       "key": "TOWN_RETURN_STEPS",
@@ -9445,11 +10298,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:350",
-        "main.py:874"
+        "main.py:355",
+        "main.py:894"
       ],
       "refCount": 2,
-      "line": 341
+      "line": 413
     },
     {
       "key": "MAP_CHANGE_MIN_DIFF",
@@ -9482,12 +10335,12 @@
       },
       "refs": [
         "line_switch.py:149",
-        "main.py:385",
-        "main.py:1053",
-        "topology_manager.py:299"
+        "main.py:394",
+        "main.py:1099",
+        "topology_manager.py:305"
       ],
       "refCount": 4,
-      "line": 346
+      "line": 418
     },
     {
       "key": "MAP_CHANGE_TIMEOUT",
@@ -9522,7 +10375,7 @@
         "line_switch.py:153"
       ],
       "refCount": 1,
-      "line": 347
+      "line": 419
     },
     {
       "key": "CHANNEL_SEQUENCE_TIMEOUT",
@@ -9557,7 +10410,7 @@
         "line_switch.py:140"
       ],
       "refCount": 1,
-      "line": 348
+      "line": 420
     },
     {
       "key": "MAP_STABLE_SEC",
@@ -9590,12 +10443,12 @@
       },
       "refs": [
         "line_switch.py:152",
-        "main.py:384",
-        "main.py:1054",
-        "topology_manager.py:303"
+        "main.py:393",
+        "main.py:1100",
+        "topology_manager.py:309"
       ],
       "refCount": 4,
-      "line": 349
+      "line": 421
     },
     {
       "key": "CUSTOM_CONFIG_PATH",
@@ -9630,12 +10483,12 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "custom_config.py:150",
-        "main.py:1801",
-        "preflight.py:531"
+        "custom_config.py:162",
+        "main.py:1881",
+        "preflight.py:553"
       ],
       "refCount": 3,
-      "line": 352
+      "line": 424
     },
     {
       "key": "CUSTOM_CONFIG_STRICT",
@@ -9670,10 +10523,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1807"
+        "main.py:1887"
       ],
       "refCount": 1,
-      "line": 353
+      "line": 425
     },
     {
       "key": "MAP_TOPOLOGY_DIR",
@@ -9709,11 +10562,11 @@
       },
       "refs": [
         "preflight.py:207",
-        "topology_manager.py:168",
-        "topology_manager.py:423"
+        "topology_manager.py:174",
+        "topology_manager.py:429"
       ],
       "refCount": 3,
-      "line": 354
+      "line": 426
     },
     {
       "key": "MAP_TOPOLOGY_NAME",
@@ -9748,12 +10601,13 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:372",
-        "main.py:373",
-        "main.py:377"
+        "main.py:377",
+        "main.py:378",
+        "main.py:382",
+        "main.py:386"
       ],
-      "refCount": 3,
-      "line": 355
+      "refCount": 4,
+      "line": 427
     },
     {
       "key": "MAP_HOTKEY_RELOAD",
@@ -9867,10 +10721,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:411"
+        "main.py:416"
       ],
       "refCount": 1,
-      "line": 356
+      "line": 428
     },
     {
       "key": "MAP_HOTKEY_NEXT",
@@ -9984,10 +10838,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:413"
+        "main.py:418"
       ],
       "refCount": 1,
-      "line": 357
+      "line": 429
     },
     {
       "key": "DIAGNOSE_INTERVAL_SEC",
@@ -10019,11 +10873,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:401",
-        "main.py:1719"
+        "main.py:406",
+        "main.py:1799"
       ],
       "refCount": 2,
-      "line": 360
+      "line": 432
     },
     {
       "key": "MAP_AUTO_SWITCH_ENABLED",
@@ -10055,13 +10909,13 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:381",
-        "main.py:1041",
-        "main.py:1147",
-        "main.py:1209"
+        "main.py:390",
+        "main.py:1087",
+        "main.py:1218",
+        "main.py:1282"
       ],
       "refCount": 4,
-      "line": 366
+      "line": 438
     },
     {
       "key": "MAP_FP_SIZE",
@@ -10099,10 +10953,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "topology_manager.py:87"
+        "topology_manager.py:93"
       ],
       "refCount": 1,
-      "line": 369
+      "line": 441
     },
     {
       "key": "MAP_FP_DIR",
@@ -10137,10 +10991,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "topology_manager.py:165"
+        "topology_manager.py:171"
       ],
       "refCount": 1,
-      "line": 371
+      "line": 443
     },
     {
       "key": "MAP_FP_MIN_SCORE",
@@ -10175,11 +11029,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:386",
-        "topology_manager.py:567"
+        "main.py:395",
+        "topology_manager.py:622"
       ],
       "refCount": 2,
-      "line": 373
+      "line": 445
     },
     {
       "key": "MAP_FP_MARGIN",
@@ -10214,11 +11068,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "topology_manager.py:572",
-        "topology_manager.py:581"
+        "topology_manager.py:627",
+        "topology_manager.py:636"
       ],
       "refCount": 2,
-      "line": 375
+      "line": 447
     },
     {
       "key": "MAP_STABLE_DIFF",
@@ -10253,11 +11107,11 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:384",
-        "topology_manager.py:301"
+        "main.py:393",
+        "topology_manager.py:307"
       ],
       "refCount": 2,
-      "line": 377
+      "line": 449
     },
     {
       "key": "MAP_CHANGE_SETTLE_MAX_SEC",
@@ -10292,11 +11146,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1059",
-        "topology_manager.py:305"
+        "main.py:1105",
+        "topology_manager.py:311"
       ],
       "refCount": 2,
-      "line": 379
+      "line": 451
     },
     {
       "key": "MAP_SWITCH_COOLDOWN_SEC",
@@ -10331,10 +11185,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1071"
+        "main.py:1139"
       ],
       "refCount": 1,
-      "line": 381
+      "line": 453
     },
     {
       "key": "MAP_OCR_ENABLED",
@@ -10366,10 +11220,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "topology_manager.py:583"
+        "topology_manager.py:638"
       ],
       "refCount": 1,
-      "line": 383
+      "line": 455
     },
     {
       "key": "PLAYER_ANCHOR_X",
@@ -10404,11 +11258,11 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:23",
-        "main.py:82"
+        "detector.py:47",
+        "main.py:81"
       ],
       "refCount": 2,
-      "line": 387
+      "line": 459
     },
     {
       "key": "PLAYER_ANCHOR_Y",
@@ -10443,11 +11297,11 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:23",
-        "main.py:82"
+        "detector.py:47",
+        "main.py:81"
       ],
       "refCount": 2,
-      "line": 388
+      "line": 460
     },
     {
       "key": "PLAYER_ANCHOR_RADIUS",
@@ -10479,10 +11333,10 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:23"
+        "detector.py:47"
       ],
       "refCount": 1,
-      "line": 389
+      "line": 461
     },
     {
       "key": "PLAYER_TRACK_MAX_DIST",
@@ -10514,10 +11368,10 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:23"
+        "detector.py:47"
       ],
       "refCount": 1,
-      "line": 390
+      "line": 462
     },
     {
       "key": "PLAYER_GRACE_SEC",
@@ -10549,11 +11403,11 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:311",
+        "main.py:315",
         "player_lost.py:51"
       ],
       "refCount": 2,
-      "line": 391
+      "line": 463
     },
     {
       "key": "PLAYER_LOST_SEC",
@@ -10585,11 +11439,11 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:311",
+        "main.py:315",
         "player_lost.py:53"
       ],
       "refCount": 2,
-      "line": 395
+      "line": 467
     },
     {
       "key": "PLAYER_RETRY_CONF",
@@ -10621,11 +11475,11 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:312",
+        "main.py:316",
         "player_lost.py:55"
       ],
       "refCount": 2,
-      "line": 396
+      "line": 468
     },
     {
       "key": "PLAYER_RETRY_INTERVAL_SEC",
@@ -10657,11 +11511,11 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:313",
+        "main.py:317",
         "player_lost.py:57"
       ],
       "refCount": 2,
-      "line": 397
+      "line": 469
     },
     {
       "key": "PLAYER_RETRY_ROI_W",
@@ -10693,11 +11547,11 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:314",
+        "main.py:318",
         "player_lost.py:60"
       ],
       "refCount": 2,
-      "line": 398
+      "line": 470
     },
     {
       "key": "PLAYER_RETRY_ROI_H",
@@ -10732,7 +11586,7 @@
         "player_lost.py:62"
       ],
       "refCount": 1,
-      "line": 399
+      "line": 471
     },
     {
       "key": "PLAYER_LOST_WARN_INTERVAL_SEC",
@@ -10764,11 +11618,11 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:316",
+        "main.py:320",
         "player_lost.py:64"
       ],
       "refCount": 2,
-      "line": 400
+      "line": 472
     },
     {
       "key": "PLAYER_LOST_RECOVER_HOOK",
@@ -10804,12 +11658,12 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:315",
-        "main.py:625",
+        "main.py:319",
+        "main.py:630",
         "player_lost.py:191"
       ],
       "refCount": 3,
-      "line": 401
+      "line": 473
     },
     {
       "key": "INFERENCE_INTERVAL",
@@ -10841,10 +11695,10 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "main.py:82"
+        "main.py:81"
       ],
       "refCount": 1,
-      "line": 404
+      "line": 476
     },
     {
       "key": "MAX_FPS",
@@ -10876,10 +11730,10 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "main.py:82"
+        "main.py:81"
       ],
       "refCount": 1,
-      "line": 405
+      "line": 477
     },
     {
       "key": "DEBUG_MODE",
@@ -10914,7 +11768,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 406
+      "line": 478
     },
     {
       "key": "SHOW_WINDOW",
@@ -10946,10 +11800,10 @@
         "note": "预览窗在启动时创建，改后需重启。"
       },
       "refs": [
-        "main.py:82"
+        "main.py:81"
       ],
       "refCount": 1,
-      "line": 407
+      "line": 479
     },
     {
       "key": "LOG_DIR",
@@ -10981,10 +11835,10 @@
         "note": "日志句柄在启动时创建，改后需重启。"
       },
       "refs": [
-        "main.py:82"
+        "main.py:81"
       ],
       "refCount": 1,
-      "line": 408
+      "line": 480
     },
     {
       "key": "LOG_LEVEL",
@@ -11022,10 +11876,10 @@
         "note": "日志级别在启动时设置一次，改后需重启。"
       },
       "refs": [
-        "main.py:82"
+        "main.py:81"
       ],
       "refCount": 1,
-      "line": 409
+      "line": 481
     },
     {
       "key": "DEBUG_HUD",
@@ -11057,11 +11911,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:307",
-        "main.py:850"
+        "main.py:311",
+        "main.py:870"
       ],
       "refCount": 2,
-      "line": 412
+      "line": 484
     },
     {
       "key": "DEBUG_SAVE_DIR",
@@ -11097,11 +11951,11 @@
       },
       "refs": [
         "calib_image.py:165",
-        "main.py:722",
-        "main.py:724"
+        "main.py:727",
+        "main.py:729"
       ],
       "refCount": 3,
-      "line": 413
+      "line": 485
     },
     {
       "key": "DEBUG_SAVE_INTERVAL_SEC",
@@ -11136,12 +11990,12 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:308",
-        "main.py:717",
-        "main.py:1800"
+        "main.py:312",
+        "main.py:722",
+        "main.py:1880"
       ],
       "refCount": 3,
-      "line": 414
+      "line": 486
     },
     {
       "key": "CALIB_LOG_INTERVAL_SEC",
@@ -11176,10 +12030,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1715"
+        "main.py:1795"
       ],
       "refCount": 1,
-      "line": 415
+      "line": 487
     },
     {
       "key": "HP_BAR_REGION",
@@ -11223,7 +12077,7 @@
         "ui_detector.py:7"
       ],
       "refCount": 2,
-      "line": 418
+      "line": 490
     },
     {
       "key": "MP_BAR_REGION",
@@ -11266,7 +12120,7 @@
         "ui_detector.py:7"
       ],
       "refCount": 1,
-      "line": 419
+      "line": 491
     },
     {
       "key": "BAR_BASE_SIZE",
@@ -11298,14 +12152,16 @@
       "source": "table",
       "apply": {
         "mode": "restart",
-        "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
+        "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
       },
       "refs": [
         "hp_bar_detector.py:39",
+        "minimap_tracker.py:407",
+        "minimap_tracker.py:407",
         "ui_detector.py:7"
       ],
-      "refCount": 2,
-      "line": 420
+      "refCount": 4,
+      "line": 492
     },
     {
       "key": "HP_THRESHOLD",
@@ -11344,7 +12200,7 @@
         "ui_detector.py:7"
       ],
       "refCount": 2,
-      "line": 421
+      "line": 493
     },
     {
       "key": "MP_THRESHOLD",
@@ -11380,7 +12236,7 @@
         "ui_detector.py:7"
       ],
       "refCount": 2,
-      "line": 422
+      "line": 494
     },
     {
       "key": "HEAL_COOLDOWN",
@@ -11415,7 +12271,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 423
+      "line": 495
     },
     {
       "key": "POTION_MIN_VALID",
@@ -11450,7 +12306,7 @@
         "controller.py:27"
       ],
       "refCount": 1,
-      "line": 424
+      "line": 496
     },
     {
       "key": "DASH_ENABLED",
@@ -11486,10 +12342,10 @@
       },
       "refs": [
         "dash.py:46",
-        "preflight.py:434"
+        "preflight.py:440"
       ],
       "refCount": 2,
-      "line": 431
+      "line": 503
     },
     {
       "key": "KEY_DASH",
@@ -11610,7 +12466,7 @@
         "dash.py:163"
       ],
       "refCount": 5,
-      "line": 432
+      "line": 504
     },
     {
       "key": "DASH_COOLDOWN_SEC",
@@ -11647,7 +12503,7 @@
         "dash.py:106"
       ],
       "refCount": 3,
-      "line": 433
+      "line": 505
     },
     {
       "key": "DASH_MIN_DISTANCE",
@@ -11684,7 +12540,7 @@
         "dash.py:90"
       ],
       "refCount": 3,
-      "line": 434
+      "line": 506
     },
     {
       "key": "DASH_BRAKE_DISTANCE",
@@ -11720,7 +12576,7 @@
         "dash.py:87"
       ],
       "refCount": 2,
-      "line": 435
+      "line": 507
     },
     {
       "key": "DASH_ALLOW_DOUBLE",
@@ -11757,7 +12613,7 @@
         "dash.py:155"
       ],
       "refCount": 3,
-      "line": 436
+      "line": 508
     },
     {
       "key": "DASH_DOUBLE_GAP_SEC",
@@ -11792,7 +12648,7 @@
         "dash.py:147"
       ],
       "refCount": 1,
-      "line": 437
+      "line": 509
     },
     {
       "key": "DASH_MAX_CONSECUTIVE",
@@ -11829,7 +12685,7 @@
         "dash.py:105"
       ],
       "refCount": 3,
-      "line": 438
+      "line": 510
     },
     {
       "key": "DASH_CHAIN_RESET_SEC",
@@ -11864,7 +12720,7 @@
         "dash.py:102"
       ],
       "refCount": 1,
-      "line": 439
+      "line": 511
     },
     {
       "key": "DASH_KEY_GAP_SEC",
@@ -11899,7 +12755,7 @@
         "dash.py:112"
       ],
       "refCount": 1,
-      "line": 440
+      "line": 512
     },
     {
       "key": "LOGIN_GUARD_ENABLED",
@@ -11932,10 +12788,10 @@
       },
       "refs": [
         "login_guard.py:75",
-        "preflight.py:396"
+        "preflight.py:402"
       ],
       "refCount": 2,
-      "line": 443
+      "line": 515
     },
     {
       "key": "LOGIN_GUARD_ROI",
@@ -11971,10 +12827,10 @@
       },
       "refs": [
         "login_guard.py:45",
-        "preflight.py:397"
+        "preflight.py:403"
       ],
       "refCount": 2,
-      "line": 444
+      "line": 516
     },
     {
       "key": "LOGIN_GUARD_TEMPLATE_PATH",
@@ -12010,10 +12866,10 @@
       },
       "refs": [
         "login_guard.py:46",
-        "preflight.py:398"
+        "preflight.py:404"
       ],
       "refCount": 2,
-      "line": 445
+      "line": 517
     },
     {
       "key": "LOGIN_GUARD_TEMPLATE_THRESHOLD",
@@ -12048,7 +12904,7 @@
         "login_guard.py:198"
       ],
       "refCount": 1,
-      "line": 446
+      "line": 518
     },
     {
       "key": "LOGIN_GUARD_HSV_LOW",
@@ -12090,7 +12946,7 @@
         "login_guard.py:48"
       ],
       "refCount": 1,
-      "line": 449
+      "line": 521
     },
     {
       "key": "LOGIN_GUARD_HSV_HIGH",
@@ -12132,7 +12988,7 @@
         "login_guard.py:49"
       ],
       "refCount": 1,
-      "line": 450
+      "line": 522
     },
     {
       "key": "LOGIN_GUARD_MIN_RATIO",
@@ -12167,7 +13023,7 @@
         "login_guard.py:50"
       ],
       "refCount": 1,
-      "line": 451
+      "line": 523
     },
     {
       "key": "LOGIN_GUARD_CONFIRM_FRAMES",
@@ -12202,7 +13058,7 @@
         "login_guard.py:52"
       ],
       "refCount": 1,
-      "line": 452
+      "line": 524
     },
     {
       "key": "LOGIN_GUARD_CLEAR_FRAMES",
@@ -12237,7 +13093,7 @@
         "login_guard.py:54"
       ],
       "refCount": 1,
-      "line": 453
+      "line": 525
     },
     {
       "key": "LOGIN_GUARD_ACTION",
@@ -12273,10 +13129,10 @@
       },
       "refs": [
         "login_guard.py:56",
-        "main.py:360"
+        "main.py:365"
       ],
       "refCount": 2,
-      "line": 454
+      "line": 526
     },
     {
       "key": "PREFLIGHT_STRICT",
@@ -12312,10 +13168,10 @@
       },
       "refs": [
         "preflight.py:202",
-        "preflight.py:455"
+        "preflight.py:462"
       ],
       "refCount": 2,
-      "line": 459
+      "line": 531
     },
     {
       "key": "LOW_HP_FALLBACK_ENABLED",
@@ -12348,11 +13204,11 @@
       },
       "refs": [
         "low_hp_guard.py:45",
-        "preflight.py:383",
-        "preflight.py:419"
+        "preflight.py:389",
+        "preflight.py:425"
       ],
       "refCount": 3,
-      "line": 462
+      "line": 534
     },
     {
       "key": "LOW_HP_SAFE_THRESHOLD",
@@ -12385,10 +13241,10 @@
       },
       "refs": [
         "low_hp_guard.py:90",
-        "main.py:363"
+        "main.py:368"
       ],
       "refCount": 2,
-      "line": 463
+      "line": 535
     },
     {
       "key": "LOW_HP_FAIL_WINDOW_SEC",
@@ -12422,10 +13278,10 @@
       "refs": [
         "low_hp_guard.py:57",
         "low_hp_guard.py:114",
-        "main.py:364"
+        "main.py:369"
       ],
       "refCount": 3,
-      "line": 464
+      "line": 536
     },
     {
       "key": "LOW_HP_FAIL_MAX_TRIGGERS",
@@ -12458,10 +13314,10 @@
       },
       "refs": [
         "low_hp_guard.py:101",
-        "main.py:365"
+        "main.py:370"
       ],
       "refCount": 2,
-      "line": 465
+      "line": 537
     },
     {
       "key": "LOW_HP_FALLBACK_ACTION",
@@ -12497,11 +13353,11 @@
       },
       "refs": [
         "low_hp_guard.py:107",
-        "main.py:366",
-        "preflight.py:381"
+        "main.py:371",
+        "preflight.py:387"
       ],
       "refCount": 3,
-      "line": 466
+      "line": 538
     }
   ],
   "constraints": [

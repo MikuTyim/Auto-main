@@ -25,15 +25,37 @@ DEVICE = ""               # ""=自动；"cpu"；"0"=第一张 GPU
 # ----- YOLO 类别 -----
 # 当前 best.pt 的 names：{0: Ground, 1: Ladder, 2: Mushroom, 3: Pig,
 #                          4: Player, 5: Slime, 6: Snail, 7: Stump}
-# 优先按名字识别；模型 names 变了也不怕，只要名字仍叫 Player/怪物名。
+# 下面三个 *_NAME 只是“默认提示名”，不再是硬编码依赖：换训练集导出的 pt/onnx 不用改代码。
+# 名字表（id→类名）优先级：模型 names（class0.. 占位名算无名字）> 同目录 classes.txt
+#   > 同目录 data.yaml > 旧 8 类兜底表。
+# 语义分组优先级：配置类名列表 > CLASS_PLAYER_NAME 旧键 > 内置别名（player/主角…）> 兜底 ID。
+# 没有名字表（走旧 8 类兜底）时类名列表映射不到 ID，只能靠 classes.txt / data.yaml 补名字。
+# 兜底 ID 只在模型没有任何可用类名时使用。
 CLASS_PLAYER_NAME = "Player"
+# 旧字段：通配模式下不再参与解析（除主角/路人/忽略/梯子外全部算怪），
+# 仅保留兼容，避免老配置文件报“未知键”；改成具体列表请用 MONSTER_CLASS_NAMES。
 CLASS_MONSTER_NAMES = ("Mushroom", "Pig", "Slime", "Snail", "Stump")
-# 梯子单独一类：巡逻时用来尝试换层。它不能被算进 monsters，否则会被当目标攻击。
+# 梯子单独一类：只用于预览窗画框/诊断，换层入口由拓扑 ladder 边的 x 决定，也不能算进 monsters。
 CLASS_LADDER_NAME = "Ladder"
-# 兜底 ID（模型 names 缺失或用户手动指定时使用）
+# 兜底 ID（模型没有任何可用类名时才使用；填了类名列表就以类名为准）
 CLASS_PLAYER = 4
 CLASS_MONSTER = [2, 3, 5, 6, 7]
 CLASS_LADDER = 1
+
+# 通用类别映射（第一步）：解除对上面 8 个固定英文类的依赖。
+# 主角类名集合：一个模型把左右朝向拆成多类（Player_L / Player_R）时全部写上，
+# 两个 ID 都会并进 frame.players，再由 select_player 按锚点/跟踪选“我”。
+# 列表为空时退回“模型元数据里的内置别名（player/主角/玩家…）”。
+PLAYER_CLASS_NAMES = ["Player"]
+# 路人（其他玩家）别名集合：供 CrowdGuard 区分“路人”与“同模型多主角”。
+# 为空时 CrowdGuard 退回“players 里除自己之外的数量”的旧语义（第二步接线）。
+OTHER_PLAYER_CLASS_NAMES = []
+# 忽略类（宠物、掉落物、地形装饰等负样本）：既不进 players，也不进 monsters。
+IGNORED_CLASS_NAMES = []
+# 怪物类名："*" 或 None = 通配，除主角/路人/忽略类（以及梯子类）外的框一律算怪；
+# 填具体列表时只取列表内的类名。字符串 "*" 与 list 都支持，
+# config_custom.yaml 里写成 "*" 或 [类名, ...] 同样有效。
+MONSTER_CLASS_NAMES = "*"
 
 # ===== 动作键位 / 冷却 / 时序（第五阶段统一收拢）=====
 # ⚠️ 这里全部是“游戏内按键名”，必须按游戏内设置逐条对表；标 [占位] 的默认值
@@ -264,6 +286,14 @@ MINIMAP_CANVAS_DARK_LEVEL = 60     # 灰度低于该值算“暗像素”
 # auto=小地图可用就用、失效自动回退屏幕；screen=强制屏幕 Y；
 # minimap=强制只用小地图，失效时 band()=(None,"minimap") 且报 error=minimap_required
 PLATFORM_LAYER_SOURCE = "auto"
+# 状态估计消费点（第一步，默认全关）：CombatFSM 可注入 PoseEstimator，
+# 但只有 POSE_ESTIMATOR_ENABLED=True 才会用它算 band()；关闭时 band() 仍走
+# LayerResolver，逐字段等价。其余三个开关分别控制吸附/短按冲量/视觉弱观测，
+# 都必须是“真机核对过才敢开”的增强，默认关=一次都不跑。
+POSE_ESTIMATOR_ENABLED = False   # True=用 4 状态 Kalman 估计器替代 LayerResolver
+POSE_SNAP_ENABLED = False        # True=允许按拓扑平台/绳梯做位置吸附
+POSE_IMPULSE_ENABLED = False     # True=把短按方向的冲量并入速度估计
+POSE_VISION_ENABLED = False      # True=接 YOLO 相机位移弱观测（权重恒为 0）
 
 # ----- 打不动拉黑（第三阶段）-----
 # 只对“确实显血”的目标生效：未显血用约定值 1.0，不代表真的没掉血。
@@ -285,6 +315,28 @@ PLATFORM_EDGE_MARGIN = 40       # 距平台 x_min/x_max 的安全边距（像素
 PLATFORM_EDGE_MIN_WIDTH = 80    # 平台窄到 2*边距都放不下时不留边距
 TOPOLOGY_STEP_TIMEOUT = 4.0     # 单段路径（走到梯子/下跳点）超时（秒）
 TOPOLOGY_STEP_RETRY_SEC = 6.0   # 受阻目标平台的暂时避让时长
+# 规划层状态（第一步：失败惩罚 / 禁用边）——归在本分节下，不单开新分组：
+# 失败边惩罚参与“代价 = 1 + 惩罚”的 Dijkstra 选路；惩罚只存内存，
+# 换图/换线必须清空（见 MapTopology.clear_edge_penalties）；两个开关默认关。
+NAV_EDGE_PENALTY_ENABLED = False  # True=看历史失败；False=只按边数最短
+NAV_EDGE_PENALTY_CAP = 7        # 惩罚阶梯 2^n-1（1/3/7）的封顶值
+# 禁用边 sidecar：固定与拓扑 JSON 同目录，只写文件名；不写回地图 JSON。
+NAV_STATE_ENABLED = False       # True=读写 nav_state.json；False=都不读不写
+NAV_STATE_FILENAME = "nav_state.json"   # sidecar 文件名（不允许带路径）
+NAV_STATE_RELOAD_SEC = 1.0      # 规划时最多每该秒数检查一次 sidecar 变化；0=每次
+# 第一步闭环：步骤执行器。关闭（默认）时 _execute_step 走原实现，行为逐字段
+# 不变；打开后改走 motion_control（方向/跳跃/抓梯）+ step_executor（非阻塞
+# 离散状态机 + 回执），两条路径在同一输入下动作文本与按键序列一致。
+NAV_STEP_EXECUTOR_ENABLED = False
+# 走廊修正与异常恢复：只在“走向连接点”阶段生效。关闭时不做任何额外判定，
+# 走位行为与改造前逐字段一致；打开后偏出走廊会纠正方向，长时间无位移会小跳脱困。
+NAV_CORRIDOR_ENABLED = False
+NAV_CORRIDOR_MARGIN_PX = 60     # 走廊左右放宽（像素）；超出即视为偏移，需真机标定
+# 拓扑坐标参考分辨率（窗口客户区宽, 高）。parse_topology 用它校验 y_band 是否
+# 落在当前分层坐标系、edge.x 是否在窗口内；窗口不是 1366×768 时必须先改这里，
+# 否则校验会把“按别的分辨率标定的拓扑”判成不可用（这是刻意的 fail-closed：
+# 坐标系不一致时按 x/y 走位只会走错平台）。
+MAP_TOPOLOGY_REF_SIZE = (1366, 768)
 
 # ----- 卡死看门狗（第五阶段）-----
 STUCK_WATCHDOG_ENABLED = True
@@ -295,6 +347,9 @@ STUCK_ESCAPE_MAX = 3            # 窗口内脱困次数达到该值转为安全�
 STUCK_ESCAPE_WINDOW_SEC = 30.0  # 统计“连续脱困”的时间窗口
 STUCK_ESCAPE_MOVE_SEC = 0.35    # 反向微移持续时间（非阻塞，按 now 计时）
 STUCK_PAUSE_SEC = 15.0          # 连续脱困无效后的安全暂停时长
+# 最近踢过一脚（攻击）的宽限秒数：站桩打怪时小地图黄点本来就不动，
+# 该窗口内出过手就不能把“无位移”记成卡死。0=只认“有目标且在停止半径内”。
+STUCK_ENGAGED_ATTACK_SEC = 2.0
 
 # ----- 离线标定（第五阶段）-----
 # --calib-image 没给 --calib-box 时，用画面中心这块相对区域当怪物框示意

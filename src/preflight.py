@@ -270,7 +270,13 @@ def _check_topology(report, directory):
     for name in files:
         path = os.path.join(directory, name)
         topo = load_topology(path=path, data={})
-        if not topo.active:
+        if getattr(topo, "sample", False):
+            # 示例拓扑不可用于挂机：只告警不拒绝启动（默认 PREFLIGHT_STRICT=False
+            # 时仍能进纯分层模式），但绝不能显示成“可用拓扑”。
+            report.add(LEVEL_WARN, f"拓扑文件 {name}",
+                       "这是示例拓扑（sample=true），不可用于挂机",
+                       "复制成自己的地图名并真机标定 y_band/x 后再用")
+        elif not topo.active:
             reason = topo.error_text() or "没有 platforms 字段（不是本项目的拓扑 JSON）"
             report.add(LEVEL_FAIL, f"拓扑文件 {name}", reason,
                        "修正字段（platforms/edges）或把非拓扑 JSON 移出该目录")
@@ -438,15 +444,16 @@ def _check_dependencies(report):
                    "填 KEY_DASH，否则位移赶路技不会生效")
 
 
-# ── after_model：类别解析 / 兜底 ID / warmup 耗时 ────────────────────
-def _class_names(detector):
-    names = getattr(detector, "names", {}) or {}
-    return {str(value).strip().lower() for value in names.values()}
+# ── after_model：类别解析 / 名字来源 / warmup 耗时 ───────────────────
+def _class_source(detector):
+    """名字来源；兼容没有 class_name_source 的旧/假 detector。
 
-
-def _used_fallback(names, wanted):
-    wanted = tuple(str(x).strip().lower() for x in wanted)
-    return bool(wanted) and not any(name in names for name in wanted)
+    names 为空即“模型没有可用类名”，按旧 8 类兜底口径告警。
+    """
+    source = str(getattr(detector, "class_name_source", "") or "")
+    if source:
+        return source
+    return "model" if (getattr(detector, "names", {}) or {}) else "legacy"
 
 
 def after_model(detector, warmup=True, strict=None, warm_limit_ms=WARMUP_WARN_MS):
@@ -461,32 +468,47 @@ def after_model(detector, warmup=True, strict=None, warm_limit_ms=WARMUP_WARN_MS
     player_ids = sorted(getattr(detector, "player_ids", ()) or ())
     monster_ids = sorted(getattr(detector, "monster_ids", ()) or ())
     ladder_ids = sorted(getattr(detector, "ladder_ids", ()) or ())
+    other_ids = sorted(getattr(detector, "other_player_ids", ()) or ())
+    ignored_ids = sorted(getattr(detector, "ignored_ids", ()) or ())
+    source = _class_source(detector)
+    wildcard = bool(getattr(detector, "wildcard_monsters", False))
 
+    # 新语义：至少要能解析出“主角类别 + 一个怪物类别”，否则打不了怪；
+    # 梯子缺失只是换层不可用，不能当成错误。
     if player_ids:
-        report.add(LEVEL_OK, "类别:Player", f"ids={player_ids}")
+        report.add(LEVEL_OK, "类别:主角", f"ids={player_ids}")
     else:
-        report.add(LEVEL_FAIL, "类别:Player", "解析结果为空",
-                   "检查模型 names 是否含 Player，或 CLASS_PLAYER/CLASS_PLAYER_NAME")
+        report.add(LEVEL_FAIL, "类别:主角", "解析结果为空",
+                   "在 config_custom.yaml 的 PLAYER_CLASS_NAMES 填模型里代表自己"
+                   "角色的类名（左右朝向拆成多类时全部写上）；模型没有类名时"
+                   "在模型同目录放 classes.txt 或 data.yaml")
     if monster_ids:
-        report.add(LEVEL_OK, "类别:怪物", f"ids={monster_ids}")
+        report.add(LEVEL_OK, "类别:怪物",
+                   f"ids={monster_ids}" + ("（通配 *）" if wildcard else ""))
     else:
         report.add(LEVEL_FAIL, "类别:怪物", "解析结果为空",
-                   "检查模型 names 是否含怪物名，或 CLASS_MONSTER 兜底 ID")
-    if not ladder_ids:
-        report.add(LEVEL_WARN, "类别:梯子", "解析结果为空（爬梯/换台不可用）",
-                   "模型需要 Ladder 类，或在 CLASS_LADDER 填兜底 ID")
-
-    names = _class_names(detector)
-    if _used_fallback(names, (cfg.CLASS_PLAYER_NAME,)):
-        report.add(LEVEL_WARN, "类别:Player 兜底",
-                   f"模型 names 里没有 {cfg.CLASS_PLAYER_NAME!r}，用了兜底 ID "
-                   f"{player_ids}",
-                   "确认模型类别名与 CLASS_PLAYER_NAME 一致，否则会选错人")
-    if _used_fallback(names, tuple(cfg.CLASS_MONSTER_NAMES)):
-        report.add(LEVEL_WARN, "类别:怪物 兜底",
-                   "模型 names 里没有配置的怪物名，用了兜底 ID "
-                   f"{monster_ids}",
-                   "确认模型类别名与 CLASS_MONSTER_NAMES 一致，否则会漏怪")
+                   "MONSTER_CLASS_NAMES 填 \"*\" 或具体怪物类名；模型至少要有一个"
+                   "可攻击的怪物类，否则启动后只会原地巡逻")
+    if ladder_ids:
+        report.add(LEVEL_OK, "类别:梯子", f"ids={ladder_ids}")
+    else:
+        report.add(LEVEL_WARN, "类别:梯子", "解析结果为空（模型没有梯子类，属正常状态）",
+                   "换层入口由拓扑 ladder 边驱动，不需要梯子类；只有预览窗要画梯子框/做诊断时才加")
+    if source == "legacy":
+        # 兜底只 WARN 不 FAIL：旧 8 类模型仍能跑，但必须让用户知道是猜的
+        report.add(LEVEL_WARN, "类别来源",
+                   f"模型没有可用类名，已用旧 8 类兜底 ID（主角={player_ids} "
+                   f"怪物={monster_ids} 梯子={ladder_ids}）",
+                   "这类模型只能靠模型同目录的 classes.txt / data.yaml 提供类名；"
+                   "没有名字表时 PLAYER_CLASS_NAMES / MONSTER_CLASS_NAMES 也映射不到 ID")
+    else:
+        label = {"model": "模型元数据", "classes.txt": "classes.txt",
+                 "data.yaml": "data.yaml"}.get(source, source)
+        count = len(getattr(detector, "names", {}) or {})
+        report.add(LEVEL_OK, "类别来源", f"{label}（{count} 类）")
+    if other_ids or ignored_ids:
+        report.add(LEVEL_OK, "类别:路人/忽略",
+                   f"路人={other_ids} 忽略={ignored_ids}")
 
     if warmup:
         try:

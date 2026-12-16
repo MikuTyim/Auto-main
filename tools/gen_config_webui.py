@@ -262,6 +262,33 @@ FIELDS = {
                        lock="类别映射与 best.pt 绑定，本轮约束禁止修改。"),
     "CLASS_LADDER": F("梯子兜底 ID", "模型 names 缺失时使用的梯子类别 ID。",
                       lock="类别映射与 best.pt 绑定，本轮约束禁止修改。"),
+    # 通用类别映射（第一步）：列表型值本面板不编辑（text 控件只收单行字符串，
+    # 硬塞会把列表写成字符串），统一按只读展示，真实修改走 config_custom.yaml。
+    "PLAYER_CLASS_NAMES": F(
+        "主角类名集合",
+        "模型里代表自己角色的类名；左右朝向拆成多类（Player_L / Player_R）时全部写上，"
+        "两个 ID 都会并进 players。留空则按模型元数据与内置别名推断。"
+        "列表值请写 config_custom.yaml。",
+        control="readonly",
+        risk={"level": "high", "text": "填错会选不到本体或把路人当自己，触发抬键暂停。"}),
+    "OTHER_PLAYER_CLASS_NAMES": F(
+        "路人类名集合",
+        "只代表其他玩家的类名；为空时路人保护退回「players 里除自己之外的数量」的旧语义。"
+        "列表值请写 config_custom.yaml。",
+        control="readonly",
+        risk={"level": "medium", "text": "漏填会让路人被当成同模型主角，抢图判定失效。"}),
+    "IGNORED_CLASS_NAMES": F(
+        "忽略类名集合",
+        "宠物、掉落物、地形装饰等负样本类名：既不进 players 也不进 monsters。"
+        "列表值请写 config_custom.yaml。",
+        control="readonly",
+        risk={"level": "medium", "text": "需要忽略的类不填，会被通配当成怪物去攻击。"}),
+    "MONSTER_CLASS_NAMES": F(
+        "怪物类名",
+        "默认 \"*\"：除主角/路人/忽略/梯子外的框全部算怪物；也可以填具体类名列表，"
+        "只取列表内的。YAML 里写 \"*\" 或 [类名, ...] 都有效。",
+        control="readonly",
+        risk={"level": "high", "text": "通配时地面/装饰类也会算怪；必要时把地形类加进 IGNORED_CLASS_NAMES。"}),
 
     # 输入后端
     "INPUT_BACKEND": F("按键后端", "auto=优先 Interception，不可用回退 SendInput；interception=强制尝试但失败仍回退；sendinput=只用 SendInput。",
@@ -704,8 +731,35 @@ FIELDS.update({
         "标记检测节流", "标记检测节流（秒），10Hz 足够跟层。",
         "_SPEC 未登记；与主循环帧率相关，代码不做范围校验。",
         step=0.01, unit="秒"),
+    # P0-5 新增：层基准信任窗口 + 画布存在性校验三阈值（_SPEC 有校验上限，
+    # UI 一律收窄成真子集，不取等覆盖）。
+    "MINIMAP_TRUST_AGE_SEC": S(
+        "层基准信任窗口", "距最近一次真实检出不超过该时长就继续用小地图层；须大于检测节流，否则层基准每帧翻转。",
+        min=0, max=5, step=0.05, unit="秒"),
+    "MINIMAP_CANVAS_MIN_MEAN": S(
+        "画布平均亮度下限", "小地图 ROI 平均灰度低于该值判画布不存在（no_canvas）；0=关闭该判据。",
+        min=0, max=128, step=1),
+    "MINIMAP_CANVAS_DARK_RATIO": S(
+        "画布暗像素占比下限", "灰度低于暗像素阈值（MINIMAP_CANVAS_DARK_LEVEL）的像素占比低于该值判画布不存在；0=关闭该判据。",
+        min=0, max=0.5, step=0.01),
+    "MINIMAP_CANVAS_DARK_LEVEL": S(
+        "暗像素灰度阈值", "灰度低于该值的像素算「暗像素」，参与画布暗像素占比统计。",
+        min=0, max=128, step=1),
     "PLATFORM_LAYER_SOURCE": S("层基准来源", "auto=小地图可用就用、无效回退屏幕；screen=强制屏幕 Y；minimap=优先小地图。",
                                control="select", options=["auto", "screen", "minimap"]),
+    # 状态估计消费点（第一步）：默认全关，关闭时 band() 仍走 LayerResolver。
+    "POSE_ESTIMATOR_ENABLED": F(
+        "姿态估计器", "打开后用 PoseEstimator（Kalman + 短按冲量 + 吸附）替代 LayerResolver 算层基准。",
+        risk={"level": "high", "text": "默认关闭；未真机核对前打开可能翻错层，导致走位/换台用错平台。"}),
+    "POSE_SNAP_ENABLED": F(
+        "拓扑吸附", "允许按拓扑平台/绳梯对估计位置做吸附；仅在姿态估计器打开时生效。",
+        risk={"level": "medium", "text": "吸附层错会把角色判到相邻平台。"}),
+    "POSE_IMPULSE_ENABLED": F(
+        "短按冲量", "把方向短按的冲量并入速度估计；仅在姿态估计器打开时生效。",
+        risk={"level": "low", "text": "只影响本帧速度估计，不直接改按键。"}),
+    "POSE_VISION_ENABLED": F(
+        "视觉弱观测", "接入 YOLO 相机位移弱观测（位置权重恒为 0，仅写诊断量）。",
+        risk={"level": "low", "text": "默认关闭；只影响诊断，不改变走位。"}),
 
     # 打不动拉黑（第三阶段）
     "TARGET_NO_DAMAGE_SEC": S("无掉血判定时长", "持续锁定超过该时长才检查是否掉血。",
@@ -748,6 +802,37 @@ FIELDS.update({
         "受阻平台避让时长", "受阻目标平台的暂时避让时长。",
         "_SPEC 未登记；与地图切换节奏相关，代码不做范围校验。",
         step=0.5, unit="秒"),
+    "NAV_EDGE_PENALTY_ENABLED": F(
+        "失败边惩罚", "规划时把失败过的边按 1/3/7 阶梯加价，避免反复撞同一条走不通的边。",
+        risk={"level": "low", "text": "只影响选路偏好；关闭后按边数最短规划。"}),
+    "NAV_EDGE_PENALTY_CAP": F(
+        "失败边惩罚上限", "惩罚阶梯 2^n-1（1/3/7…）的封顶值；达到上限后不再增加。",
+        min=1, max=63, step=2,
+        risk={"level": "low", "text": "只影响选路偏好，不会把边变成不可走。"}),
+    "NAV_STATE_ENABLED": F(
+        "导航状态 sidecar", "读写拓扑同目录的 nav_state.json（禁用边）；关闭后既不读也不写。",
+        risk={"level": "medium",
+              "text": "关闭后已拉黑的边不再生效，可能重新撞上走不通的连接点。"}),
+    "NAV_STATE_FILENAME": F(
+        "导航状态文件名", "禁用边 sidecar 文件名，固定与拓扑 JSON 同目录；带路径会被拍平成文件名。",
+        control="text"),
+    "NAV_STATE_RELOAD_SEC": F(
+        "导航状态热重载间隔", "规划时最多每该秒数检查一次 nav_state.json 是否变化；0=每次规划都检查。",
+        min=0, max=60, step=0.5, unit="秒"),
+    "NAV_STEP_EXECUTOR_ENABLED": F(
+        "步骤执行器", "打开后换台步骤改走 motion_control + step_executor（非阻塞状态机 + 回执）；"
+        "关闭走原路径，两者同输入下结果一致。",
+        risk={"level": "medium", "text": "新路径默认关闭；切换前请先用自检确认 A/B 等价。"}),
+    "NAV_CORRIDOR_ENABLED": F(
+        "走廊修正与恢复", "走向连接点时检测横向偏移并纠正，长时间无位移则小跳脱困；仅新执行器路径生效。",
+        risk={"level": "low", "text": "默认关闭；关闭时不额外按键，与改造前行为一致。"}),
+    "NAV_CORRIDOR_MARGIN_PX": F(
+        "走廊放宽", "走廊以路径起点与连接点为准向左右各放宽该像素；超出视为偏移。",
+        min=0, max=400, step=5, unit="px"),
+    "MAP_TOPOLOGY_REF_SIZE": F(
+        "拓扑参考分辨率", "拓扑 JSON 的坐标参考（窗口客户区宽, 高）；"
+        "y_band 与 edge.x 的校验都按它，窗口不是 1366×768 时必须同步改。",
+        control="size", min=0, max=4096, step=1, unit="px"),
 
     # 卡死看门狗（第五阶段）
     "STUCK_WATCHDOG_ENABLED": S("卡死看门狗开关", "小地图黄点长时间无位移或爬梯连续失败时脱困/暂停。"),
@@ -779,6 +864,10 @@ FIELDS.update({
         "安全暂停时长", "连续脱困无效后的安全暂停时长。",
         "_SPEC 未登记；与容错策略相关，代码不做范围校验。",
         step=1, unit="秒"),
+    "STUCK_ENGAGED_ATTACK_SEC": F(
+        "战斗期无位移宽限", "最近出过手的该秒数内，小地图不动不算卡死"
+        "（站桩打怪的正常现象）；0=只认「有目标且在停止半径内」。",
+        min=0, max=10, step=0.1, unit="秒"),
 
     # 离线标定（第五阶段）
     "CALIB_DEFAULT_BOX": U(
