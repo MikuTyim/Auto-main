@@ -1,5 +1,5 @@
 """
-UI检测模块：检测HP/MP条状态
+UI检测模块：检测HP/MP条状态，并提供整帧“画面签名”给异常监控用。
 """
 
 import cv2
@@ -15,6 +15,23 @@ class UIDetector:
     def __init__(self):
         self.hp_percentage = 1.0
         self.mp_percentage = 1.0
+
+    @staticmethod
+    def frame_signature(img, size=(16, 9)):
+        """把整帧压成 16x9 灰度签名，供“卡在同一画面过久”比较。
+
+        返回 tuple[int]（长度 size[0]*size[1]）；取不到图像/缩放失败返回 None，
+        主循环会跳过该帧的卡画面判断，而不是误报。
+        """
+        try:
+            if img is None or getattr(img, "size", 0) == 0:
+                return None
+            small = cv2.resize(
+                img, (int(size[0]), int(size[1])), interpolation=cv2.INTER_AREA)
+            gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+            return tuple(int(v) for v in gray.reshape(-1).tolist())
+        except Exception:                                        # noqa: BLE001
+            return None
     
     @staticmethod
     def scale_region(region, img):

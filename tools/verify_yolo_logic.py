@@ -24,6 +24,9 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src import config as cfg  # noqa: E402
+from src.calib_image import (  # noqa: E402
+    build_arg_parser, calib_image, parse_calib_box,
+)
 from src.combat_fsm import BuffScheduler, CombatFSM  # noqa: E402
 from src.controller import (  # noqa: E402
     GameController, hold_seconds, jitter_seconds,
@@ -31,6 +34,33 @@ from src.controller import (  # noqa: E402
 from src.detector import (  # noqa: E402
     Detection, FrameDetections, YoloDetector, resolve_class_ids,
 )
+from src.hp_bar_detector import (  # noqa: E402
+    MonsterHPBarDetector, hp_ratio_from_width, is_dying_ratio, monster_hp_roi,
+)
+from src.key_driver import (  # noqa: E402
+    KeyDriver, NullDriver, create_driver, register_driver,
+)
+from src.controller import humanize_pm  # noqa: E402
+from src.custom_config import (  # noqa: E402
+    apply_custom_config, parse_simple_yaml,
+)
+from src.diagnose import build_diagnose_lines  # noqa: E402
+from src.line_switch import ChannelAction  # noqa: E402
+from src.override_bridge import (  # noqa: E402
+    FileSignalSource, OverrideBridge, PipelineAdapter, SharedStateSource,
+    parse_signal_text,
+)
+from src.topology_manager import TopologyManager  # noqa: E402
+from src.topology_recorder import TopologyRecorder  # noqa: E402
+from src.minimap_tracker import (  # noqa: E402
+    LayerResolver, MinimapTracker, find_self_dot, minimap_roi_points,
+)
+from src.map_topology import load_topology, parse_topology  # noqa: E402
+from src.monitor import AnomalyMonitor, CrowdGuard  # noqa: E402
+from src.monster_state import (  # noqa: E402
+    MonsterTracker, count_platform_alive, platform_band,
+)
+from src.stuck_watchdog import StuckWatchdog  # noqa: E402
 from src.utils import is_on_same_platform, select_nearest_monster  # noqa: E402
 
 PASS = 0
@@ -238,8 +268,12 @@ def test_buff_cooldown():
     try:
         clock = FakeClock(0.0)
         c, events = make_controller(clock, stub_press=True)
+        c.last_jump_time = -10.0     # 假时钟从 0 起，避免“起跳窗口”挡住踩稳判定
         fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
         player = det("Player", 500, 400, 50, 80, 0.9, 4)
+        # 第五阶段起 Buff 只在“踩稳平台”时补：先给一帧让 steady 成立
+        clock.set(-1.0)
+        fsm.update(player, [], [], now=-1.0, frame_width=1366)
         for t in (0.0, 0.5, 1.0, 2.0):
             clock.set(t)
             fsm.update(player, [], [], now=t, frame_width=1366)
@@ -256,9 +290,12 @@ def test_pickup():
     print("\n【7】拾取节奏（间隔 / 不打断攻击）")
     clock = FakeClock(0.0)
     c, events = make_controller(clock, stub_press=True)
+    c.last_jump_time = -10.0         # 同上：假时钟 0 点不算“刚起跳”
     fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
     player = det("Player", 500, 400, 50, 80, 0.9, 4)
-
+    clock.set(-1.0)
+    fsm.update(player, [], [], now=-1.0, frame_width=1366)
+    clock.set(0.0)
     fsm.update(player, [], [], now=0.0, frame_width=1366)
     check("无目标时可以拾取", presses(events, cfg.KEY_PICKUP) == 1, f"{events}")
     clock.set(0.1)
@@ -273,9 +310,12 @@ def test_pickup():
     # 攻击冷却还在进行中的帧（间隔已到）→ 属于“攻击间隙”，可以拾取
     clock = FakeClock(0.0)
     c2, events2 = make_controller(clock, stub_press=True)
+    c2.last_jump_time = -10.0
     fsm2 = CombatFSM(c2, clock=clock, rng=random.Random(0))
     mob = det("Mushroom", 600, 400, 40, 60, 0.9, 2)
     atk_t = float(cfg.PICKUP_INTERVAL) + 0.01
+    clock.set(0.0)
+    fsm2.update(player, [], [], now=0.0, frame_width=1366)   # 让 steady 成立
     clock.set(atk_t)
     fsm2.update(player, [mob], [], now=atk_t, frame_width=1366)
     check("攻击帧不插拾取",
@@ -560,6 +600,1502 @@ def test_down_jump():
         cfg.ALLOW_BELOW_LAYER_TARGET = old
 
 
+def test_crowd_guard():
+    print("\n【13】路人/抢图保护")
+    other = det("Player", 800, 400, 60, 90, 0.9, 4)
+    notes = []
+    guard = CrowdGuard(notifier=lambda n=1: notes.append(n))
+    trigger = float(cfg.CROWD_TRIGGER_SEC)
+
+    check("没路人时不触发", guard.update(0.0, []) is False)
+    guard.update(0.0, [other])
+    check("刚出现未到阈值不触发",
+          guard.update(trigger - 0.01, [other]) is False)
+    guard.update(trigger + 0.01, [other])
+    check("持续超过阈值触发保护", guard.active and guard.just_triggered)
+    check("触发时响铃提醒", len(notes) == 1, f"{notes}")
+    guard.update(trigger + 0.02, [other])
+    check("响铃有最小间隔", len(notes) == 1, f"{notes}")
+
+    clear = float(cfg.CROWD_CLEAR_SEC)
+    guard.update(trigger + 0.1, [])
+    check("路人刚离开不立即解除", guard.active)
+    guard.update(trigger + clear - 0.1, [])
+    check("未到解除时长仍保护", guard.active)
+    guard.update(trigger + clear + 0.1, [])
+    check("消失够久才解除", (not guard.active) and guard.just_cleared)
+
+    # 短暂漏检不算离开：0.3s 漏检后仍在同一次计时里
+    guard2 = CrowdGuard(notifier=lambda n=1: None)
+    guard2.update(0.0, [other])
+    guard2.update(0.3, [])
+    guard2.update(0.6, [other])
+    guard2.update(8.0, [other])
+    check("短漏检不重置计时", guard2.active)
+
+    # 真正离开超过宽限 → 重新计时
+    guard3 = CrowdGuard(notifier=lambda n=1: None)
+    guard3.update(0.0, [other])
+    guard3.update(1.0, [])
+    guard3.update(2.0, [other])
+    guard3.update(9.0, [other])
+    check("离开超过宽限会重新计时", guard3.active is False)
+
+    own = det("Player", 500, 400, 50, 80, 0.9, 4)
+    left = det("Player", 200, 400, 60, 90, 0.9, 4)
+    right = det("Player", 800, 400, 60, 90, 0.9, 4)
+    check("路人偏左→向右避让",
+          guard.avoid_direction(own, [left], 1000) == "right")
+    check("路人偏右→向左避让",
+          guard.avoid_direction(own, [right], 1000) == "left")
+    same = det("Player", 500, 420, 60, 90, 0.9, 4)
+    check("同一水平位置按画面空间选方向",
+          guard.avoid_direction(own, [same], 1000) == "left")
+
+    guard4 = CrowdGuard(notifier=lambda n=1: None)
+    guard4.update(0.0, [other])
+    guard4.update(trigger + 0.01, [other])
+    check("pause 动作要求暂停", guard4.pause_requested)
+
+    old_action = cfg.CROWD_ACTION
+    cfg.CROWD_ACTION = "alert"
+    try:
+        guard5 = CrowdGuard(notifier=lambda n=1: None)
+        guard5.update(0.0, [other])
+        guard5.update(trigger + 0.01, [other])
+        check("alert 动作只提醒不暂停",
+              guard5.active and not guard5.pause_requested)
+    finally:
+        cfg.CROWD_ACTION = old_action
+
+    old_enabled = cfg.CROWD_GUARD_ENABLED
+    cfg.CROWD_GUARD_ENABLED = False
+    try:
+        guard6 = CrowdGuard(notifier=lambda n=1: None)
+        guard6.update(0.0, [other])
+        guard6.update(100.0, [other])
+        check("关闭开关后不触发", guard6.active is False)
+    finally:
+        cfg.CROWD_GUARD_ENABLED = old_enabled
+
+
+def test_anomaly_monitor():
+    print("\n【14】死亡/卡死/采集异常监控")
+    sig = tuple([10] * 144)
+    invalid_sec = float(cfg.HP_MP_INVALID_SEC)
+    notes = []
+    mon = AnomalyMonitor(notifier=lambda n=1: notes.append(n))
+
+    check("正常帧无告警", mon.update(0.0, 1.0, 1.0, sig) == [])
+    mon.update(0.0, 0.0, 0.0, sig)
+    ev = mon.update(invalid_sec - 0.1, 0.0, 0.0, sig)
+    check("HP/MP 无效未到时长不报警", ev == [] and not mon.bars_invalid)
+    ev = mon.update(invalid_sec + 0.1, 0.0, 0.0, sig)
+    check("连续无效超过时长报警",
+          len(ev) == 1 and mon.bars_invalid, f"{ev}")
+    check("异常时要求暂停并给出原因",
+          mon.paused and "HP/MP" in mon.reason_text())
+    check("同一异常不重复报", mon.update(4.0, 0.0, 0.0, sig) == [])
+    ev = mon.update(4.1, 0.5, 0.6, sig)
+    check("读数恢复后自动解除",
+          ev == [] and not mon.bars_invalid, f"{ev}")
+    check("异常事件触发过响铃", notes == [2], f"{notes}")
+
+    stuck_sec = float(cfg.SCREEN_STUCK_SEC)
+    sig_b = tuple([200] * 144)
+    mon2 = AnomalyMonitor(notifier=lambda n=1: None)
+    mon2.update(0.0, 1.0, 1.0, sig)
+    ev = mon2.update(stuck_sec - 0.2, 1.0, 1.0, sig)
+    check("画面未到时长不报警", ev == [])
+    ev = mon2.update(stuck_sec + 0.1, 1.0, 1.0, sig)
+    check("同画面过久报警", len(ev) == 1 and mon2.screen_stuck, f"{ev}")
+    ev = mon2.update(stuck_sec + 0.2, 1.0, 1.0, sig_b)
+    check("画面变化后自动解除", ev == [] and not mon2.screen_stuck, f"{ev}")
+    check("签名平均绝对差计算正确",
+          AnomalyMonitor.signature_diff(sig, sig_b) == 190.0)
+    check("签名长度不一致视为完全不同",
+          AnomalyMonitor.signature_diff((1,), (1, 2)) == float("inf"))
+
+    alert_n = int(cfg.CAPTURE_FAIL_ALERT_COUNT)
+    stop_n = int(cfg.CAPTURE_FAIL_STOP_COUNT)
+    mon3 = AnomalyMonitor(notifier=lambda n=1: None)
+    for _ in range(alert_n - 1):
+        mon3.update(0.0, capture_ok=False)
+    check("截图失败未到阈值不报警", not mon3.capture_lost)
+    ev = mon3.update(0.0, capture_ok=False)
+    check("连续截图失败报警", len(ev) == 1 and mon3.capture_lost, f"{ev}")
+    for _ in range(stop_n - alert_n):
+        mon3.update(0.0, capture_ok=False)
+    check("截图长时间失败要求停止", mon3.capture_should_stop())
+
+    infer_n = int(cfg.INFER_ERROR_ALERT_COUNT)
+    mon4 = AnomalyMonitor(notifier=lambda n=1: None)
+    for _ in range(infer_n - 1):
+        mon4.update(0.0, 1.0, 1.0, sig, infer_ok=False)
+    check("推理未连续到阈值不报警", not mon4.infer_broken)
+    ev = mon4.update(0.0, 1.0, 1.0, sig, infer_ok=False)
+    check("推理连续失败报警", len(ev) == 1 and mon4.infer_broken, f"{ev}")
+    mon4.update(0.1, 1.0, 1.0, sig, infer_ok=True)
+    check("推理恢复后自动解除", not mon4.infer_broken)
+
+    old_enabled = cfg.ANOMALY_ENABLED
+    cfg.ANOMALY_ENABLED = False
+    try:
+        mon5 = AnomalyMonitor(notifier=lambda n=1: None)
+        ev = mon5.update(0.0, 0.0, 0.0, sig, capture_ok=False, infer_ok=False)
+        check("关闭开关后不报警", ev == [] and not mon5.paused)
+    finally:
+        cfg.ANOMALY_ENABLED = old_enabled
+
+
+def test_key_driver():
+    print("\n【15】输入后端回退与自定义驱动")
+
+    class RecDriver(KeyDriver):
+        name = "unit-test"
+
+        def __init__(self):
+            self.events = []
+            self.fail_up = False
+
+        def key_down(self, key):
+            self.events.append(("down", key))
+
+        def key_up(self, key):
+            if self.fail_up:
+                raise RuntimeError("boom")
+            self.events.append(("up", key))
+
+    rec = RecDriver()
+    register_driver("unit-test", lambda: rec)
+    check("自定义驱动可注册", create_driver("unit-test") is rec)
+    auto = create_driver("auto")
+    check("auto 总能拿到可用驱动",
+          auto.name in ("pydirectinput", "pyautogui", "none"), auto.name)
+    check("未知驱动名不抛异常", isinstance(create_driver("not-exists"), KeyDriver))
+    try:
+        KeyDriver().key_down("x")
+        base_ok = False
+    except NotImplementedError:
+        base_ok = True
+    check("KeyDriver 是抽象接口", base_ok)
+
+    clock = FakeClock(10.0)
+    c = GameController(driver=rec)
+    c.clock = clock
+    c._press("e")
+    check("控制器走自定义驱动按键", ("down", "e") in rec.events, f"{rec.events}")
+    deadline = c._pending_up["e"]
+    clock.set(deadline)
+    c.tick()
+    check("tick 到点通过驱动松键", rec.events[-1] == ("up", "e"),
+          f"{rec.events}")
+
+    rec.events.clear()
+    c.held_dir = "left"
+    ok = c.release_all()
+    check("release_all 成功返回 True", ok is True)
+    check("release_all 兜底抬左右键",
+          ("up", "left") in rec.events and ("up", "right") in rec.events,
+          f"{rec.events}")
+    check("release_all 后无方向", c.held_dir is None)
+
+    rec.fail_up = True
+    ok = c.release_all()
+    check("驱动抬键失败时返回 False", ok is False and c.held_dir is None)
+
+
+def test_auto_heal_validity():
+    print("\n【16】危血补药与 bars_valid")
+    clock = FakeClock(0.0)
+    c, events = make_controller(clock, stub_press=True)
+
+    c.auto_heal(0.004, 0.9, last_heal_time=-1.0, bars_valid=True)
+    check("读数可信时极低血量也补", presses(events, cfg.KEY_HEAL) == 1,
+          f"{events}")
+    events.clear()
+    c.auto_heal(0.0, 0.0, last_heal_time=-1.0, bars_valid=True)
+    check("读数为 0 不当作真没血", presses(events, cfg.KEY_HEAL) == 0)
+    events.clear()
+    c.auto_heal(0.1, 0.1, last_heal_time=-1.0, bars_valid=False)
+    check("读数不可信时完全不补药", events == [], f"{events}")
+    events.clear()
+    c.auto_heal(0.004, 0.9, last_heal_time=-1.0)
+    check("旧行为仍被 POTION_MIN_VALID 挡住",
+          presses(events, cfg.KEY_HEAL) == 0)
+
+
+def test_fsm_suspend():
+    print("\n【17】异常暂停冻结状态机")
+    clock = FakeClock(0.0)
+    c, _ = make_controller(clock, stub_press=True)
+    fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+    player = det("Player", 500, 400, 50, 80, 0.9, 4)
+    mob = det("Mushroom", 600, 400, 40, 60, 0.9, 2)
+
+    fsm.update(player, [mob], [], now=0.0, frame_width=1366)
+    check("暂停前有锁定目标", fsm.target is not None)
+    action = fsm.suspend(0.1, "测试暂停")
+    check("暂停后松方向并清目标", c.held_dir is None and fsm.target is None)
+    check("暂停状态与原因可见", fsm.state == "paused" and "测试暂停" in action,
+          f"{fsm.state} {action}")
+
+    fsm.update(player, [], [], now=0.2, frame_width=1366)
+    check("恢复后先待机不立刻巡逻", c.held_dir is None, f"{c.held_dir}")
+    fsm.update(player, [], [],
+               now=0.1 + float(cfg.IDLE_PATROL_SEC) + 0.1, frame_width=1366)
+    check("恢复后巡逻计时重新开始", c.held_dir in ("left", "right"),
+          f"{c.held_dir}")
+
+
+def mob_at(cx, feet=430, w=40, h=60, name="Mushroom"):
+    """按脚底 y 造一个怪物框，方便平台/同层相关用例。"""
+    return Detection(cx - w / 2, feet - h, cx + w / 2, feet,
+                     0.9, 2, name)
+
+
+def test_monster_hp_logic():
+    print("\n【18】怪物血条 ROI / 比例计算")
+    box = Detection(100, 100, 140, 160, 0.9, 2, "Mushroom")
+    roi = monster_hp_roi(box, 640, 480)
+    check("ROI 在框顶上方按偏移/高度/扩宽裁剪",
+          roi == (90, 74, 150, 82), f"{roi}")
+    check("ROI 越出画面顶部返回 None",
+          monster_hp_roi(Detection(100, 5, 140, 60, 0.9, 2, "Mushroom"),
+                         640, 480) is None)
+    check("比例 = 着色宽 / 血条满宽",
+          hp_ratio_from_width(30, 60) == 0.5)
+    check("比例上限夹到 1.0", hp_ratio_from_width(90, 60) == 1.0)
+    check("非法满宽返回 None", hp_ratio_from_width(10, 0) is None)
+    check("将死阈值边界",
+          is_dying_ratio(0.03) and not is_dying_ratio(0.031)
+          and not is_dying_ratio(None))
+
+    outcome = MonsterHPBarDetector().detect(None, box)
+    check("无图像/无 cv2 时 valid=False 且比例 None",
+          outcome["valid"] is False and outcome["hp_ratio"] is None
+          and outcome["error"] in ("no_cv2", "disabled"), f"{outcome}")
+    batch = MonsterHPBarDetector().detect_batch(None, [box, box])
+    check("批量检测与怪物列表对齐", len(batch) == 2)
+
+
+def test_monster_tracker():
+    print("\n【19】结构化目标：平滑 / 将死 / 平台统计")
+    tracker = MonsterTracker()
+    mob = mob_at(600, feet=430)
+    sample = {"has_hp_bar": True, "hp_ratio": 0.80,
+              "valid": True, "error": ""}
+
+    tracker.update([mob], now=0.0, hp_samples=[sample])
+    check("写回 track_id/显血/比例",
+          mob.track_id > 0 and mob.has_hp_bar and abs(mob.hp_ratio - 0.8) < 1e-6,
+          f"{mob.track_id} {mob.hp_ratio}")
+    tracker.update([mob], now=0.07,
+                   hp_samples=[dict(sample, hp_ratio=0.20)])
+    check("单帧遮挡被平滑掉", mob.hp_ratio >= 0.5, f"{mob.hp_ratio}")
+    tracker.update([mob], now=0.14,
+                   hp_samples=[dict(sample, hp_ratio=0.79)])
+    check("中位数平滑取回正常值",
+          abs(mob.hp_ratio - 0.79) < 1e-6, f"{mob.hp_ratio}")
+
+    track_id = mob.track_id
+    moved = mob_at(605, feet=430)
+    tracker.update([moved], now=0.21, hp_samples=[dict(sample, hp_ratio=0.79)])
+    check("跨帧同一只怪 track_id 稳定", moved.track_id == track_id,
+          f"{moved.track_id} vs {track_id}")
+
+    tracker.update([mob], now=0.3, hp_samples=[
+        {"has_hp_bar": False, "hp_ratio": None, "valid": False, "error": ""}])
+    check("未显血记约定 1.0 但标记未显血",
+          mob.hp_ratio == 1.0 and mob.has_hp_bar is False)
+    tracker.update([mob], now=0.4, hp_samples=[
+        {"has_hp_bar": False, "hp_ratio": None, "valid": False,
+         "error": "bad_roi"}])
+    check("检测失败时比例为 None（不冒充满血）", mob.hp_ratio is None)
+
+    low = {"has_hp_bar": True, "hp_ratio": 0.02, "valid": True, "error": ""}
+    for t in (1.0, 1.1, 1.2, 1.3):
+        tracker.update([mob], now=t, hp_samples=[low])
+    check("血条比例低判将死", mob.is_dying)
+    check("platform_id 按屏幕带计算",
+          mob.platform_id == platform_band(430))
+    tracker.update([mob], now=1.4, hp_samples=[
+        {"has_hp_bar": False, "hp_ratio": None, "valid": False, "error": ""}])
+    check("刚归零消失仍判将死", mob.is_dying)
+    tracker.update([mob], now=2.5, hp_samples=[
+        {"has_hp_bar": False, "hp_ratio": None, "valid": False, "error": ""}])
+    check("超过消失窗口不再判将死", not mob.is_dying)
+
+    player = Detection(475, 360, 525, 440, 0.9, 4, "Player")
+    same = mob_at(600, feet=430)
+    lower = mob_at(600, feet=620)
+    dying_same = mob_at(600, feet=430)
+    dying_same.is_dying = True
+    check("只统计本平台活怪",
+          count_platform_alive([same, lower, dying_same], player, 1366) == 1)
+
+    old_half = cfg.PLATFORM_X_HALF_WIDTH
+    cfg.PLATFORM_X_HALF_WIDTH = 100
+    try:
+        far = mob_at(900, feet=430)
+        near = mob_at(550, feet=430)
+        check("x 区间外不算本平台",
+              count_platform_alive([far], player, 1366) == 0)
+        check("x 区间内算本平台",
+              count_platform_alive([near], player, 1366) == 1)
+    finally:
+        cfg.PLATFORM_X_HALF_WIDTH = old_half
+
+
+def test_platform_switch():
+    print("\n【20】满怪防抖换台 / 空中不切台 / 防乒乓")
+    clock = FakeClock(0.0)
+    c, _ = make_controller(clock, stub_press=True)
+    fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+    player = Detection(475, 360, 525, 440, 0.9, 4, "Player")
+    mobs = [mob_at(x) for x in (420, 480, 540, 600)]
+
+    fsm.update(player, mobs, [], now=0.0, frame_width=1366)
+    check("本平台活怪计数正确", fsm.platform_alive == 4, f"{fsm.platform_alive}")
+    fsm.update(player, mobs, [], now=0.7, frame_width=1366)
+    fsm.update(player, mobs, [], now=1.3, frame_width=1366)
+    fsm.update(player, mobs, [], now=1.54, frame_width=1366)
+    check("满怪未满防抖时长不切台", fsm.state != "switch", fsm.state)
+    fsm.update(player, mobs, [], now=1.56, frame_width=1366)
+    check("满怪持续 0.25s 触发换台", fsm.state == "switch", fsm.state)
+    check("换台调用清空路径缓存占位", fsm.path_cache_clears == 1,
+          f"{fsm.path_cache_clears}")
+    band_old = platform_band(440)
+    check("原平台记录避让冷却", fsm.platform_avoided(band_old, 1.56))
+
+    # 换到新平台（脚底 560）：结束换台，但全局冷却内不许乒乓
+    player2 = Detection(475, 480, 525, 560, 0.9, 4, "Player")
+    mobs2 = [mob_at(x, feet=550) for x in (420, 480, 540, 600)]
+    fsm.update(player2, mobs2, [], now=2.0, frame_width=1366)
+    check("已换层结束换台动作", fsm.state != "switch", fsm.state)
+    fsm.update(player2, mobs2, [], now=3.0, frame_width=1366)
+    check("新平台满怪但冷却内不乒乓",
+          fsm.state != "switch" and fsm.path_cache_clears == 1, fsm.state)
+
+    fsm.update(player, mobs, [], now=20.0, frame_width=1366)
+    check("避让冷却内回原平台不切台", fsm.state != "switch", fsm.state)
+    fsm.update(player, mobs, [], now=21.0, frame_width=1366)
+    fsm.update(player, mobs, [], now=21.6, frame_width=1366)
+    fsm.update(player, mobs, [], now=21.9, frame_width=1366)
+    check("冷却结束后可再次换台", fsm.state == "switch", fsm.state)
+
+    # 空中/跳跃：脚底持续升降时禁止切台
+    clock2 = FakeClock(0.0)
+    c2, _ = make_controller(clock2, stub_press=True)
+    fsm2 = CombatFSM(c2, clock=clock2, rng=random.Random(0))
+    for t, feet in ((0.0, 440), (0.3, 452), (0.6, 440), (0.9, 452),
+                    (1.2, 440), (1.5, 452), (1.8, 440)):
+        airborne = Detection(475, feet - 80, 525, feet, 0.9, 4, "Player")
+        fsm2.update(airborne, mobs, [], now=t, frame_width=1366)
+    check("脚底持续升降时不切台", fsm2.state != "switch", fsm2.state)
+
+    clock3 = FakeClock(10.0)
+    c3, _ = make_controller(clock3, stub_press=True)
+    fsm3 = CombatFSM(c3, clock=clock3, rng=random.Random(0))
+    fsm3.update(player, mobs, [], now=10.0, frame_width=1366)
+    c3.last_jump_time = 10.65          # 刚起跳：0.05s 前
+    fsm3.update(player, mobs, [], now=10.7, frame_width=1366)
+    check("跳跃后稳定前不切台",
+          not fsm3.steady and fsm3.state != "switch")
+
+    # CrowdGuard/异常暂停时 allow_switch=False：不切台
+    clock4 = FakeClock(0.0)
+    c4, _ = make_controller(clock4, stub_press=True)
+    fsm4 = CombatFSM(c4, clock=clock4, rng=random.Random(0))
+    for t in (0.0, 0.7, 1.3, 1.6):
+        fsm4.update(player, mobs, [], now=t, frame_width=1366,
+                    allow_switch=False)
+    check("暂停/异常态禁止换台", fsm4.state != "switch", fsm4.state)
+    fsm4.update(player, mobs, [], now=1.9, frame_width=1366,
+                allow_switch=True)
+    check("解除暂停后按防抖重新计时", fsm4.state != "switch")
+    fsm4.update(player, mobs, [], now=2.2, frame_width=1366,
+                allow_switch=True)
+    check("解除暂停后正常换台", fsm4.state == "switch", fsm4.state)
+
+
+def test_no_damage_blacklist():
+    print("\n【21】打不动拉黑 / 将死过滤")
+    clock = FakeClock(0.0)
+    c, _ = make_controller(clock, stub_press=True)
+    fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+    player = Detection(475, 360, 525, 440, 0.9, 4, "Player")
+
+    mob = mob_at(600)
+    mob.has_hp_bar = True
+    mob.hp_ratio = 0.8
+    for t in (0.0, 1.0, 2.4):
+        fsm.update(player, [mob], [], now=t, frame_width=1366)
+    check("未到 2.5s 不拉黑", len(fsm.blacklist) == 0)
+    fsm.update(player, [mob], [], now=2.6, frame_width=1366)
+    check("2.5s 血条完全没降 → 拉黑",
+          len(fsm.blacklist) == 1 and fsm.state == "no_damage",
+          f"{len(fsm.blacklist)} {fsm.state}")
+    check("拉黑后当帧丢弃目标", fsm.target is None)
+
+    clock2 = FakeClock(0.0)
+    c2, _ = make_controller(clock2, stub_press=True)
+    fsm2 = CombatFSM(c2, clock=clock2, rng=random.Random(0))
+    mob2 = mob_at(600)
+    mob2.has_hp_bar = True
+    mob2.hp_ratio = 0.8
+    fsm2.update(player, [mob2], [], now=0.0, frame_width=1366)
+    mob2.hp_ratio = 0.5
+    fsm2.update(player, [mob2], [], now=1.5, frame_width=1366)
+    mob2.hp_ratio = 0.4
+    fsm2.update(player, [mob2], [], now=2.6, frame_width=1366)
+    check("血条在下降就不拉黑", len(fsm2.blacklist) == 0,
+          f"{len(fsm2.blacklist)}")
+
+    clock3 = FakeClock(0.0)
+    c3, _ = make_controller(clock3, stub_press=True)
+    fsm3 = CombatFSM(c3, clock=clock3, rng=random.Random(0))
+    mob3 = mob_at(600)      # 未显血：has_hp_bar=False, hp_ratio=None
+    for t in (0.0, 1.5, 3.0):
+        fsm3.update(player, [mob3], [], now=t, frame_width=1366)
+    check("未显血目标不做打不动判定", len(fsm3.blacklist) == 0)
+
+    clock4 = FakeClock(0.0)
+    c4, _ = make_controller(clock4, stub_press=True)
+    fsm4 = CombatFSM(c4, clock=clock4, rng=random.Random(0))
+    dead = mob_at(600)
+    dead.is_dying = True
+    fsm4.update(player, [dead], [], now=0.0, frame_width=1366)
+    check("将死怪不被选为目标", fsm4.target is None, f"{fsm4.target}")
+    check("将死怪不计入周边/平台怪数",
+          fsm4.nearby_count == 0 and fsm4.platform_alive == 0)
+
+
+def test_minimap_geometry():
+    print("\n【22】小地图 ROI / 黄点定位")
+    roi = minimap_roi_points((480, 640))
+    check("相对 ROI 换算成像素", roi == (0, 0, 141, 125), f"{roi}")
+    check("非法帧尺寸返回 None", minimap_roi_points((0, 640)) is None)
+
+    # 合成掩码：4 像素黄点 + 1 像素噪点；面积过滤应只留黄点
+    mask = [[0] * 12 for _ in range(10)]
+    for y in (4, 5):
+        for x in (6, 7):
+            mask[y][x] = 1
+    mask[1][1] = 1
+    dot = find_self_dot(mask, min_area=2, max_area=50)
+    check("连通域中心 = 黄点重心", dot == (6.5, 4.5), f"{dot}")
+    check("面积过小噪点被过滤",
+          find_self_dot(mask, min_area=2, max_area=50) == (6.5, 4.5))
+
+    mask2 = [[0] * 12 for _ in range(10)]
+    for y in (2, 3):
+        for x in (2, 3):
+            mask2[y][x] = 1
+    for y in (7, 8):
+        for x in (9, 10):
+            mask2[y][x] = 1
+    check("多黄点时优先离上一帧最近的",
+          find_self_dot(mask2, min_area=2, max_area=50,
+                        prefer=(2.0, 2.0)) == (2.5, 2.5))
+    fallback = find_self_dot(mask2, min_area=2, max_area=50,
+                             prefer=(50.0, 50.0), match_radius=5.0)
+    check("超出匹配半径时按面积回退",
+          fallback in ((2.5, 2.5), (9.5, 7.5)), f"{fallback}")
+
+    old_enabled = cfg.MINIMAP_ENABLED
+    cfg.MINIMAP_ENABLED = False
+    try:
+        snap = MinimapTracker().update(None, now=0.0)
+        check("关闭小地图时 valid=False",
+              snap["valid"] is False and snap["error"] == "disabled", f"{snap}")
+    finally:
+        cfg.MINIMAP_ENABLED = old_enabled
+    snap = MinimapTracker().update(None, now=1.0)
+    check("无 cv2/无图像时不崩且 valid=False",
+          snap["valid"] is False
+          and snap["error"] in ("no_cv2", "no_image"), f"{snap}")
+
+
+def test_minimap_layer_resolver():
+    print("\n【23】分层基准：小地图优先 / 失效回退 / 丢失容错")
+    resolver = LayerResolver()
+    band, source = resolver.band(440.0)
+    check("小地图无效时回退屏幕带号",
+          source == "screen" and band == platform_band(440.0),
+          f"{band} {source}")
+
+    mm = resolver.minimap
+    mm.valid = True
+    mm.point = (20.0, 20.0)
+    band, source = resolver.band(440.0)
+    expect = (int(cfg.MINIMAP_LAYER_KEY_OFFSET)
+              + int(20 // float(cfg.MINIMAP_LAYER_BAND_PX)))
+    check("小地图有效时按 my 分层",
+          source == "minimap" and band == expect, f"{band} {expect}")
+    check("小地图层 key 与屏幕带号不撞车",
+          band >= int(cfg.MINIMAP_LAYER_KEY_OFFSET))
+
+    old_source = cfg.PLATFORM_LAYER_SOURCE
+    cfg.PLATFORM_LAYER_SOURCE = "screen"
+    try:
+        band, source = resolver.band(440.0)
+        check("强制 screen 时忽略小地图",
+              source == "screen" and band == platform_band(440.0))
+    finally:
+        cfg.PLATFORM_LAYER_SOURCE = old_source
+
+    old_interval = cfg.MINIMAP_INTERVAL_SEC
+    cfg.MINIMAP_INTERVAL_SEC = 0.0
+    try:
+        tracker = MinimapTracker()
+        tracker.valid = True
+        tracker.point = (10.0, 30.0)
+        tracker.last_valid_at = 100.0
+        snap = tracker.update(None, now=100.5)
+        check("短暂丢失沿用最后位置（丢失容错）",
+              snap["valid"] and snap["stale"]
+              and snap["point"] == (10.0, 30.0), f"{snap}")
+        snap = tracker.update(None, now=102.0)
+        check("超过容错窗口判定失效并回退",
+              snap["valid"] is False and snap["point"] is None, f"{snap}")
+    finally:
+        cfg.MINIMAP_INTERVAL_SEC = old_interval
+
+
+def test_minimap_switch_layer():
+    print("\n【24】滚屏不打断换台 / 小地图层变化才结束")
+    clock = FakeClock(0.0)
+    c, _ = make_controller(clock, stub_press=True)
+    fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+    player = Detection(475, 360, 525, 440, 0.9, 4, "Player")
+    mobs = [mob_at(x) for x in (420, 480, 540, 600)]
+    layer = int(cfg.MINIMAP_LAYER_KEY_OFFSET) + 4
+    for t in (0.0, 0.7, 1.3, 1.54, 1.56):
+        fsm.update(player, mobs, [], now=t, frame_width=1366,
+                   layer_band=layer, layer_source="minimap")
+    check("小地图层下满怪仍触发换台", fsm.state == "switch", fsm.state)
+    check("避让 key 用小地图层而不是屏幕带",
+          fsm.platform_avoided(layer, 1.56)
+          and not fsm.platform_avoided(platform_band(440), 1.56))
+
+    # 换台途中镜头滚屏：脚底 Y 大幅变化，但小地图层没变 → 不能算换台完成
+    scrolled = Detection(475, 640, 525, 720, 0.9, 4, "Player")
+    fsm.update(scrolled, mobs, [], now=1.7, frame_width=1366,
+               layer_band=layer, layer_source="minimap")
+    check("滚屏导致脚底 Y 变化不算换台完成", fsm.state == "switch", fsm.state)
+
+    fsm.update(scrolled, mobs, [], now=1.8, frame_width=1366,
+               layer_band=layer + 2, layer_source="minimap")
+    check("小地图层变化后结束换台", fsm.state != "switch", fsm.state)
+
+    # 对照：没有小地图（屏幕模式）时，同样的脚底 Y 跳变会被当成换层完成
+    clock2 = FakeClock(0.0)
+    c2, _ = make_controller(clock2, stub_press=True)
+    fsm2 = CombatFSM(c2, clock=clock2, rng=random.Random(0))
+    for t in (0.0, 0.7, 1.3, 1.54, 1.56):
+        fsm2.update(player, mobs, [], now=t, frame_width=1366)
+    check("屏幕模式同样触发换台", fsm2.state == "switch", fsm2.state)
+    fsm2.update(scrolled, mobs, [], now=1.7, frame_width=1366)
+    check("屏幕模式脚底 Y 变化即结束换台（滚屏误判来源）",
+          fsm2.state != "switch", fsm2.state)
+
+
+def test_dry_run_driver():
+    print("\n【25】--dry-run 强制空驱动")
+    calls = []
+
+    class ProbeDriver(KeyDriver):
+        name = "probe"
+
+        def key_down(self, key):
+            calls.append(("down", key))
+
+        def key_up(self, key):
+            calls.append(("up", key))
+
+    register_driver("probe", ProbeDriver)
+    normal = create_driver("probe")
+    normal.key_down("e")
+    check("非 dry-run 使用注册驱动", calls == [("down", "e")], f"{calls}")
+
+    dry = create_driver("probe", dry_run=True)
+    check("dry-run 强制 NullDriver",
+          isinstance(dry, NullDriver) and dry.name == "none")
+    dry.key_down("e")
+    dry.key_up("e")
+    check("dry-run 不再调用真实驱动", calls == [("down", "e")], f"{calls}")
+
+    controller = GameController(driver=dry)
+    controller.set_direction("left")
+    controller.tick(999.0)
+    check("空驱动后端标记为 none", controller.backend == "none")
+    check("空驱动下抬键返回成功（不抛异常）", controller.release_all() is True)
+
+
+def test_topology_parse_and_plan():
+    print("\n【26】平台拓扑：解析 / 最短路 / 非法数据保护")
+    data = {
+        "platforms": [
+            {"platform_id": 1, "y_band": 1001, "x_min": 100, "x_max": 1200},
+            {"platform_id": 2, "y_band": 1004, "x_min": 50, "x_max": 1300},
+            {"platform_id": 3, "y_band": 1007, "x_min": 200, "x_max": 1100},
+        ],
+        "edges": [
+            {"from": 1, "to": 2, "type": "ladder", "x": 640},
+            {"from": 2, "to": 3, "type": "drop", "x_min": 900, "x_max": 1020},
+            {"from": 1, "to": 3, "type": "bogus", "x": 300},
+            {"from": 2, "to": 9, "type": "ladder", "x": 700},
+            {"from": 2, "to": 1, "type": "ladder"},
+            {"from": 3, "to": 1, "type": "drop", "x_min": 500, "x_max": 400},
+        ],
+    }
+    topo = parse_topology(data, "test")
+    check("合法节点/边保留", topo.active and len(topo.platforms) == 3
+          and len(topo.edges) == 2,
+          f"{len(topo.platforms)}/{len(topo.edges)}")
+    check("非法边被丢弃并记录原因", len(topo.errors) == 4, f"{topo.errors}")
+    check("node_for 按 layer key 命中", topo.node_for(1004).platform_id == 2)
+    check("node_for 屏幕带兜底",
+          topo.node_for(9999, feet_y=1004 * 90 + 5).platform_id == 2)
+
+    steps = topo.plan(1, 3)
+    check("最短路先爬梯再下跳",
+          [s["action"] for s in steps] == ["ladder", "drop"], f"{steps}")
+    check("下跳步骤取区间中点",
+          abs(steps[1]["x"] - 960.0) < 1e-6, f"{steps}")
+    check("不可达返回空", topo.plan(3, 1) == [])
+    check("同平台不需要换台", topo.plan(1, 1) == [])
+
+    goal = topo.choose_goal(2, avoid_until={}, now=0.0)
+    check("目标平台不会选自己", goal.platform_id in (1, 3), f"{goal}")
+    check("受阻平台被排除",
+          topo.choose_goal(2, exclude={1: 999.0}, now=0.0).platform_id == 3)
+
+    check("空数据降级为非激活", not parse_topology({}).active)
+    bad = load_topology(path="/nonexistent/topo_12345.json")
+    check("读文件失败不抛异常且降级", not bad.active and bad.errors)
+    example = load_topology(path="map_data/topology_example.json")
+    check("随仓库的示例 JSON 可加载",
+          example.active and example.get(1) is not None,
+          f"{example.errors}")
+
+
+def test_topology_switch():
+    print("\n【27】拓扑换台：规划 → 走梯子 → 抓梯 → 层变化完成")
+    old = cfg.MAP_TOPOLOGY
+    cfg.MAP_TOPOLOGY = {
+        "platforms": [
+            {"platform_id": 1, "y_band": 1001, "x_min": 100, "x_max": 1200},
+            {"platform_id": 2, "y_band": 1004, "x_min": 60, "x_max": 1300},
+        ],
+        "edges": [
+            {"from": 2, "to": 1, "type": "ladder", "x": 900},
+            {"from": 1, "to": 2, "type": "ladder", "x": 900},
+        ],
+    }
+    try:
+        clock = FakeClock(0.0)
+        c, events = make_controller(clock, stub_press=True)
+        c.last_jump_time = -10.0
+        fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+        player = det("Player", 400, 400, 50, 80, 0.9, 4)
+        mobs = [mob_at(x) for x in (300, 360, 420, 480)]
+        for t in (0.0, 0.7, 1.0):
+            fsm.update(player, mobs, [], now=t, frame_width=1366,
+                       layer_band=1004, layer_source="minimap")
+        check("满怪触发拓扑换台", fsm.state == "switch", fsm.state)
+        check("规划到目标平台 1", fsm._path_goal == 1 and bool(fsm._path),
+              f"{fsm._path_goal} {fsm._path}")
+        check("第一段是走到梯子 x=900",
+              fsm._path[0]["action"] == "ladder"
+              and abs(fsm._path[0]["x"] - 900.0) < 1e-6, f"{fsm._path}")
+        check("朝梯子方向走", c.held_dir == "right", f"{c.held_dir}")
+
+        near = det("Player", 900, 400, 50, 80, 0.9, 4)
+        fsm.update(near, mobs, [], now=1.2, frame_width=1366,
+                   layer_band=1004, layer_source="minimap")
+        check("到梯子 x 附近按抓梯",
+              presses(events, cfg.KEY_LADDER_GRAB) == 1, f"{events}")
+        fsm.update(near, mobs, [], now=1.4, frame_width=1366,
+                   layer_band=1004, layer_source="minimap")
+        check("抓梯后等待换层不重复按",
+              presses(events, cfg.KEY_LADDER_GRAB) == 1)
+        fsm.update(near, mobs, [], now=1.6, frame_width=1366,
+                   layer_band=1001, layer_source="minimap")
+        check("小地图层变化后结束换台", fsm.state != "switch", fsm.state)
+        check("完成后路径缓存清空",
+              fsm._path == [] and fsm._path_goal is None)
+    finally:
+        cfg.MAP_TOPOLOGY = old
+
+
+def test_platform_bounds_guard():
+    print("\n【28】平台边界防掉台（巡逻折返 / 追怪刹车 / 避让折返）")
+    old = cfg.MAP_TOPOLOGY
+    cfg.MAP_TOPOLOGY = {
+        "platforms": [
+            {"platform_id": 1, "y_band": 1004, "x_min": 300, "x_max": 1000},
+        ],
+        "edges": [],
+    }
+    try:
+        clock = FakeClock(0.0)
+        c, events = make_controller(clock, stub_press=True)
+        c.last_jump_time = -10.0
+        fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+        right_edge = det("Player", 960, 400, 50, 80, 0.9, 4)
+        fsm.update(right_edge, [], [], now=0.0, frame_width=1366,
+                   layer_band=1004, layer_source="minimap")
+        check("安全区间按边距收缩", fsm.x_bounds == (340.0, 960.0),
+              f"{fsm.x_bounds}")
+        check("贴右边界时避让折返",
+              fsm.safe_direction(right_edge, "right") == "left")
+        check("贴左边界时避让折返",
+              fsm.safe_direction(det("Player", 340, 400, 50, 80, 0.9, 4),
+                                 "left") == "right")
+        check("离边界时保持原方向",
+              fsm.safe_direction(det("Player", 700, 400, 50, 80, 0.9, 4),
+                                 "right") == "right")
+
+        fsm._idle_since = 0.0
+        fsm._patrol_dir = "right"
+        fsm._patrol_until = 99.0
+        fsm._patrol(2.0, right_edge, [], 1366)
+        check("巡逻到右边界折返", fsm._patrol_dir == "left", fsm._patrol_dir)
+
+        target = det("Mushroom", 1200, 400, 40, 60, 0.9, 2)
+        fsm.update(right_edge, [target], [], now=0.6, frame_width=1366,
+                   layer_band=1004, layer_source="minimap")
+        check("追怪到平台边界刹车", c.held_dir is None, f"{c.held_dir}")
+
+        fsm2 = CombatFSM(c, clock=clock, rng=random.Random(1))
+        fsm2.update(right_edge, [], [], now=0.7, frame_width=1366)
+        check("屏幕分层时不启用边界保护", fsm2.x_bounds is None)
+    finally:
+        cfg.MAP_TOPOLOGY = old
+
+
+def test_stuck_watchdog():
+    print("\n【29】卡死看门狗：无位移 / 爬梯失败 / 连续脱困暂停")
+    wd = StuckWatchdog()
+    check("首帧只建锚点", wd.update(0.0, (10.0, 20.0))["stuck"] is False)
+    check("静止 5s 内不触发", wd.update(5.0, (10.0, 22.0))["stuck"] is False)
+    hit = wd.update(5.6, (10.0, 22.0))
+    check("静止超过阈值触发脱困",
+          hit["stuck"] and hit["severity"] == "soft", f"{hit}")
+    check("有明显位移后重置",
+          wd.update(6.0, (40.0, 22.0))["stuck"] is False)
+
+    wd2 = StuckWatchdog()
+    limit = int(cfg.STUCK_LADDER_FAIL_LIMIT)
+    check("爬梯失败未到上限不触发",
+          wd2.update(1.0, (0.0, 0.0), ladder_failures=limit - 1)["stuck"]
+          is False)
+    check("爬梯连续失败触发脱困",
+          wd2.update(1.1, (0.0, 0.0), ladder_failures=limit)["stuck"])
+
+    clock = FakeClock(0.0)
+    c, events = make_controller(clock, stub_press=True)
+    c.last_jump_time = -10.0
+    fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+    player = det("Player", 500, 400, 50, 80, 0.9, 4)
+    point = (10.0, 20.0)
+    for t in (0.0, 5.6):
+        fsm.update(player, [], [], now=t, frame_width=1366,
+                   minimap_point=point, minimap_valid=True)
+    check("小地图无位移触发状态机脱困",
+          fsm.state == "stuck_escape", fsm.state)
+    check("脱困先抬键并清空路径缓存",
+          any(e[0] == "up" for e in events) and fsm.path_cache_clears >= 1,
+          f"{events}")
+    fsm.update(player, [], [], now=17.0, frame_width=1366,
+               minimap_point=point, minimap_valid=True)
+    fsm.update(player, [], [], now=22.6, frame_width=1366,
+               minimap_point=point, minimap_valid=True)
+    fsm.update(player, [], [], now=28.4, frame_width=1366,
+               minimap_point=point, minimap_valid=True)
+    fsm.update(player, [], [], now=34.0, frame_width=1366,
+               minimap_point=point, minimap_valid=True)
+    check("连续脱困无效转安全暂停", fsm.state == "stuck_pause", fsm.state)
+    fsm.update(player, [], [], now=34.6, frame_width=1366,
+               minimap_point=point, minimap_valid=True)
+    check("安全暂停期间不出手",
+          fsm.state == "stuck_pause" and c.held_dir is None, f"{c.held_dir}")
+
+
+def test_items_blocked_while_busy():
+    print("\n【30】爬梯/换台期间不补 Buff、不拾取")
+    old_buffs = cfg.BUFF_SKILLS
+    old_prob = cfg.LADDER_TRY_PROB
+    cfg.BUFF_SKILLS = [{"key": "7", "cooldown": 1.0}]
+    cfg.LADDER_TRY_PROB = 1.0
+    try:
+        clock = FakeClock(0.0)
+        c, events = make_controller(clock, stub_press=True)
+        c.last_jump_time = -10.0
+        fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+        player = det("Player", 500, 400, 50, 80, 0.9, 4)
+        fsm.update(player, [], [], now=-1.0, frame_width=1366)
+        fsm.update(player, [], [], now=0.0, frame_width=1366)
+        check("踩稳平台时会补 Buff", presses(events, "7") == 1, f"{events}")
+
+        ladder = det("Ladder", 900, 400, 20, 200, 0.9, 1)
+        fsm._ladder_retry_at = 0.0
+        fsm._idle_since = 0.0
+        buffs_before = presses(events, "7")
+        picks_before = presses(events, cfg.KEY_PICKUP)
+        fsm.update(player, [], [ladder], now=2.0, frame_width=1366)
+        check("爬梯接近中不补 Buff", presses(events, "7") == buffs_before,
+              f"{events}")
+        check("爬梯接近中不拾取",
+              presses(events, cfg.KEY_PICKUP) == picks_before, f"{events}")
+
+        # 换台期间同样屏蔽：满怪 + 小地图层触发 switch
+        clock2 = FakeClock(0.0)
+        c2, events2 = make_controller(clock2, stub_press=True)
+        c2.last_jump_time = -10.0
+        fsm2 = CombatFSM(c2, clock=clock2, rng=random.Random(0))
+        mobs = [mob_at(x) for x in (420, 480, 540, 600)]
+        fsm2.update(player, mobs, [], now=0.0, frame_width=1366,
+                    layer_band=1004, layer_source="minimap")
+        fsm2.update(player, mobs, [], now=0.7, frame_width=1366,
+                    layer_band=1004, layer_source="minimap")
+        fsm2.update(player, mobs, [], now=1.0, frame_width=1366,
+                    layer_band=1004, layer_source="minimap")
+        check("满怪进入换台", fsm2.state == "switch", fsm2.state)
+        buffs_before = presses(events2, "7")
+        picks_before = presses(events2, cfg.KEY_PICKUP)
+        fsm2.update(player, mobs, [], now=1.2, frame_width=1366,
+                    layer_band=1004, layer_source="minimap")
+        check("换台期间不补 Buff", presses(events2, "7") == buffs_before,
+              f"{events2}")
+        check("换台期间不拾取",
+              presses(events2, cfg.KEY_PICKUP) == picks_before, f"{events2}")
+    finally:
+        cfg.BUFF_SKILLS = old_buffs
+        cfg.LADDER_TRY_PROB = old_prob
+
+
+def test_calib_image():
+    print("\n【31】--calib-image 参数解析 / 路径校验 / 缺依赖提示")
+    args = build_arg_parser().parse_args(
+        ["--calib-image", "a.png", "--calib-box", "10,20,30,40", "--dry-run"])
+    check("命令行参数解析",
+          args.calib_image == "a.png" and args.dry_run
+          and args.calib_box == "10,20,30,40")
+    check("怪物框解析",
+          parse_calib_box("10,20,30,40") == (10.0, 20.0, 30.0, 40.0))
+    check("非法怪物框返回 None",
+          parse_calib_box("10,20") is None
+          and parse_calib_box("40,20,10,30") is None)
+
+    empty = calib_image("")
+    check("空路径明确报缺失",
+          empty["status"] == "missing_file" and "路径" in empty["message"],
+          f"{empty}")
+    gone = calib_image("/tmp/__not_here_12345__.png")
+    check("不存在路径明确报缺失",
+          gone["status"] == "missing_file" and "不存在" in gone["message"],
+          f"{gone}")
+
+    import src.calib_image as calib_mod
+    expected = "no_cv2" if calib_mod.cv2 is None else "read_failed"
+    result = calib_image(__file__)      # 存在但不是图片
+    check("缺 cv2/非图片时给出明确提示",
+          result["status"] == expected and bool(result["message"]),
+          f"{result['status']} {result['message']}")
+
+
+def test_override_signal():
+    print("\n【32】接管信号解析 / 进出接管 / 失联超时")
+    check("JSON 布尔信号", parse_signal_text('{"in_minigame": true}') is True)
+    check("JSON 假值信号", parse_signal_text('{"in_minigame": false}') is False)
+    check("纯文本信号",
+          parse_signal_text("minigame") is True
+          and parse_signal_text("0") is False)
+    check("无法判断返回 None", parse_signal_text("garbage") is None)
+
+    adapter = PipelineAdapter()
+    check("管道适配器默认未知", adapter.poll(0.0) is None)
+    adapter.set_state(True)
+    check("管道适配器可推入 in_minigame", adapter.poll(0.0) is True)
+
+    import json as _json
+    import tempfile
+    path = os.path.join(tempfile.gettempdir(), "auto_override_signal.json")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(_json.dumps({"in_minigame": True}))
+    source = FileSignalSource(path)
+    check("文件源读取接管信号", source.poll(0.0) is True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("0")
+    check("文件源读取退出信号", source.poll(0.0) is False)
+    os.remove(path)
+    check("文件不存在视为未知", source.poll(0.0) is None)
+
+    class FakeSource:
+        name = "fake"
+
+        def __init__(self):
+            self.value = None
+
+        def poll(self, now):
+            return self.value
+
+    fake = FakeSource()
+    bridge = OverrideBridge(fake)
+    check("无信号不接管", bridge.update(0.0)["active"] is False)
+    fake.value = True
+    state = bridge.update(0.1)
+    check("进入接管触发一次事件",
+          state["active"] and state["just_entered"], f"{state}")
+    state = bridge.update(0.2)
+    check("持续接管不重复触发进入",
+          state["active"] and not state["just_entered"])
+
+    fake.value = None
+    state = bridge.update(10.0)
+    check("短暂失联仍保持接管", state["active"] and not state["stale"])
+    state = bridge.update(10.0 + float(cfg.OVERRIDE_TIMEOUT_SEC) + 1.0)
+    check("失联超时告警并保持安全暂停",
+          state["stale"] and state["active"] and state["just_stale"],
+          f"{state}")
+    fake.value = False
+    state = bridge.update(300.0)
+    check("信号恢复退出后正常退出接管",
+          (not state["active"]) and state["just_exited"], f"{state}")
+
+    old_action = cfg.OVERRIDE_STALE_ACTION
+    cfg.OVERRIDE_STALE_ACTION = "resume"
+    try:
+        fake2 = FakeSource()
+        bridge2 = OverrideBridge(fake2)
+        fake2.value = True
+        bridge2.update(0.0)
+        fake2.value = None
+        bridge2.update(1.0)
+        state = bridge2.update(1.0 + float(cfg.OVERRIDE_TIMEOUT_SEC) + 1.0)
+        check("失联策略=resume 时自动恢复",
+              state["just_exited"] and not state["active"], f"{state}")
+    finally:
+        cfg.OVERRIDE_STALE_ACTION = old_action
+
+
+def test_override_integration():
+    print("\n【33】接管期间抬键/冻结计时，退出后恢复")
+    old_topo = cfg.MAP_TOPOLOGY
+    cfg.MAP_TOPOLOGY = {
+        "platforms": [
+            {"platform_id": 1, "y_band": 1001, "x_min": 100, "x_max": 1200},
+            {"platform_id": 2, "y_band": 1004, "x_min": 60, "x_max": 1300},
+        ],
+        "edges": [{"from": 2, "to": 1, "type": "ladder", "x": 900}],
+    }
+    try:
+        _run_override_integration()
+    finally:
+        cfg.MAP_TOPOLOGY = old_topo
+
+
+def _run_override_integration():
+    clock = FakeClock(0.0)
+    c, events = make_controller(clock, stub_press=True)
+    c.last_jump_time = -10.0
+    fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+    player = det("Player", 500, 400, 50, 80, 0.9, 4)
+    mobs = [mob_at(x) for x in (420, 480, 540, 600)]
+    for t in (0.0, 0.7, 1.0):
+        fsm.update(player, mobs, [], now=t, frame_width=1366,
+                   layer_band=1004, layer_source="minimap")
+    check("先进入换台以产生路径", fsm.state == "switch" and bool(fsm._path),
+          f"{fsm.state} {fsm._path}")
+
+    fsm.enter_override(1.2)
+    check("进入接管立刻抬键",
+          any(e[0] == "up" for e in events) and c.held_dir is None)
+    check("进入接管清空路径", fsm._path == [] and fsm.state == "override")
+
+    frozen = [fsm.watchdog.update(t, (10.0, 20.0), enabled=False)["stuck"]
+              for t in (5.0, 12.0, 20.0)]
+    check("接管期间不触发卡死判定", not any(frozen), f"{frozen}")
+
+    monitor = AnomalyMonitor(notifier=lambda *a, **k: None)
+    for t in (0.0, 5.0, 30.0):
+        monitor.update(t, hp=0.0, mp=0.0, signature=(0.0,) * 144,
+                       override=True)
+    check("接管期间冻结 HP/MP 与画面静止计时",
+          (not monitor.bars_invalid) and (not monitor.screen_stuck),
+          f"{monitor.bars_invalid} {monitor.screen_stuck}")
+    monitor2 = AnomalyMonitor(notifier=lambda *a, **k: None)
+    monitor2.update(0.0, hp=0.0, mp=0.0, signature=(0.0,) * 144)
+    monitor2.update(4.0, hp=0.0, mp=0.0, signature=(0.0,) * 144)
+    check("对照：不接管时会判 HP/MP 无效", monitor2.bars_invalid)
+
+    clock.set(40.0)
+    fsm.exit_override(40.0)
+    check("退出接管清空路径并重置看门狗",
+          fsm._path == [] and fsm.watchdog.anchor is None
+          and c.held_dir is None)
+    monitor.reset_baselines()
+    check("退出后重置画面基准",
+          monitor._sig_anchor is None and monitor._same_since is None)
+    action = fsm.update(player, mobs, [], now=40.5, frame_width=1366,
+                        layer_band=1004, layer_source="minimap")
+    check("退出后可平滑恢复决策",
+          bool(action) and fsm.state in ("combat", "patrol", "switch",
+                                         "landing"),
+          f"{fsm.state} {action}")
+
+
+def test_topology_recorder():
+    print("\n【34】半自动录制：点位合并 / 自动连边 / 合法导出")
+    import json as _json
+    import tempfile
+    rec = TopologyRecorder("unit")
+    check("未观察前标记被拒绝", rec.mark("ladder")["ok"] is False)
+    rec.observe(1001, 200)
+    rec.observe(1001, 900)
+    rec.observe(1001, 500)
+    check("同层 x 范围自动合并",
+          rec.platform_x[1001] == [200.0, 900.0], f"{rec.platform_x}")
+    rec.mark("ladder")
+    rec.observe(1004, 640)
+    rec.observe(1004, 300)
+    check("层变化后自动连边",
+          len(rec.edges) == 1 and rec.edges[0]["from"] == 1001
+          and rec.edges[0]["to"] == 1004
+          and rec.edges[0]["type"] == "ladder"
+          and abs(rec.edges[0]["x"] - 500.0) < 1e-6, f"{rec.edges}")
+    rec.mark("drop")
+    rec.observe(1007, 800)
+    check("下跳边带区间",
+          rec.edges[-1]["type"] == "drop"
+          and rec.edges[-1]["x_min"] < rec.edges[-1]["x_max"],
+          f"{rec.edges[-1]}")
+    check("未知指令不崩溃",
+          "未知" in rec.handle_command("xyz")["message"])
+    check("quit 请求停止", rec.handle_command("quit")["stop"] is True)
+
+    out = os.path.join(tempfile.gettempdir(), "auto_topology_record.json")
+    exported = rec.export(out)
+    check("导出成功", exported["ok"], exported["message"])
+    with open(out, "r", encoding="utf-8") as fh:
+        data = _json.load(fh)
+    topo = parse_topology(data)
+    check("导出 JSON 可被拓扑模块加载",
+          topo.active and len(topo.platforms) == 3 and len(topo.edges) >= 2,
+          f"{topo.errors}")
+    os.remove(out)
+    empty = TopologyRecorder().export(out)
+    check("没录到平台时报错", not empty["ok"])
+
+
+def test_humanize_bounds():
+    print("\n【35】拟人化抖动：明确上下界")
+    ratio = float(cfg.HUMANIZE_PM_RATIO)
+    values = [humanize_pm(1.0, ratio) for _ in range(400)]
+    check("对称抖动不越界",
+          all(1.0 * (1 - ratio) - 1e-9 <= v <= 1.0 * (1 + ratio) + 1e-9
+              for v in values))
+    check("抖动确实有上下变化",
+          max(values) > 1.0 and min(values) < 1.0)
+    check("ratio=0 时返回原值", humanize_pm(2.5, 0.0) == 2.5)
+
+    clock = FakeClock(0.0)
+    c, _ = make_controller(clock, stub_press=True)
+    gaps = []
+    for _ in range(50):
+        c._attack_ready_at = 0.0
+        c.try_attack(now=0.0)
+        gaps.append(c._attack_ready_at)
+    upper = float(cfg.ATTACK_DELAY) * (1.0 + float(
+        cfg.ATTACK_INTERVAL_JITTER_RATIO)) + 1e-9
+    check("攻击间隔在硬下限与抖动上限之间",
+          all(float(cfg.ATTACK_DELAY) - 1e-9 <= g <= upper for g in gaps),
+          f"{min(gaps)}~{max(gaps)}")
+
+    holds = []
+    for _ in range(20):
+        controller = GameController(driver=NullDriver())
+        controller.clock = FakeClock(0.0)
+        controller._key_down = lambda k: None
+        controller._key_up = lambda k: None
+        controller.start_down_jump(0.0)
+        holds.append(controller._downjump["hold"])
+    floor = float(cfg.DOWN_JUMP_HOLD_SEC) * (1.0 - ratio) - 1e-9
+    check("下跳按住时长抖动在区间内且不超过基础值",
+          all(floor <= h <= float(cfg.DOWN_JUMP_HOLD_SEC) for h in holds),
+          f"{min(holds)}~{max(holds)}")
+
+    clock3 = FakeClock(0.0)
+    c3, _ = make_controller(clock3, stub_press=True)
+    c3.last_jump_time = -10.0
+    fsm = CombatFSM(c3, clock=clock3, rng=random.Random(3))
+    player = det("Player", 500, 400, 50, 80, 0.9, 4)
+    fsm.update(player, [], [], now=0.0, frame_width=1366)
+    fsm._idle_since = -10.0
+    fsm.update(player, [], [], now=0.1, frame_width=1366)
+    check("开始巡逻", fsm._patrol_dir in ("left", "right"))
+    fsm._patrol_until = 0.2
+    fsm.update(player, [], [], now=0.2, frame_width=1366)
+    pause = fsm._patrol_pause_until - 0.2
+    base_pause = float(cfg.PATROL_TURN_PAUSE_SEC)
+    check("折返停顿在抖动区间内",
+          base_pause * (1 - ratio) - 1e-9 <= pause
+          <= base_pause * (1 + ratio) + 1e-9, f"{pause}")
+
+    old_buffs = cfg.BUFF_SKILLS
+    old_windup = cfg.BUFF_WINDUP_SEC
+    cfg.BUFF_SKILLS = [{"key": "8", "cooldown": 5.0}]
+    cfg.BUFF_WINDUP_SEC = 0.2
+    try:
+        clock4 = FakeClock(0.0)
+        c4, events4 = make_controller(clock4, stub_press=True)
+        c4.last_jump_time = -10.0
+        fsm4 = CombatFSM(c4, clock=clock4, rng=random.Random(0))
+        fsm4.update(player, [], [], now=-1.0, frame_width=1366)
+        fsm4.update(player, [], [], now=0.0, frame_width=1366)
+        check("前摇期间先不按 Buff", presses(events4, "8") == 0)
+        plan = fsm4._buff_plan
+        check("前摇时长在抖动区间内",
+              plan is not None and 0.2 * (1 - ratio) - 1e-9
+              <= plan[1] <= 0.2 * (1 + ratio) + 1e-9, f"{plan}")
+        fsm4.update(player, [], [], now=plan[1] + 1e-6, frame_width=1366)
+        check("前摇到点才按 Buff", presses(events4, "8") == 1, f"{events4}")
+    finally:
+        cfg.BUFF_SKILLS = old_buffs
+        cfg.BUFF_WINDUP_SEC = old_windup
+
+    old_pickup = cfg.PICKUP_WINDUP_SEC
+    cfg.PICKUP_WINDUP_SEC = 0.2
+    try:
+        clock5 = FakeClock(0.0)
+        c5, events5 = make_controller(clock5, stub_press=True)
+        c5.last_jump_time = -10.0
+        fsm5 = CombatFSM(c5, clock=clock5, rng=random.Random(0))
+        fsm5.update(player, [], [], now=-1.0, frame_width=1366)
+        fsm5.update(player, [], [], now=0.0, frame_width=1366)
+        check("拾取前摇期间先不按", presses(events5, cfg.KEY_PICKUP) == 0)
+        check("拾取前摇在抖动区间内",
+              fsm5._pickup_plan is not None
+              and 0.2 * (1 - ratio) - 1e-9 <= fsm5._pickup_plan
+              <= 0.2 * (1 + ratio) + 1e-9, f"{fsm5._pickup_plan}")
+        fsm5.update(player, [], [], now=fsm5._pickup_plan + 1e-6,
+                    frame_width=1366)
+        check("拾取前摇到点才按",
+              presses(events5, cfg.KEY_PICKUP) == 1, f"{events5}")
+    finally:
+        cfg.PICKUP_WINDUP_SEC = old_pickup
+
+
+def test_crowd_escalation():
+    print("\n【36】抢图升级：连续触发 / 回城钩子")
+    other = det("Player", 800, 400, 60, 90, 0.9, 4)
+    notes = []
+    guard = CrowdGuard(notifier=lambda n=1: notes.append(n))
+    old_triggers = cfg.CROWD_ESCALATE_TRIGGERS
+    old_after = cfg.CROWD_ESCALATE_AFTER_SEC
+    cfg.CROWD_ESCALATE_TRIGGERS = 2
+    cfg.CROWD_ESCALATE_AFTER_SEC = 999.0
+    try:
+        calls = []
+        guard.return_town_hook = lambda now, g: calls.append("town")
+        trigger = float(cfg.CROWD_TRIGGER_SEC)
+        guard.update(0.0, [other])
+        guard.update(trigger + 0.01, [other])
+        guard.update(trigger + 0.02, [])
+        guard.update(trigger + 0.02 + float(cfg.CROWD_CLEAR_SEC) + 0.01, [])
+        check("第一次抢图已解除", not guard.active and guard.trigger_count == 1,
+              f"{guard.active} {guard.trigger_count}")
+
+        t = 100.0
+        guard.update(t, [other])
+        guard.update(t + trigger + 0.01, [other])
+        guard.update(t + trigger + 0.02, [other])
+        check("连续第二次触发升级告警",
+              guard.escalated and guard.just_escalated,
+              f"{guard.escalated} {guard.trigger_count}")
+        check("升级会强告警并调用回城钩子",
+              calls == ["town"] and len(notes) >= 4, f"{calls} {notes}")
+    finally:
+        cfg.CROWD_ESCALATE_TRIGGERS = old_triggers
+        cfg.CROWD_ESCALATE_AFTER_SEC = old_after
+
+
+def test_channel_sequence():
+    print("\n【37】换线/回城安全序列 / 换图后重置")
+    old_enabled = cfg.CHANNEL_ACTION_ENABLED
+    old_map = (cfg.MAP_CHANGE_MIN_DIFF, cfg.MAP_STABLE_SEC,
+               cfg.MAP_CHANGE_TIMEOUT, cfg.CHANNEL_SEQUENCE_TIMEOUT)
+    old_keys = (cfg.KEY_MENU, cfg.KEY_CHANNEL_SELECT, cfg.KEY_CONFIRM,
+                cfg.KEY_TOWN_SCROLL)
+    cfg.KEY_MENU, cfg.KEY_CHANNEL_SELECT = "esc", "f2"
+    cfg.KEY_CONFIRM, cfg.KEY_TOWN_SCROLL = "enter", "f3"
+    cfg.MAP_CHANGE_MIN_DIFF, cfg.MAP_STABLE_SEC = 6.0, 3.0
+    cfg.MAP_CHANGE_TIMEOUT, cfg.CHANNEL_SEQUENCE_TIMEOUT = 12.0, 40.0
+    try:
+        cfg.CHANNEL_ACTION_ENABLED = False
+        clock = FakeClock(0.0)
+        c, events = make_controller(clock, stub_press=True)
+        action = ChannelAction(c, cfg.CHANNEL_SWITCH_STEPS, "channel")
+        check("开关关闭时不开始",
+              action.start(0.0) is False and action.state == "disabled")
+        check("开关关闭时一个键都不按", not events, f"{events}")
+
+        cfg.CHANNEL_ACTION_ENABLED = True
+        steps = [
+            {"name": "菜单", "keys": ["KEY_MENU"], "wait": 0.5,
+             "expect": "none"},
+            {"name": "换线", "keys": ["KEY_CHANNEL_SELECT", "KEY_CONFIRM"],
+             "wait": 1.0, "expect": "map"},
+        ]
+        clock = FakeClock(0.0)
+        c, events = make_controller(clock, stub_press=True)
+        action = ChannelAction(c, steps, "channel")
+        check("启用后可开始且按第一步键",
+              action.start(0.0, signature=(0.0,) * 144)
+              and presses(events, "esc") == 1, f"{events}")
+        check("第一步没走完不按后续键", presses(events, "f2") == 0)
+        clock.set(0.6)
+        status = action.update(0.6, signature=(0.0,) * 144)
+        check("等待结束进入第二步",
+              status == "running" and presses(events, "f2") == 1,
+              f"{status} {events}")
+        order = [k for kind, k in events
+                 if kind == "press" and k in ("f2", "enter")]
+        check("步骤内按键顺序：选择→确认", order == ["f2", "enter"], f"{order}")
+        clock.set(2.0)
+        status = action.update(2.0, signature=(0.0,) * 144)
+        check("没检测到过图就停在原地",
+              status == "running" and presses(events, "enter") == 1,
+              f"{status}")
+        clock.set(3.0)
+        status = action.update(3.0, signature=(50.0,) * 144)
+        check("检测到过图后进入稳定等待", status == "running", f"{status}")
+        status = action.update(9.01, signature=(50.0,) * 144)
+        check("稳定等待结束整条序列完成",
+              status == "done" and not action.active, f"{status}")
+
+        clock2 = FakeClock(0.0)
+        c2, _ = make_controller(clock2, stub_press=True)
+        action2 = ChannelAction(
+            c2, [{"name": "等图", "keys": [], "wait": 0.1, "expect": "map"}],
+            "town")
+        action2.start(0.0, signature=(0.0,) * 144)
+        status = action2.update(13.0, signature=(0.0,) * 144)
+        check("等过图超时会中止",
+              status == "timeout" and "过图" in action2.last_error,
+              f"{status} {action2.last_error}")
+
+        cfg.KEY_TOWN_SCROLL = ""
+        clock3 = FakeClock(0.0)
+        c3, events3 = make_controller(clock3, stub_press=True)
+        action3 = ChannelAction(c3, cfg.TOWN_RETURN_STEPS, "town")
+        check("键位未配置时整条中止且不按键",
+              action3.start(0.0) is False
+              and not any(kind == "press" for kind, _ in events3)
+              and "未配置" in action3.last_error,
+              f"{action3.last_error} {events3}")
+
+        clock4 = FakeClock(0.0)
+        c4, _ = make_controller(clock4, stub_press=True)
+        fsm = CombatFSM(c4, clock=clock4, rng=random.Random(0))
+        fsm._path = [{"action": "ladder", "x": 800.0, "x_min": 0.0,
+                      "x_max": 0.0, "to": 2}]
+        fsm.state = "switch"
+        fsm.watchdog.update(0.0, (10.0, 20.0), enabled=True)
+        fsm.reset_after_map_change(10.0)
+        check("换图后清空路径并回到待机",
+              fsm._path == [] and fsm.state == "idle", f"{fsm.state}")
+        check("换图后看门狗复位", fsm.watchdog.anchor is None)
+    finally:
+        cfg.CHANNEL_ACTION_ENABLED = old_enabled
+        (cfg.MAP_CHANGE_MIN_DIFF, cfg.MAP_STABLE_SEC,
+         cfg.MAP_CHANGE_TIMEOUT, cfg.CHANNEL_SEQUENCE_TIMEOUT) = old_map
+        (cfg.KEY_MENU, cfg.KEY_CHANNEL_SELECT, cfg.KEY_CONFIRM,
+         cfg.KEY_TOWN_SCROLL) = old_keys
+
+
+def test_override_shared():
+    print("\n【38】共享状态源 / 外部信号示例脚本")
+    import subprocess
+    import tempfile
+    path = os.path.join(tempfile.gettempdir(), "auto_shared_override.json")
+    if os.path.exists(path):
+        os.remove(path)
+    source = SharedStateSource(path)
+    check("共享文件不存在=未知", source.poll(0.0) is None)
+
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                          "example_override_signal.py")
+    run_on = subprocess.run(
+        [sys.executable, script, "--mode", "shared", "--path", path,
+         "--state", "on", "--hold", "0"],
+        capture_output=True, text=True, timeout=60)
+    check("示例脚本可写出接管信号", run_on.returncode == 0, run_on.stderr)
+    check("共享源读到接管", source.poll(0.0) is True)
+
+    bridge = OverrideBridge(SharedStateSource(path))
+    state = bridge.update(0.0)
+    check("信号到来即触发接管", state["active"] and state["just_entered"],
+          f"{state}")
+
+    run_off = subprocess.run(
+        [sys.executable, script, "--mode", "shared", "--path", path,
+         "--state", "off", "--hold", "0"],
+        capture_output=True, text=True, timeout=60)
+    check("示例脚本可写回退出信号", run_off.returncode == 0, run_off.stderr)
+    state = bridge.update(1.0)
+    check("信号结束平滑退出接管",
+          (not state["active"]) and state["just_exited"], f"{state}")
+    os.remove(path)
+
+
+def test_custom_config():
+    print("\n【39】YAML 合并 / 回退 / 非法值校验")
+    import tempfile
+    text = ("ATTACK_DELAY: 0.5\n"
+            "GROUP_ATTACK_MONSTER_COUNT: 6\n"
+            "CHANNEL_ACTION_ENABLED: true\n"
+            "UNKNOWN_KEY: 1\n")
+    data, errors = parse_simple_yaml(text)
+    check("内置解析可读平铺键",
+          not errors and data["ATTACK_DELAY"] == 0.5
+          and data["CHANNEL_ACTION_ENABLED"] is True, f"{data} {errors}")
+
+    path = os.path.join(tempfile.gettempdir(), "auto_custom.yaml")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    old = (cfg.ATTACK_DELAY, cfg.GROUP_ATTACK_MONSTER_COUNT,
+           cfg.CHANNEL_ACTION_ENABLED)
+    try:
+        report = apply_custom_config(path)
+        check("合法值被应用",
+              cfg.ATTACK_DELAY == 0.5
+              and cfg.GROUP_ATTACK_MONSTER_COUNT == 6
+              and cfg.CHANNEL_ACTION_ENABLED is True, report["errors"])
+        check("未知键给出提示",
+              any("UNKNOWN_KEY" in w for w in report["warnings"]),
+              f"{report['warnings']}")
+
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("GROUP_ATTACK_MONSTER_COUNT: 999\nATTACK_DELAY: \"fast\"\n")
+        report2 = apply_custom_config(path)
+        check("越界值明确指出键名",
+              any("GROUP_ATTACK_MONSTER_COUNT" in e
+                  for e in report2["errors"]), f"{report2['errors']}")
+        check("类型错误明确指出键名",
+              any("ATTACK_DELAY" in e for e in report2["errors"]),
+              f"{report2['errors']}")
+        check("非法值不生效",
+              cfg.GROUP_ATTACK_MONSTER_COUNT == 6 and cfg.ATTACK_DELAY == 0.5)
+
+        report3 = apply_custom_config(path, strict=True)
+        check("严格模式整份不应用",
+              report3["applied"] == [] and bool(report3["errors"]))
+
+        report4 = apply_custom_config("/nonexistent/auto_custom.yaml")
+        check("文件缺失时回退默认值",
+              not report4["errors"] and report4["applied"] == []
+              and bool(report4["warnings"]))
+
+        report5 = apply_custom_config(data={"CHANNEL_SWITCH_STEPS": [
+            {"name": "x", "keys": ["KEY_MENU"], "wait": 0.5,
+             "expect": "weird"}]})
+        check("步骤 expect 非法会报键名",
+              any("CHANNEL_SWITCH_STEPS" in e for e in report5["errors"]),
+              f"{report5['errors']}")
+        good_steps = [{"name": "菜单", "keys": ["KEY_MENU"], "wait": 0.5,
+                       "expect": "none"}]
+        report6 = apply_custom_config(
+            data={"CHANNEL_SWITCH_STEPS": good_steps})
+        check("合法步骤被规范化应用",
+              report6["applied"] == ["CHANNEL_SWITCH_STEPS"]
+              and cfg.CHANNEL_SWITCH_STEPS[0]["expect"] == "none",
+              f"{report6}")
+    finally:
+        (cfg.ATTACK_DELAY, cfg.GROUP_ATTACK_MONSTER_COUNT,
+         cfg.CHANNEL_ACTION_ENABLED) = old
+        if os.path.exists(path):
+            os.remove(path)
+
+
+def test_topology_manager():
+    print("\n【40】多图拓扑索引 / 热重载 / 寻路重置")
+    import json as _json
+    import tempfile
+    directory = tempfile.mkdtemp(prefix="auto_topo_")
+    with open(os.path.join(directory, "one.json"), "w", encoding="utf-8") as fh:
+        _json.dump({"platforms": [
+            {"platform_id": 1, "y_band": 1001, "x_min": 0, "x_max": 900},
+            {"platform_id": 2, "y_band": 1004, "x_min": 0, "x_max": 1200}],
+            "edges": [{"from": 1, "to": 2, "type": "ladder", "x": 800}]}, fh)
+    with open(os.path.join(directory, "two.json"), "w", encoding="utf-8") as fh:
+        _json.dump({"platforms": [
+            {"platform_id": 1, "y_band": 1004, "x_min": 100, "x_max": 500}]}, fh)
+    with open(os.path.join(directory, "broken.json"), "w",
+              encoding="utf-8") as fh:
+        fh.write("{not json")
+
+    manager = TopologyManager(directory)
+    check("扫描到全部 JSON 索引",
+          set(manager.names) == {"one", "two", "broken"}, f"{manager.names}")
+    topo = manager.load("one")
+    check("加载指定地图拓扑",
+          topo is not None and len(topo.platforms) == 2, f"{topo}")
+    check("坏 JSON 加载失败但不抛异常", manager.load("broken") is None)
+    nxt = manager.next_name()
+    check("可以轮换到下一张图", nxt in manager.names and nxt != "one", nxt)
+
+    clock = FakeClock(0.0)
+    c, _ = make_controller(clock, stub_press=True)
+    fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+    fsm._path = [{"action": "ladder", "x": 800.0, "x_min": 0.0,
+                  "x_max": 0.0, "to": 2}]
+    fsm.state = "switch"
+    fsm.reset_after_map_change(0.0, topo)
+    check("热重载后清空路径并换用新拓扑",
+          fsm._path == [] and fsm.state == "idle" and fsm.topology is topo)
+    check("热重载后看门狗复位", fsm.watchdog.anchor is None)
+
+    empty = TopologyManager(os.path.join(directory, "missing"))
+    check("目录不存在时安全降级",
+          empty.names == [] and empty.reload()[0] is None)
+
+
+def test_diagnose_output():
+    print("\n【41】--diagnose 输出字段")
+    topo = parse_topology({
+        "platforms": [
+            {"platform_id": 1, "y_band": 1001, "x_min": 0, "x_max": 1000},
+            {"platform_id": 2, "y_band": 1004, "x_min": 0, "x_max": 1200}],
+        "edges": [{"from": 1, "to": 2, "type": "ladder", "x": 900}]})
+    ladders = [det("Ladder", 905, 300, 30, 120, 0.8, 1),
+               det("Ladder", 300, 300, 30, 120, 0.8, 1)]
+    lines = build_diagnose_lines(
+        layer_source="minimap", layer_band=1004,
+        minimap={"valid": True, "point": (12, 34)},
+        ladders=ladders, topology=topo, topology_name="demo",
+        override={"source": "tcp", "enabled": True, "active": False,
+                  "stale": False, "error": "", "target": "127.0.0.1:8765"},
+        record={"hotkey": True, "samples": 10, "platforms": 1, "edges": 0,
+                "pending": 1, "exported": ""},
+        extra={"driver": "null", "fps": 12.5, "hp": 0.5, "mp": 0.8,
+               "fsm_state": "patrol", "platform_alive": 2, "diff": 0.4})
+    text = "\n".join(lines)
+    check("诊断含分层来源与层号",
+          "source=minimap" in text and "band=1004" in text, text)
+    check("诊断含小地图坐标", "(12,34)" in text, text)
+    check("诊断含梯子拓扑匹配", "matched=1/2" in text, text)
+    check("诊断含接管来源与目标",
+          "override source=tcp" in text and "127.0.0.1:8765" in text, text)
+    check("诊断含录制热键与样本数",
+          "hotkeys=on" in text and "samples=10" in text, text)
+    check("诊断含驱动与帧签名差",
+          "driver=null" in text and "diff=0.40" in text, text)
+
+
 def main():
     test_parse_excludes_player()
     test_select_player()
@@ -573,6 +2109,35 @@ def main():
     test_ladder_exposure()
     test_blacklist()
     test_down_jump()
+    test_crowd_guard()
+    test_anomaly_monitor()
+    test_key_driver()
+    test_auto_heal_validity()
+    test_fsm_suspend()
+    test_monster_hp_logic()
+    test_monster_tracker()
+    test_platform_switch()
+    test_no_damage_blacklist()
+    test_minimap_geometry()
+    test_minimap_layer_resolver()
+    test_minimap_switch_layer()
+    test_dry_run_driver()
+    test_topology_parse_and_plan()
+    test_topology_switch()
+    test_platform_bounds_guard()
+    test_stuck_watchdog()
+    test_items_blocked_while_busy()
+    test_calib_image()
+    test_override_signal()
+    test_override_integration()
+    test_topology_recorder()
+    test_humanize_bounds()
+    test_crowd_escalation()
+    test_channel_sequence()
+    test_override_shared()
+    test_custom_config()
+    test_topology_manager()
+    test_diagnose_output()
     print("-" * 60)
     print(f"通过 {PASS}，失败 {FAIL}")
     return 0 if FAIL == 0 else 1

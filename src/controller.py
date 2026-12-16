@@ -23,17 +23,6 @@ import math
 import random
 import time
 
-try:                                                             # DirectInput 优先
-    import pydirectinput as _input
-    _INPUT_BACKEND = "pydirectinput"
-except Exception:                                                # noqa: BLE001
-    try:
-        import pyautogui as _input
-        _INPUT_BACKEND = "pyautogui"
-    except Exception:                                            # noqa: BLE001
-        _input = None
-        _INPUT_BACKEND = "none"
-
 from . import config as cfg
 from .config import (
     ATTACK_DELAY, ATTACK_RADIUS, ATTACK_STOP_RADIUS, DEBUG_MODE,
@@ -42,8 +31,44 @@ from .config import (
     KEY_RIGHT, MOVE_DEADZONE, MP_THRESHOLD, POTION_MIN_VALID,
 )
 from .keyboard_backend import create_backend
+from .key_driver import NullDriver
 
 logger = logging.getLogger("auto-maple.controller")
+
+
+class _DriverBackend:
+    """把七阶段的 KeyDriver（key_down/key_up）适配成 keyboard_backend 后端。
+
+    生产路径不用它：默认后端由 keyboard_backend.create_backend() 决定
+    （Interception 驱动注入优先）。只有自检/扩展通过 GameController(driver=...)
+    注入自定义驱动时才需要这层适配，保证控制器始终只认一套后端接口。
+    """
+
+    def __init__(self, driver):
+        self._driver = driver
+        self.name = getattr(driver, "name", "none")
+        self.reason = f"外部注入驱动 {self.name}"
+        self._pressed = set()
+
+    def key_down(self, key):
+        self._driver.key_down(key)
+        self._pressed.add(key)
+
+    def key_up(self, key):
+        # 即使不在按下集合里也要抬：宁可多发一次 UP，也不能漏抬
+        self._driver.key_up(key)
+        self._pressed.discard(key)
+
+    def release_all(self):
+        errors = []
+        for key in list(self._pressed):
+            try:
+                self._driver.key_up(key)
+                self._pressed.discard(key)
+            except Exception as e:                               # noqa: BLE001
+                errors.append(f"{key}: {e}")
+        if errors:
+            raise RuntimeError("释放按键失败: " + "；".join(errors))
 
 
 def _log(msg):
@@ -78,11 +103,39 @@ def jitter_seconds(base, spread):
     return base + value
 
 
-class GameController:
-    """游戏控制器。"""
+def humanize_pm(base, ratio=None):
+    """对称抖动：返回值 ∈ [base*(1-ratio), base*(1+ratio)]。
 
-    def __init__(self):
+    与 jitter_seconds 的区别：这是“可上可下”的拟人化抖动，用于巡逻折返停顿、
+    施法前摇等不影响安全下限的时序；攻击/跳跃这种有硬性下限的冷却仍用
+    jitter_seconds（只往上加），避免越打越快。
+    """
+    base = max(0.0, float(base))
+    if ratio is None:
+        ratio = cfg.HUMANIZE_PM_RATIO
+    ratio = min(max(float(ratio), 0.0), 1.0)
+    if not cfg.HUMANIZE_ENABLED or ratio <= 0.0 or base <= 0.0:
+        return base
+    return random.uniform(base * (1.0 - ratio), base * (1.0 + ratio))
+
+
+class GameController:
+    """游戏控制器。
+
+    默认后端由 keyboard_backend.create_backend() 决定：Interception 驱动注入优先，
+    不可用时自动回退 SendInput（原因留在 backend_reason，不做静默降级）。
+    dry_run=True 时整条链路不发真实按键（截图/推理/决策照跑）。
+    driver 仅用于自检/扩展注入自定义 KeyDriver，会被适配成同一套后端接口。
+    """
+
+    def __init__(self, driver=None, dry_run=False):
         self.clock = time.time        # 可替换成假时钟，方便离线自检
+        if driver is not None:
+            self.keyboard = _DriverBackend(driver)
+        elif dry_run:
+            self.keyboard = _DriverBackend(NullDriver())
+        else:
+            self.keyboard = create_backend()
         self.last_attack_time = 0.0
         self.last_jump_time = 0.0
         self.last_heal_time = 0.0
@@ -91,10 +144,8 @@ class GameController:
         self.held_dir = None          # 'left' / 'right' / None
         self.last_hp_percent = 1.0
         self.last_mp_percent = 1.0
-        # 默认 Interception，不可用时自动回退 SendInput；原因留在 backend_reason
-        self.keyboard = create_backend()
         self.backend = self.keyboard.name
-        self.backend_reason = self.keyboard.reason
+        self.backend_reason = getattr(self.keyboard, "reason", "")
         self._last_key_error = ""
         self._last_action = "等待中"
         # 非阻塞按键：key -> 该松开的时刻；由 tick() 统一收尾
@@ -117,21 +168,26 @@ class GameController:
         self._last_action = f"按键失败（{self.backend}）"
 
     def _key_down(self, key):
+        """返回是否真的发出；失败只记日志，不把主循环打崩。"""
         try:
             self.keyboard.key_down(key)
+            return True
         except Exception as e:                                   # noqa: BLE001
             self._report_key_error("keyDown", key, e)
+            return False
 
     def _key_up(self, key):
         try:
             self.keyboard.key_up(key)
+            return True
         except Exception as e:                                   # noqa: BLE001
             self._report_key_error("keyUp", key, e)
+            return False
 
     def _press(self, key):
         """按一下：立即按下，tick() 到点松开（保持时间带抖动）。
 
-        不再调用阻塞的 _input.press / sleep，主循环不会因为按键而停顿。
+        不再调用阻塞的按键库 press / sleep，主循环不会因为按键而停顿。
         """
         hold = hold_seconds()
         self._pending_up.pop(key, None)
@@ -170,19 +226,36 @@ class GameController:
             self._hold(KEY_RIGHT)
 
     def release_all(self):
-        """退出/异常时兜底：绝不能把方向键留在按下状态。"""
+        """退出/异常时兜底抬键：不再依赖 held_dir，直接补发抬键并返回是否成功。
+
+        即使内部状态已经错乱（例如上一步 keyUp 抛异常），只要驱动可用，
+        这里都会对左右/下/待松键再抬一次，确保角色不会一直跑；最后再让后端
+        按“自己记录过的按下集合”补抬一次（Interception 的 _pressed 集合）。
+        """
+        ok = True
         for key in list(self._pending_up):
             self._pending_up.pop(key, None)
-            self._key_up(key)
-        self._cancel_down_jump()
-        self.set_direction(None)
+            if self._key_up(key) is False:
+                ok = False
+        if self._downjump is not None:
+            self._downjump = None
+            if self._key_up(cfg.KEY_DOWN) is False:
+                ok = False
+        for key in (KEY_LEFT, KEY_RIGHT):
+            if self._key_up(key) is False:
+                ok = False
+        self.held_dir = None
         try:
             self.keyboard.release_all()
-            self._last_action = "已停止（按键已释放）"
         except Exception as e:                                   # noqa: BLE001
             # 这里不能吞：方向键卡住会让角色一直跑，必须让人看到
-            self._last_action = "已停止，但按键释放失败（见日志）"
+            ok = False
             logger.critical("⌨️ 释放全部按键失败（%s）: %s", self.backend, e)
+        if ok:
+            self._last_action = "已停止（按键已释放）"
+        else:
+            self._last_action = "已停止，但按键释放失败（见日志）"
+        return ok
 
     # ── 兼容旧接口（非阻塞版）───────────────────────────────────────
     def move_toward_target(self, player_pos, target_pos):
@@ -213,6 +286,12 @@ class GameController:
         now = self._now() if now is None else float(now)
         return max(0.0, self._attack_ready_at - now)
 
+    def press_key(self, key):
+        """按一下任意键（换线/回城序列用），保持时间仍走 tick() 收尾。"""
+        if not key:
+            return
+        self._press(key)
+
     def try_attack(self, monster_count=0, now=None):
         """冷却就绪时发一次攻击；周边怪数够就用群攻键。返回是否真的按下。"""
         now = self._now() if now is None else float(now)
@@ -222,8 +301,9 @@ class GameController:
         key = cfg.KEY_ATTACK_GROUP if group else KEY_ATTACK
         self._press(key)
         self.last_attack_time = now
-        self._attack_ready_at = now + jitter_seconds(
-            ATTACK_DELAY, cfg.ATTACK_COOLDOWN_JITTER)
+        # 攻击间隔拟人化：对称抖动，但 ATTACK_DELAY 是不可跌破的安全下限
+        delay = humanize_pm(ATTACK_DELAY, cfg.ATTACK_INTERVAL_JITTER_RATIO)
+        self._attack_ready_at = now + max(float(ATTACK_DELAY), delay)
         return True
 
     def try_jump(self, now=None):
@@ -238,8 +318,13 @@ class GameController:
         return True
 
     # ── 新的战斗决策 ────────────────────────────────────────────────
-    def update_combat(self, player, target, dist=None, monster_count=0):
-        """每帧调用：返回本次动作文本（move/attack/jump/idle）。"""
+    def update_combat(self, player, target, dist=None, monster_count=0,
+                      bounds=None):
+        """每帧调用：返回本次动作文本（move/attack/jump/idle）。
+
+        bounds=(left, right) 是平台安全 x 区间（第五阶段防掉台）：朝外走时
+        直接刹车（松方向键），但不停攻击——避免追怪一路追下平台。
+        """
         if player is None or target is None:
             self.set_direction(None)
             self._last_action = "待机（无目标）"
@@ -262,6 +347,13 @@ class GameController:
             self.set_direction("right")
         else:
             self.set_direction("left")
+
+        # 1.5) 平台边界刹车：只拦“继续朝外走”，不拦攻击
+        if bounds is not None and self.held_dir is not None:
+            left, right = float(bounds[0]), float(bounds[1])
+            if (self.held_dir == "right" and px >= right) \
+                    or (self.held_dir == "left" and px <= left):
+                self.set_direction(None)
 
         # 2) 目标在可跳高差内 → 起跳（水平不能离太远）
         # 只对“目标在上方”起跳；目标在下方时跳会直接掉下平台
@@ -332,7 +424,12 @@ class GameController:
         # 必须先松开左右：按住方向时“下+跳”会被游戏判定成斜跳/普通跳
         self.set_direction(None)
         self._key_down(cfg.KEY_DOWN)
-        self._downjump = {"t0": now, "jumped_at": None}
+        # 按住“下”的时长做拟人化抖动，但只允许变短（不拖长组合键总时长），
+        # 这样下跳总时长仍是安全上限，不会因为抖动摇到超时保护。
+        hold = humanize_pm(cfg.DOWN_JUMP_HOLD_SEC,
+                           cfg.DOWN_JUMP_HOLD_JITTER_RATIO)
+        hold = min(float(cfg.DOWN_JUMP_HOLD_SEC), max(0.02, hold))
+        self._downjump = {"t0": now, "jumped_at": None, "hold": hold}
         self.last_down_jump_time = now
         # 先占住冷却位，防止同一帧被重复 start
         self._downjump_ready_at = now + float(cfg.DOWN_JUMP_COOLDOWN) \
@@ -349,13 +446,15 @@ class GameController:
 
         # 超时保护：宁可松键退避，也不能一直按着“下”
         if elapsed > float(cfg.DOWN_JUMP_TIMEOUT):
-            self._cancel_down_jump()
+            self._downjump = None
+            self._key_up(cfg.KEY_DOWN)
             self._downjump_ready_at = now + float(cfg.DOWN_JUMP_BACKOFF)
             _log("⚠️ 安全下跳超时，已松开下键并退避")
             return "timeout"
 
         if state["jumped_at"] is None:
-            if elapsed >= float(cfg.DOWN_JUMP_HOLD_SEC):
+            hold = float(state.get("hold", cfg.DOWN_JUMP_HOLD_SEC))
+            if elapsed >= hold:
                 self._press(KEY_JUMP)
                 state["jumped_at"] = now
                 self._jump_ready_at = now + jitter_seconds(
@@ -373,10 +472,22 @@ class GameController:
             return "done"
         return "jumping"
 
-    def _cancel_down_jump(self):
-        if self._downjump is not None:
-            self._downjump = None
-            self._key_up(cfg.KEY_DOWN)
+    def reset_transients(self, now=None):
+        """清空攻击/跳跃/下跳的瞬态计时并抬键。
+
+        外部接管结束或异常恢复时调用：不让“上次攻击还差 0.1s”“下跳序列还在
+        半路”这种旧节拍带进下一次挂机。
+        """
+        now = self._now() if now is None else float(now)
+        self.release_all()
+        self.held_dir = None
+        self.last_attack_time = 0.0
+        self._attack_ready_at = now
+        self.last_jump_time = 0.0
+        self._jump_ready_at = now
+        self._downjump = None
+        self._downjump_ready_at = now
+        self._last_action = "接管结束"
 
     # ── 补药 ────────────────────────────────────────────────────────
     def heal(self):
@@ -387,8 +498,15 @@ class GameController:
         self._press(KEY_MP)
         _log(f"💊 补蓝中 (MP: {self.last_mp_percent * 100:.1f}%)")
 
-    def auto_heal(self, hp_percent, mp_percent, last_heal_time=None):
-        """自动补血/补蓝，返回新的上次补药时间。"""
+    def auto_heal(self, hp_percent, mp_percent, last_heal_time=None,
+                  bars_valid=None):
+        """自动补血/补蓝，返回新的上次补药时间。
+
+        bars_valid:
+          None  → 旧行为：读数 <= POTION_MIN_VALID 视为 UI 无效，不补；
+          True  → 读数可信：只要不是 0 就按阈值补（修“真实危血被 POTION_MIN_VALID 挡住”）；
+          False → 读数不可信（异常监控已判定无效）：完全不按，避免狂点。
+        """
         now = self._now()
         self.last_hp_percent = float(hp_percent)
         self.last_mp_percent = float(mp_percent)
@@ -396,12 +514,20 @@ class GameController:
             last_heal_time = self.last_heal_time
         if (now - last_heal_time) < HEAL_COOLDOWN:
             return last_heal_time
+        if bars_valid is None:
+            hp_readable = hp_percent > float(POTION_MIN_VALID)
+            mp_readable = mp_percent > float(POTION_MIN_VALID)
+        elif bars_valid:
+            # 0 往往是血条区域没对准/已死亡；>0 的极低读数才是真的危血
+            hp_readable = hp_percent > 0.0
+            mp_readable = mp_percent > 0.0
+        else:
+            hp_readable = mp_readable = False
         healed = False
-        # 0.0 往往是血条区域没对准/角色死亡，不是“没血”，不能每 0.3s 狂按补药
-        if hp_percent > float(POTION_MIN_VALID) and hp_percent < HP_THRESHOLD:
+        if hp_readable and hp_percent < HP_THRESHOLD:
             self.heal()
             healed = True
-        if mp_percent > float(POTION_MIN_VALID) and mp_percent < MP_THRESHOLD:
+        if mp_readable and mp_percent < MP_THRESHOLD:
             self.mp_recovery()
             healed = True
         if healed:

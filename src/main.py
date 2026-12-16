@@ -12,30 +12,83 @@
 2026-12-16 第一阶段：主循环不再自己写 if/else 战斗分支，改由 CombatFSM
 统一决策（群攻/Buff/拾取/无怪巡逻/拉黑脱困/安全下跳），这里只负责
 截图、推理、玩家跟踪和绘制；每帧调用 controller.tick() 收尾按键保持。
+
+第二阶段：异常监控与生存兜底
+  · 路人持续出现 → CrowdGuard 触发 pause/avoid/alert，暂停时先抬键再冻结 FSM；
+  · HP/MP 连续无效、同画面过久、截图连续失败、推理连续失败 → AnomalyMonitor
+    报警（默认抬键暂停，可配 STOP_ON_ANOMALY 直接退出）；
+  · atexit + SIGTERM/SIGBREAK 统一抬键，finally 只按实际结果打印是否释放成功。
+
+第三阶段：怪物血条与换台
+  · 对每个怪物框上方裁局部 ROI 做 HSV 血条检测（不开全屏扫描），结果合并进
+    Detection（track_id/platform_id/has_hp_bar/hp_ratio/is_dying）；
+  · 本平台活怪数达标且踩稳 0.2~0.3s 后，复用巡逻/爬梯换台；
+  · 换台前显式检查 CrowdGuard 与异常监控：暂停/异常时禁止换台并统一抬键。
+
+第四阶段：小地图分层基准与实机标定
+  · LayerResolver 每帧读小地图黄点 my，用层 key 替代屏幕 floor(Y/90) 做分层；
+    小地图未配置/检测失效时自动回退屏幕带号（向后兼容）；
+  · --dry-run 强制 NullDriver：截图/推理/血条/CrowdGuard/异常监控/FSM 全跑，
+    但不发真实按键；--no-window 关预览；--debug-save 定期存调试图；
+  · DEBUG_HUD 绘制血条 ROI、hp_ratio、platform、小地图黄点；周期性打印标定指标。
+
+第五阶段：平台拓扑 / 防掉台 / 卡死自愈 / 离线标定
+  · MAP_TOPOLOGY(_PATH) 定义平台节点与梯子/下跳/跳跃边，换台按最短路走；
+  · 小地图有效时按平台 x_min/x_max 刹车/折返，避免 avoid 或追怪走掉平台；
+  · StuckWatchdog：小地图长时间无位移或爬梯连续失败 → 抬键 + 反向微移/小跳；
+  · --calib-image 对静态图跑小地图黄点 + 怪物血条检测并导出标定图。
+
+第六阶段：外部接管 / 拓扑录制 / 拟人化
+  · OverrideBridge 监听文件/HTTP/TCP/适配器信号，接管瞬间抬键并冻结
+    FSM/Buff/拾取/CrowdGuard 移动与卡死、画面静止计时；失联超时按策略处理；
+  · --record-topology 强制 dry-run，F1/F2/F3 标记梯子/下跳/跳跃，F4 导出；
+  · 攻击间隔/折返停顿/前摇/下跳按键加入有界随机抖动；换层后落地缓冲。
+
+第七阶段：空壳接口补齐 / 自动切图 / 真机联调
+  · 换线/回城可配安全序列（默认关闭），接到 CrowdGuard 升级钩子；
+  · override_bridge 增加 shared 共享状态源 + tools/example_override_signal.py；
+  · config_custom.yaml 外置参数（缺 PyYAML 回退内置解析），类型/范围/未知键校验；
+  · 拓扑目录按地图名索引，F5 重载 / F6 切换并重置寻路；
+  · --diagnose 强制 dry-run，周期打印分层/梯子匹配/接管/录制热键状态。
 """
 
 from __future__ import annotations
 
 import atexit
 import logging
+import math
 import os
+import queue
 import signal
 import sys
+import threading
 import time
 import traceback
 
 import cv2
 import pywintypes
 
+from . import config as cfg
+from .calib_image import build_arg_parser, calib_image, parse_calib_box
 from .config import (
     INFERENCE_INTERVAL, LOG_DIR, LOG_LEVEL,
     MAX_FPS, MODEL_PATH, PLAYER_ANCHOR_X, PLAYER_ANCHOR_Y,
-    PLAYER_GRACE_SEC, POTION_MIN_VALID, SHOW_WINDOW, WINDOW_TITLE,
+    PLAYER_GRACE_SEC, SHOW_WINDOW, WINDOW_TITLE,
 )
 from .controller import GameController
 from .combat_fsm import CombatFSM
 from .detector import FrameDetections, YoloDetector
+from .hp_bar_detector import MonsterHPBarDetector, monster_hp_roi
 from .keyboard_backend import precheck_input
+from .custom_config import apply_custom_config, report_text
+from .diagnose import build_diagnose_lines
+from .line_switch import ChannelAction
+from .minimap_tracker import LayerResolver
+from .monitor import AnomalyMonitor, CrowdGuard
+from .monster_state import MonsterTracker
+from .override_bridge import OverrideBridge, build_source
+from .topology_manager import TopologyManager
+from .topology_recorder import TopologyRecorder
 from .ui_detector import UIDetector, UIVisualizer
 from .utils import is_on_same_platform
 from .window_manager import (
@@ -66,10 +119,21 @@ def _setup_logging():
 class AutoMapleStory:
     """自动冒险岛主类。"""
 
-    def __init__(self):
+    def __init__(self, dry_run=False, record_path="", diagnose=False):
         self.window_hwnd = None
         self.detector = None
-        self.controller = GameController()
+        self.diag_mode = bool(diagnose)
+        self.dry_run = bool(dry_run) or self.diag_mode   # 诊断模式绝不按真实键
+        self.record_path = str(record_path or "")
+        if self.record_path:
+            self.dry_run = True       # 录制期间绝不抢键
+        self.recorder = (TopologyRecorder() if self.record_path else None)
+        self._record_queue = queue.Queue()
+        self._record_listener = None
+        self._record_thread = None
+        # --dry-run 强制空后端：完整跑截图/推理/决策，但不向游戏发真实按键
+        self.controller = GameController(dry_run=self.dry_run)
+        self.show_window = bool(SHOW_WINDOW)
         # 战斗/巡逻闭环：所有按键决策都交给状态机，主循环只喂检测结果
         self.fsm = CombatFSM(self.controller)
         self.capturer = ScreenCapture()
@@ -86,7 +150,6 @@ class AutoMapleStory:
         self.last_inference_ms = 0.0
         self.last_status_log = 0.0
         self._last_infer_error_log = 0.0
-        self._last_bar_warn = 0.0
 
         self.player_pos = None
         self.player_detection = None
@@ -101,6 +164,40 @@ class AutoMapleStory:
         self.ignored_players = 0
         self.blacklist_count = 0
 
+        # 第二阶段：路人保护 + 异常监控 + 强杀抬键
+        self.crowd_guard = CrowdGuard()
+        self.anomaly = AnomalyMonitor()
+        self._pause_keys_released = False
+        self._crowd_escalated = False
+        self._hooks_installed = False
+
+        # 第三阶段：怪物血条（局部 ROI）与结构化目标（track_id/platform/hp）
+        self.hp_detector = MonsterHPBarDetector()
+        self.monster_tracker = MonsterTracker()
+        self.monster_targets = []
+        self._hp_samples = []
+
+        # 第四阶段：小地图黄点 → 平台层基准；标定/调试状态
+        self.layer = LayerResolver()
+        self.layer_band = None
+        self.layer_band_source = "screen"
+        self.minimap_state = {}
+        self._last_debug_save = time.perf_counter()
+        self._last_calib_log = 0.0
+        self._last_fsm_state = ""
+
+        # 第六阶段：外部高优接管 + 半自动拓扑录制
+        self.override = OverrideBridge(build_source())
+        self._override_release_done = False
+        self._record_exported = ""
+        self.last_signature = None
+
+        # 第七阶段：换线/回城序列、多图拓扑、诊断
+        self.channel_action = ChannelAction(
+            self.controller, cfg.CHANNEL_SWITCH_STEPS, "channel")
+        self.topology_manager = TopologyManager()
+        self._last_diagnose_log = 0.0
+
         self._stop_listener = None
         self._fps_t0 = time.perf_counter()
         self._fps_frames = 0
@@ -111,6 +208,7 @@ class AutoMapleStory:
         _setup_logging()
         logger.info("=" * 58)
         logger.info("🚀 Auto-MapleStory 启动（YOLO 玩家/怪物分离 + 最近目标）")
+        logger.info("=" * 58)
         # 按键后端预检：驱动缺失/位数不匹配必须在这里可见，不能等跑起来才发现
         pre = precheck_input()
         for line in pre.lines():
@@ -120,7 +218,6 @@ class AutoMapleStory:
                            self.controller.backend)
         logger.info("⌨️ 本次实际后端: %s（%s）",
                     self.controller.backend, self.controller.backend_reason or "正常")
-        logger.info("=" * 58)
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         model_path = MODEL_PATH if os.path.isabs(MODEL_PATH) else os.path.join(root, MODEL_PATH)
         # 打包后优先用 exe 同目录的 models/best.pt（方便替换模型），否则用内置资源
@@ -151,27 +248,77 @@ class AutoMapleStory:
                     self.window_hwnd, rect.get("width"), rect.get("height"))
         logger.info("📌 q 退出 | F12 全局停止 | s 截图 | 输入后端=%s | 推理间隔=%.0fms",
                     self.controller.backend, INFERENCE_INTERVAL * 1000)
+        logger.info("🧭 分层基准=%s | 小地图=%s ROI=%s | 调试HUD=%s 存图间隔=%.1fs",
+                    cfg.PLATFORM_LAYER_SOURCE,
+                    "启用" if cfg.MINIMAP_ENABLED else "关闭",
+                    cfg.MINIMAP_ROI, cfg.DEBUG_HUD,
+                    float(cfg.DEBUG_SAVE_INTERVAL_SEC))
+        if self.dry_run:
+            logger.warning("🧪 dry-run：空输入驱动，只截图/推理/决策，不发送真实按键")
+        topo = self.fsm.topology
+        if topo.active:
+            logger.info("🗺️ 平台拓扑: %s 节点=%d 边=%d%s",
+                        topo.source or "inline", len(topo.platforms),
+                        len(topo.edges),
+                        ("；警告: " + topo.error_text()) if topo.errors else "")
+        else:
+            logger.info("🗺️ 未配置平台拓扑，使用纯分层模式%s",
+                        ("；加载警告: " + topo.error_text())
+                        if topo.errors else "")
+        if cfg.OVERRIDE_ENABLED and self.override.source is not None:
+            logger.info("🎮 外部接管信号源=%s（失联 %.0fs 后按 %s 处理）",
+                        self.override.source.name,
+                        float(cfg.OVERRIDE_TIMEOUT_SEC),
+                        cfg.OVERRIDE_STALE_ACTION)
+        else:
+            logger.info("🎮 未启用外部接管（OVERRIDE_SOURCE=%s）",
+                        cfg.OVERRIDE_SOURCE)
+        if self.recorder is not None:
+            logger.warning("⏺ 拓扑录制模式：已强制 dry-run，不会按键。"
+                           "F1=梯子 F2=下跳 F3=跳跃 F4=导出并退出；"
+                           "控制台可输入 ladder/drop/jump/save/quit")
+        if cfg.CHANNEL_ACTION_ENABLED:
+            # 抢图升级 → 换线/回城；必须先真机核对键序再打开这个开关
+            self.crowd_guard.channel_switch_hook = (
+                lambda now, guard: self._start_channel("channel"))
+            self.crowd_guard.return_town_hook = (
+                lambda now, guard: self._start_channel("town"))
+            logger.warning("🚪 换线/回城已启用：换线=%s | 回城=%s（键序需真机核对）",
+                           self.channel_action.describe(),
+                           " -> ".join(str(s.get("name")) for s in
+                                       cfg.TOWN_RETURN_STEPS))
+        else:
+            logger.info("🚪 换线/回城未启用（CHANNEL_ACTION_ENABLED=False）")
+        manager = self.topology_manager
+        if manager.names:
+            logger.info("🗂️ 拓扑目录 %s：%d 张图（%s）；F5 重载 / F6 下一张",
+                        manager.directory, len(manager.names),
+                        ", ".join(manager.names[:5]))
+            if cfg.MAP_TOPOLOGY_NAME:
+                topo = manager.load(cfg.MAP_TOPOLOGY_NAME)
+                if topo is not None:
+                    self.fsm.reset_after_map_change(time.time(), topo)
+                    logger.info("🗺️ 已按 MAP_TOPOLOGY_NAME 加载 %s",
+                                cfg.MAP_TOPOLOGY_NAME)
+        else:
+            logger.info("🗂️ 拓扑目录 %s 为空/不存在（单拓扑模式）",
+                        manager.directory)
+        if self.diag_mode:
+            logger.warning("🩺 诊断模式：已强制 dry-run；每 %.0fs 打印"
+                           "分层/梯子匹配/接管/录制热键状态",
+                           float(cfg.DIAGNOSE_INTERVAL_SEC))
         self._install_stop_hotkey()
         self._install_exit_hooks()
         return True
 
-    def _install_exit_hooks(self):
-        """解释器退出/被 SIGTERM 结束时也要抬键，避免方向键留在按下状态。"""
-        atexit.register(self.controller.release_all)
-        try:
-            signal.signal(signal.SIGTERM, self._on_sigterm)
-        except Exception as e:                                   # noqa: BLE001
-            logger.warning("SIGTERM 抬键保护不可用: %s", e)
-
-    def _on_sigterm(self, signum, _frame):
-        logger.warning("收到 SIGTERM(%s)：释放方向键并退出", signum)
-        self.running = False
-        self.controller.release_all()
-
     def _install_stop_hotkey(self):
-        """F12 全局停止：即使游戏是前台、预览窗没焦点也能刹车。"""
+        """F12 全局停止；F5/F6 重载或切换平台拓扑（第七阶段）。"""
         try:
             from pynput import keyboard
+
+            reload_key = getattr(keyboard.Key, str(cfg.MAP_HOTKEY_RELOAD),
+                                 None)
+            next_key = getattr(keyboard.Key, str(cfg.MAP_HOTKEY_NEXT), None)
 
             def _on_press(key):
                 try:
@@ -180,6 +327,12 @@ class AutoMapleStory:
                         self.running = False
                         self.controller.release_all()
                         return False
+                    if reload_key is not None and key == reload_key:
+                        self._reload_topology()
+                        return None
+                    if next_key is not None and key == next_key:
+                        self._cycle_topology()
+                        return None
                 except Exception:                                # noqa: BLE001
                     pass
                 return None
@@ -189,6 +342,32 @@ class AutoMapleStory:
             self._stop_listener.start()
         except Exception as e:                                   # noqa: BLE001
             logger.warning("全局 F12 停止不可用（仍可按 q/关进程）：%s", e)
+
+    def _install_exit_hooks(self):
+        """正常退出与强杀都要抬键：atexit 覆盖解释器退出，SIGTERM/SIGBREAK 覆盖被结束。"""
+        if self._hooks_installed:
+            return
+        self._hooks_installed = True
+        atexit.register(self._emergency_release)
+        for name in ("SIGTERM", "SIGBREAK"):
+            sig = getattr(signal, name, None)
+            if sig is None:
+                continue
+            try:
+                signal.signal(sig, self._on_exit_signal)
+            except Exception as e:                               # noqa: BLE001
+                logger.warning("注册 %s 抬键钩子失败（不影响主流程）: %s", name, e)
+
+    def _emergency_release(self):
+        """强杀/解释器退出时兜底：尽量把左右与下键抬起来。"""
+        self.running = False
+        if not self.controller.release_all():
+            logger.error("❌ 强杀抬键失败：请手动确认角色没有继续移动/按着下键")
+
+    def _on_exit_signal(self, signum, _frame):
+        logger.warning("收到信号 %s，安全抬键后退出", signum)
+        self._emergency_release()
+        raise SystemExit(1)
 
     # ── 玩家/目标状态 ───────────────────────────────────────────────
     def _update_player(self, dets, now):
@@ -226,6 +405,107 @@ class AutoMapleStory:
             logger.warning("🧱 临时拉黑目标（现有 %d 个，%.0fs 后自动过期）",
                            count, float(self.fsm.blacklist.ttl))
         self.blacklist_count = count
+
+    def _log_fsm_transitions(self):
+        """把换台/拉黑的原因单独打出来，方便回看触发条件是否合理。"""
+        state = self.fsm.state
+        if state == self._last_fsm_state:
+            return
+        previous, self._last_fsm_state = self._last_fsm_state, state
+        if state == "switch":
+            logger.info("🔀 换台：本平台活怪 %d ≥ 阈值 %d（层=%s/%s）",
+                        self.fsm.platform_alive,
+                        int(cfg.MOB_SWITCH_THRESHOLD),
+                        self.layer_band, self.layer_band_source)
+        elif state == "no_damage":
+            logger.warning("🧱 打不动拉黑：锁定 %.1fs 血条未下降，拉黑 %.0fs",
+                           float(cfg.TARGET_NO_DAMAGE_SEC),
+                           float(cfg.TARGET_NO_DAMAGE_BLACKLIST_SEC))
+        elif state == "escape":
+            logger.warning("🪜 同目标超时/卡死脱困（来自 %s）", previous or "?")
+
+    def _log_calibration(self):
+        """周期性打印实机标定指标：帧差、HP/MP 读数、小地图与分层来源。"""
+        diff = self.anomaly.last_signature_diff
+        minimap = self.minimap_state or {}
+        point = minimap.get("point")
+        map_state = ("ok" if minimap.get("valid")
+                     else (minimap.get("error") or "none"))
+        hb = sum(1 for m in self.last_frame_dets.monsters
+                 if getattr(m, "has_hp_bar", False))
+        logger.info(
+            "[标定] 帧差=%s(阈值%.2f) HP=%.3f/MP=%.3f(%s) | "
+            "小地图=%s %s 层=%s(%s) | 路人=%s 状态=%s 平台怪=%d 显血怪=%d | "
+            "本帧目标=%d",
+            "n/a" if diff is None else f"{diff:.2f}",
+            float(cfg.SCREEN_DIFF_THRESHOLD),
+            self.hp_percent, self.mp_percent,
+            "invalid" if self.anomaly.bars_invalid else "ok",
+            map_state,
+            f"({point[0]:.0f},{point[1]:.0f})" if point else "none",
+            self.layer_band, self.layer_band_source,
+            self.crowd_guard.status_text(), self.fsm.state,
+            self.fsm.platform_alive, hb, len(self.monster_targets))
+
+    def _save_debug_frame(self, annotated, now):
+        interval = float(cfg.DEBUG_SAVE_INTERVAL_SEC)
+        if interval <= 0.0 or (now - self._last_debug_save) < interval:
+            return
+        self._last_debug_save = now
+        try:
+            os.makedirs(cfg.DEBUG_SAVE_DIR, exist_ok=True)
+            path = os.path.join(
+                cfg.DEBUG_SAVE_DIR,
+                f"debug_{time.strftime('%Y%m%d_%H%M%S')}_{self.frame_count}.png")
+            cv2.imwrite(path, annotated)
+            logger.info("💾 调试图: %s", path)
+        except Exception as e:                                   # noqa: BLE001
+            logger.warning("调试图保存失败: %s", e)
+
+    # ── 第二阶段：路人保护 / 异常暂停 ───────────────────────────────
+    def _other_players(self, dets, player):
+        """排除“自己”后的其他 Player；自己漏检时按位置排除，避免把自己当路人。"""
+        if not dets or not dets.players:
+            return []
+        own = player.center if player is not None else None
+        others = []
+        for p in dets.players:
+            if p is player:
+                continue
+            if own is not None and math.hypot(
+                    p.center[0] - own[0], p.center[1] - own[1]) <= 45.0:
+                continue
+            others.append(p)
+        return others
+
+    def _on_anomaly_events(self, events):
+        for text in events:
+            logger.warning("🚨 %s", text)
+        if events and cfg.STOP_ON_ANOMALY and self.anomaly.paused:
+            logger.error("⛔ STOP_ON_ANOMALY=True：异常持续，安全退出")
+            self.running = False
+
+    def _pause_step(self, wall, player, others, frame_width):
+        """异常/路人保护：抬键一次并冻结 FSM；avoid 模式下再按远离路人的方向。"""
+        if not self._pause_keys_released:
+            if not self.controller.release_all():
+                logger.error("❌ 暂停抬键失败，请手动检查按键状态")
+            self._pause_keys_released = True
+        reason = (self.anomaly.reason_text() if self.anomaly.paused
+                  else "路人保护暂停")
+        avoid = (not self.anomaly.paused and self.crowd_guard.action == "avoid"
+                 and self.crowd_guard.pause_requested)
+        direction = (self.crowd_guard.avoid_direction(
+            player, others, frame_width) if avoid else None)
+        # 第五阶段：避让也要防掉台——贴平台边界就折返/停住
+        direction = self.fsm.safe_direction(player, direction)
+        # avoid 模式下不清方向，避免每帧 keyUp→keyDown 抖动
+        action = self.fsm.suspend(wall, reason, clear_direction=not avoid)
+        if direction and self.controller.held_dir != direction:
+            self.controller.set_direction(direction)
+        if direction:
+            action = f"{action} | 向{direction}避让"
+        return action
 
     # ── 可视化 ──────────────────────────────────────────────────────
     def draw_visualization(self, img, dets, player, target, dist, action_text):
@@ -272,28 +552,322 @@ class AutoMapleStory:
                     (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 0), 2)
         cv2.putText(annotated, f"Action: {action_text}",
                     (10, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
+        anomaly_tag = (f"anomaly {self.anomaly.reason_text()}"
+                       if self.anomaly.paused else "anomaly ok")
         cv2.putText(annotated,
                     f"state {self.fsm.state} | nearby {self.fsm.nearby_count} | "
-                    f"ladders {len(dets.ladders)} | blacklist {self.blacklist_count}",
+                    f"platform {self.fsm.platform_alive}/"
+                    f"{cfg.MOB_SWITCH_THRESHOLD} | "
+                    f"ladders {len(dets.ladders)} | blacklist {self.blacklist_count} | "
+                    f"{self.crowd_guard.status_text()} | {anomaly_tag}",
                     (10, 100), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 160, 0), 1)
         if target is not None and dist is not None:
             same = is_on_same_platform(player, target)
+            hp_tag = ""
+            if getattr(target, "has_hp_bar", False) and getattr(
+                    target, "hp_ratio", None) is not None:
+                hp_tag = f" hp={float(target.hp_ratio) * 100:.0f}%"
+            elif getattr(target, "is_dying", False):
+                hp_tag = " DYING"
             cv2.putText(annotated,
-                        f"TARGET {target.name} d={dist:.0f}px "
+                        f"TARGET {target.name} d={dist:.0f}px{hp_tag} "
                         f"{'same-layer' if same else 'other-layer/jump'} "
                         f"ignored players {self.ignored_players}",
                         (10, 76), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 200, 255), 1)
         cv2.putText(annotated, "q quit | s save",
                     (10, 124), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (200, 200, 200), 1)
+        if cfg.DEBUG_HUD:
+            self._draw_debug_overlay(annotated, dets, player)
         return self.ui_visualizer.draw_ui_info(
             annotated, self.hp_percent, self.mp_percent)
+
+    # ── 换线/回城、多图拓扑、诊断（第七阶段）──────────────────────────
+    def _start_channel(self, kind="channel"):
+        """由 CrowdGuard 升级钩子调用：启动换线或回城安全序列。"""
+        label = "换线" if kind == "channel" else "回城"
+        steps = (cfg.CHANNEL_SWITCH_STEPS if kind == "channel"
+                 else cfg.TOWN_RETURN_STEPS)
+        self.channel_action.configure(steps, kind)
+        started = self.channel_action.start(time.time(), self.last_signature)
+        if started:
+            logger.warning("🚪 开始%s：%s", label,
+                           self.channel_action.describe())
+        elif self.channel_action.state == "disabled":
+            logger.info("🚪 忽略%s请求：CHANNEL_ACTION_ENABLED=False", label)
+        else:
+            logger.error("🚪 %s无法开始: %s", label,
+                         self.channel_action.last_error
+                         or self.channel_action.state)
+        return started
+
+    def _apply_topology(self, topo, message):
+        now = time.time()
+        self.controller.release_all()
+        self.fsm.reset_after_map_change(now, topo)
+        self._crowd_escalated = False
+        self.anomaly.reset_baselines(now)
+        logger.info("🗂️ %s：节点=%d 边=%d，已重置寻路与状态",
+                    message, len(topo.platforms), len(topo.edges))
+
+    def _reload_topology(self):
+        topo, message = self.topology_manager.reload()
+        if topo is None:
+            logger.warning("🗂️ 拓扑重载跳过：%s", message)
+            return False
+        self._apply_topology(topo, message)
+        return True
+
+    def _cycle_topology(self):
+        topo, message = self.topology_manager.switch_next()
+        if topo is None:
+            logger.warning("🗂️ 拓扑切换跳过：%s", message)
+            return False
+        self._apply_topology(topo, message)
+        return True
+
+    def _override_target_text(self):
+        source = self.override.source
+        if source is None:
+            return ""
+        if source.name == "file":
+            return str(getattr(source, "path", ""))
+        if source.name == "shared":
+            return str(getattr(source, "path", ""))
+        if source.name == "http":
+            return str(getattr(source, "url", ""))
+        if source.name == "tcp":
+            return f"{getattr(source, 'host', '?')}:{getattr(source, 'port', '?')}"
+        return "push"
+
+    def _log_diagnose(self):
+        """--diagnose：把真机待验项一次性打全，方便上号核对。"""
+        minimap = self.minimap_state or {}
+        topo = self.fsm.topology
+        override_info = {
+            "source": (self.override.source.name
+                       if self.override.source is not None else "none"),
+            "enabled": bool(cfg.OVERRIDE_ENABLED),
+            "active": self.override.active,
+            "stale": self.override.stale,
+            "error": self.override.last_error,
+            "target": self._override_target_text(),
+        }
+        record_info = {
+            "hotkey": self._record_listener is not None,
+            "samples": (self.recorder.samples if self.recorder else 0),
+            "platforms": (len(self.recorder.platform_x)
+                          if self.recorder else 0),
+            "edges": len(self.recorder.edges) if self.recorder else 0,
+            "pending": len(self.recorder.pending) if self.recorder else 0,
+            "exported": self._record_exported,
+        }
+        player = self.player_detection
+        extra = {
+            "driver": self.controller.backend,
+            "fps": self.fps,
+            "hp": self.hp_percent,
+            "mp": self.mp_percent,
+            "fsm_state": self.fsm.state,
+            "platform_alive": self.fsm.platform_alive,
+            "diff": self.anomaly.last_signature_diff,
+            "crowd": self.crowd_guard.status_text(),
+            "anomaly": ("paused:" + self.anomaly.reason_text()
+                        if self.anomaly.paused else "ok"),
+            "feet_y": (f"{player.bottom_center[1]:.0f}"
+                       if player is not None else "none"),
+        }
+        for line in build_diagnose_lines(
+                layer_source=self.layer_band_source,
+                layer_band=self.layer_band,
+                minimap=minimap,
+                ladders=self.last_frame_dets.ladders,
+                topology=topo,
+                topology_name=self.topology_manager.current,
+                override=override_info,
+                record=record_info,
+                extra=extra):
+            logger.info(line)
+
+    def _draw_debug_overlay(self, annotated, dets, player):
+        """调试图层：怪物血条 ROI/比例、脚底线、分层来源、小地图黄点。"""
+        h, w = annotated.shape[:2]
+        for m in dets.monsters:
+            roi = monster_hp_roi(m, w, h)
+            if roi is not None:
+                cv2.rectangle(annotated, (roi[0], roi[1]), (roi[2], roi[3]),
+                              (0, 255, 255), 1)
+            ratio = getattr(m, "hp_ratio", None)
+            if not getattr(m, "has_hp_bar", False):
+                tag = "nobar"
+            elif ratio is None:
+                tag = "hp=ERR"
+            else:
+                tag = f"hp={float(ratio) * 100:.0f}%"
+            if getattr(m, "is_dying", False):
+                tag += " DYING"
+            cv2.putText(annotated,
+                        f"#{getattr(m, 'track_id', 0)} {tag} "
+                        f"p{getattr(m, 'platform_id', 0)}",
+                        (int(m.x1), min(h - 4, int(m.y2) + 12)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.38, (0, 255, 255), 1)
+        if player is not None:
+            feet = player.bottom_center
+            cv2.line(annotated, (0, int(feet[1])), (w, int(feet[1])),
+                     (0, 160, 255), 1)
+            cv2.putText(annotated,
+                        f"feetY={feet[1]:.0f} layer={self.layer_band}"
+                        f"({self.layer_band_source})",
+                        (10, max(16, int(feet[1]) - 6)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.42, (0, 160, 255), 1)
+        # 平台安全区间（第五阶段防掉台）：两条竖线，贴线就该刹车/折返
+        bounds = getattr(self.fsm, "x_bounds", None)
+        if bounds is not None:
+            for x in (int(bounds[0]), int(bounds[1])):
+                cv2.line(annotated, (x, 0), (x, h), (0, 200, 120), 1)
+            cv2.putText(annotated,
+                        f"bounds {bounds[0]:.0f}~{bounds[1]:.0f}",
+                        (10, h - 26), cv2.FONT_HERSHEY_SIMPLEX, 0.42,
+                        (0, 200, 120), 1)
+        minimap = self.minimap_state or {}
+        roi = minimap.get("roi")
+        if roi is not None:
+            cv2.rectangle(annotated, (roi[0], roi[1]), (roi[2], roi[3]),
+                          (0, 255, 255), 1)
+        point = minimap.get("point")
+        if point is not None and roi is not None:
+            cv2.circle(annotated,
+                       (int(roi[0] + point[0]), int(roi[1] + point[1])),
+                       4, (0, 255, 255), 2)
+        state = "ok" if minimap.get("valid") else (
+            minimap.get("error") or "none")
+        if minimap.get("stale"):
+            state += " stale"
+        mm_tag = (f"({point[0]:.0f},{point[1]:.0f})"
+                  if point is not None else "")
+        cv2.putText(annotated, f"minimap {state} {mm_tag}",
+                    (10, h - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.42,
+                    (0, 255, 255), 1)
+        if self.recorder is not None:
+            cv2.putText(annotated,
+                        f"REC platforms={len(self.recorder.platform_x)} "
+                        f"edges={len(self.recorder.edges)} "
+                        f"pending={len(self.recorder.pending)} "
+                        f"(F1 ladder / F2 drop / F3 jump / F4 save)",
+                        (10, h - 46), cv2.FONT_HERSHEY_SIMPLEX, 0.42,
+                        (0, 0, 255), 1)
+
+    # ── 外部接管 / 抢图升级 / 拓扑录制（第六阶段）────────────────────
+    def _override_idle_step(self, wall):
+        """接管期间的最小动作：确保抬键、冻结计时、让出 CPU。
+
+        注意这里不调用 fsm.update / auto_heal / CrowdGuard 主动移动，保证
+        整个接管期间不向按键后端发任何挂机按键。
+        """
+        if not self._override_release_done:
+            self.controller.release_all()
+            self._override_release_done = True
+            self._pause_keys_released = True
+        # 冻结 HP/MP 与画面静止计时；截图/推理异常仍照常统计（与接管无关）
+        self.anomaly.update(wall, override=True)
+        self.crowd_guard.update(wall, [], override=True)
+        self.action_text = "外部接管中（已抬键，挂机暂停）"
+
+    def _on_crowd_escalation(self, wall):
+        logger.error("🚨 长时间被抢图（连续 %d 次 / 持续阈值 %.0fs）：升级告警",
+                     self.crowd_guard.trigger_count,
+                     float(cfg.CROWD_ESCALATE_AFTER_SEC))
+        self.controller.release_all()
+        self.fsm.suspend(wall, "抢图升级暂停")
+        self._crowd_escalated = True
+        if str(cfg.CROWD_ESCALATE_ACTION).lower() == "exit":
+            logger.error("抢图升级策略=exit，安全停止挂机")
+            self.running = False
+        else:
+            logger.warning("抢图升级策略=pause：已暂停挂机；"
+                           "换线/回城钩子未接（crowd_guard.channel_switch_hook / "
+                           "return_town_hook）")
+
+    def _start_record_inputs(self):
+        self._record_thread = threading.Thread(
+            target=self._record_stdin_loop, daemon=True)
+        self._record_thread.start()
+        try:
+            from pynput import keyboard
+            mapping = {keyboard.Key.f1: "ladder",
+                       keyboard.Key.f2: "drop",
+                       keyboard.Key.f3: "jump",
+                       keyboard.Key.f4: "save"}
+
+            def _on_press(key):
+                command = mapping.get(key)
+                if command:
+                    self._record_queue.put(command)
+
+            self._record_listener = keyboard.Listener(on_press=_on_press)
+            self._record_listener.daemon = True
+            self._record_listener.start()
+            logger.info("⏺ 录制热键已启用：F1 梯子 / F2 下跳 / F3 跳跃 / F4 导出并退出")
+        except Exception as e:                                   # noqa: BLE001
+            logger.warning("录制热键不可用（%s），请用控制台指令", e)
+
+    def _stop_record_inputs(self):
+        if self._record_listener is None:
+            return
+        try:
+            self._record_listener.stop()
+        except Exception:                                        # noqa: BLE001
+            pass
+        self._record_listener = None
+
+    def _record_stdin_loop(self):
+        """控制台指令输入线程；stdin 为 EOF 时直接退出，不影响主循环。"""
+        try:
+            while self.running:
+                line = sys.stdin.readline()
+                if not line:
+                    return
+                text = line.strip()
+                if text:
+                    self._record_queue.put(text)
+        except Exception:                                        # noqa: BLE001
+            return
+
+    def _record_step(self, player):
+        if self.recorder is None or player is None:
+            return
+        if self.layer_band is None or self.layer_band_source != "minimap":
+            return
+        self.recorder.observe(self.layer_band, player.center[0])
+        while True:
+            try:
+                command = self._record_queue.get_nowait()
+            except queue.Empty:
+                break
+            result = self.recorder.handle_command(command)
+            if result.get("message"):
+                logger.info("⏺ 录制: %s", result["message"])
+            if command in ("save", "quit", "export"):
+                self._export_topology()
+            if result.get("stop"):
+                self.running = False
+                break
+
+    def _export_topology(self):
+        if self.recorder is None:
+            return
+        result = self.recorder.export(self.record_path)
+        if result["ok"]:
+            self._record_exported = result["path"]
+            logger.info("⏺ %s", result["message"])
+        else:
+            logger.error("⏺ 拓扑导出失败: %s", result["message"])
 
     # ── 主循环 ──────────────────────────────────────────────────────
     def run(self):
         if not self.init():
             return
         window_name = "YOLO-MS"
-        if SHOW_WINDOW:
+        if self.show_window:
             cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
             # 预览窗放屏幕右侧，尽量不挡 1366x768 游戏画面
             cv2.resizeWindow(window_name, 480, 270)
@@ -303,43 +877,82 @@ class AutoMapleStory:
 
         self.running = True
         logger.info("🔄 进入主循环...")
+        if self.recorder is not None:
+            self._start_record_inputs()
         try:
             while self.running:
                 loop_t0 = time.perf_counter()
                 try:
+                    # 0) 外部高优接管：进入即抬键冻结，期间不发任何挂机按键
+                    wall = time.time()
+                    ov = self.override.update(wall)
+                    if ov["just_entered"]:
+                        if self.channel_action.active:
+                            self.channel_action.abort("外部接管打断换线/回城")
+                        self.action_text = self.fsm.enter_override(wall)
+                        self._override_release_done = True
+                        self._pause_keys_released = True
+                        logger.warning("🎮 外部高优接管：已抬键，"
+                                       "打怪/巡逻/Buff/拾取全部暂停")
+                    if ov["just_stale"]:
+                        logger.error("⚠️ 接管信号失联超过 %.0fs，按 %s 处理",
+                                     float(cfg.OVERRIDE_TIMEOUT_SEC),
+                                     cfg.OVERRIDE_STALE_ACTION)
+                    if ov["just_exited"]:
+                        self.fsm.exit_override(wall)
+                        self.anomaly.reset_baselines(wall)
+                        self._override_release_done = False
+                        self._pause_keys_released = False
+                        self._last_fsm_state = ""
+                        logger.info("✅ 外部接管结束：已清路径与瞬态计时，"
+                                    "重新规划后恢复挂机")
+                    if self.override.active:
+                        self._override_idle_step(wall)
+                        time.sleep(float(cfg.OVERRIDE_IDLE_SLEEP_SEC))
+                        continue
+
                     rect = get_window_rect(self.window_hwnd)
                     if rect["width"] <= 0 or rect["height"] <= 0:
                         time.sleep(0.05)
                         continue
+                    now = time.perf_counter()
                     img = self.capturer.capture(rect)
                     if img is None:
                         self.error_count += 1
+                        wall = time.time()
+                        if not self._pause_keys_released:
+                            if not self.controller.release_all():
+                                logger.error("❌ 截图失败时抬键失败，请手动检查")
+                            self._pause_keys_released = True
+                        events = self.anomaly.update(wall, capture_ok=False)
+                        self._on_anomaly_events(events)
+                        self.action_text = self.fsm.suspend(
+                            wall, self.anomaly.reason_text())
+                        if self.anomaly.capture_should_stop():
+                            logger.error("❌ 截图连续失败 %d 次，安全停止",
+                                         self.anomaly.capture_fail_count)
+                            self.running = False
                         time.sleep(0.02)
-                        if self.error_count % 100 == 0:
-                            logger.warning("截图连续为空（%d 次），检查窗口是否最小化",
-                                           self.error_count)
                         continue
 
-                    now = time.perf_counter()
                     # 用户点过预览窗/系统抢焦点时，先把游戏拉回前台再发按键
                     ensure_foreground(self.window_hwnd)
                     self.hp_percent, self.mp_percent = self.ui_detector.detect_both(img)
+                    # bars_valid=False（异常监控判定读数为 0/UI 失效）时不狂按补药
                     self.last_heal_time = self.controller.auto_heal(
-                        self.hp_percent, self.mp_percent, self.last_heal_time)
-                    if (self.hp_percent <= POTION_MIN_VALID
-                            and self.mp_percent <= POTION_MIN_VALID
-                            and now - self._last_bar_warn >= 5.0):
-                        self._last_bar_warn = now
-                        logger.warning(
-                            "HP/MP 读数均为 0（UI 无效/角色死亡？）——已停止补药；"
-                            "检查游戏分辨率与 config 的 HP_BAR_REGION/MP_BAR_REGION")
+                        self.hp_percent, self.mp_percent, self.last_heal_time,
+                        bars_valid=(not self.anomaly.bars_invalid))
+                    signature = self.ui_detector.frame_signature(img)
+                    self.last_signature = signature
 
                     # 1) 按间隔推理；跳帧时复用最近一次结果（修复旧版 None bug）
+                    did_infer = False
                     if (now - self.last_inference_time) >= float(INFERENCE_INTERVAL):
                         dets = self.detector.detect(img)
                         self.last_frame_dets = dets
                         self.last_inference_time = now
                         self.last_inference_ms = dets.inference_ms
+                        did_infer = True
                         if dets.error and (now - self._last_infer_error_log) >= 2.0:
                             self._last_infer_error_log = now
                             logger.warning("YOLO 推理异常（限频 2s）: %s", dets.error)
@@ -348,23 +961,94 @@ class AutoMapleStory:
                     self.last_inference_ms = dets.inference_ms
 
                     player = self._update_player(dets, now)
-
-                    # 2) 决策/执行：战斗/巡逻/Buff/拾取/脱困全部由状态机完成
-                    #    状态机吃 wall clock；loop 的 now 是 perf_counter，只用于帧率/推理间隔
                     wall = time.time()
+
+                    # 2) 小地图黄点 → 当前层 key（优先 my，失效自动回退屏幕带号）
+                    self.minimap_state = self.layer.update(img, wall)
+                    feet_y = (player.bottom_center[1]
+                              if player is not None else None)
+                    self.layer_band, self.layer_band_source = self.layer.band(feet_y)
+                    if self.recorder is not None:
+                        self._record_step(player)
+
+                    # 3) 怪物血条（只在推理帧跑 CV）+ 结构化成目标给状态机
+                    if did_infer:
+                        self._hp_samples = self.hp_detector.detect_batch(
+                            img, dets.monsters)
+                    self.monster_targets = self.monster_tracker.update(
+                        dets.monsters, player, dets.width, wall,
+                        self._hp_samples)
+
+                    # 4) 异常监控：HP/MP 连续无效、同画面过久、截图/推理失败
+                    events = self.anomaly.update(
+                        wall, hp=self.hp_percent, mp=self.mp_percent,
+                        signature=signature, capture_ok=True,
+                        infer_ok=((not dets.error) if did_infer else True))
+                    self._on_anomaly_events(events)
+
+                    # 5) 路人/抢图保护（ignored_players 原先只是计数，这里才真正触发动作）
+                    others = self._other_players(dets, player)
+                    self.ignored_players = len(others)
+                    self.crowd_guard.update(wall, others)
+                    if self.crowd_guard.just_triggered:
+                        logger.warning("🚶 其他玩家持续 %.0fs，进入 %s 保护",
+                                       cfg.CROWD_TRIGGER_SEC,
+                                       self.crowd_guard.action)
+                    if self.crowd_guard.just_cleared:
+                        self._crowd_escalated = False
+                        logger.info("✅ 其他玩家已离开，恢复正常挂机")
+                    if self.crowd_guard.just_escalated:
+                        self._on_crowd_escalation(wall)
+
+                    # 6) 决策/执行：异常或路人保护时抬键暂停，否则交给状态机
                     self.controller.tick(wall)
-                    action = self.fsm.update(
-                        player, dets.monsters, dets.ladders,
-                        now=wall, frame_width=dets.width)
+                    if self.channel_action.active:
+                        status = self.channel_action.update(
+                            wall, signature,
+                            diff=self.anomaly.last_signature_diff)
+                        action = self.channel_action.action_text
+                        self._pause_keys_released = True
+                        if status == "done":
+                            logger.info("🚪 换线/回城完成：重置拓扑/寻路并恢复巡逻")
+                            self._crowd_escalated = False
+                            self.crowd_guard.escalated = False
+                            self.fsm.reset_after_map_change(wall)
+                            self.anomaly.reset_baselines(wall)
+                        elif status in ("timeout", "aborted"):
+                            logger.error("🚪 换线/回城失败: %s"
+                                         "（已停止动作，等待人工确认）",
+                                         self.channel_action.last_error)
+                            self.fsm.suspend(wall, "换线失败暂停")
+                    elif (self.anomaly.paused or self.crowd_guard.pause_requested
+                            or self._crowd_escalated):
+                        action = self._pause_step(
+                            wall, player, others, dets.width)
+                    else:
+                        self._pause_keys_released = False
+                        # 换台/跨平台动作前再显式确认一次：暂停或异常时禁止
+                        allow_switch = not (self.anomaly.paused
+                                            or self.crowd_guard.pause_requested)
+                        mm_valid = bool(self.minimap_state.get("valid"))
+                        action = self.fsm.update(
+                            player, self.monster_targets, dets.ladders,
+                            now=wall, frame_width=dets.width,
+                            allow_switch=allow_switch,
+                            layer_band=self.layer_band,
+                            layer_source=self.layer_band_source,
+                            minimap_point=(self.minimap_state.get("point")
+                                           if mm_valid else None),
+                            minimap_valid=mm_valid,
+                            stuck_enabled=allow_switch)
                     self._sync_target_view()
+                    self._log_fsm_transitions()
                     target, dist = self.target_detection, self.target_dist
                     self._log_blacklist()
                     self.action_text = action
 
-                    # 3) 可视化
+                    # 7) 可视化
                     annotated = self.draw_visualization(
                         img, dets, player, target, dist, action)
-                    if SHOW_WINDOW:
+                    if self.show_window:
                         cv2.imshow(window_name, annotated)
                         key = cv2.waitKey(1) & 0xFF
                         if key == ord('q'):
@@ -396,11 +1080,25 @@ class AutoMapleStory:
                               if target is not None and dist is not None
                               else (target.name if target is not None else "None"))
                         logger.info("[状态] fps=%.1f 推理=%.1fms 帧=%d 玩家=%s "
-                                    "目标=%s 路人=%d 状态=%s 周边怪=%d 操作=%s",
+                                    "目标=%s 路人=%d 状态=%s 周边怪=%d 平台怪=%d "
+                                    "保护=%s 异常=%s 操作=%s",
                                     self.fps, self.last_inference_ms,
                                     self.frame_count, pl, tg,
                                     self.ignored_players, self.fsm.state,
-                                    self.fsm.nearby_count, action)
+                                    self.fsm.nearby_count,
+                                    self.fsm.platform_alive,
+                                    self.crowd_guard.status_text(),
+                                    "paused" if self.anomaly.paused else "ok",
+                                    action)
+                    self._save_debug_frame(annotated, now)
+                    if (now - self._last_calib_log) >= float(
+                            cfg.CALIB_LOG_INTERVAL_SEC):
+                        self._last_calib_log = now
+                        self._log_calibration()
+                    if self.diag_mode and (now - self._last_diagnose_log) >= float(
+                            cfg.DIAGNOSE_INTERVAL_SEC):
+                        self._last_diagnose_log = now
+                        self._log_diagnose()
                     self.error_count = 0
 
                     # 4) 限制主循环帧率，避免空转
@@ -428,23 +1126,64 @@ class AutoMapleStory:
         except KeyboardInterrupt:
             logger.info("收到 Ctrl+C")
         finally:
-            self.controller.release_all()
+            released = self.controller.release_all()
+            self._stop_record_inputs()
+            if self.recorder is not None and cfg.RECORD_SAVE_ON_EXIT \
+                    and not self._record_exported:
+                result = self.recorder.export(self.record_path)
+                if result["ok"]:
+                    self._record_exported = result["path"]
+                    logger.info("⏺ %s", result["message"])
+                else:
+                    logger.error("⏺ 拓扑导出失败: %s", result["message"])
             if self._stop_listener is not None:
                 try:
                     self._stop_listener.stop()
                 except Exception:                                # noqa: BLE001
                     pass
-            if SHOW_WINDOW:
+            if self.show_window:
                 try:
                     cv2.destroyAllWindows()
                 except Exception:                                # noqa: BLE001
                     pass
-            logger.info("✅ 已退出；方向键已释放，共处理 %d 帧", self.frame_count)
+            if released:
+                logger.info("✅ 已退出；左右/下键已兜底抬起，共处理 %d 帧",
+                            self.frame_count)
+            else:
+                logger.error("⚠️ 已退出，但抬键失败：请手动确认角色没有继续移动/"
+                             "没有按着下键（共 %d 帧）", self.frame_count)
 
 
-def main():
-    AutoMapleStory().run()
+def main(argv=None):
+    args = build_arg_parser().parse_args(argv)
+    if args.debug_save is not None:
+        cfg.DEBUG_SAVE_INTERVAL_SEC = max(0.0, float(args.debug_save))
+    custom_path = args.custom_config or cfg.CUSTOM_CONFIG_PATH
+    report = apply_custom_config(custom_path, strict=False)
+    logger.info("⚙️ 外置配置: %s", report_text(report))
+    if report["errors"]:
+        for line in report["errors"]:
+            logger.error("⚙️ 配置错误: %s", line)
+        if cfg.CUSTOM_CONFIG_STRICT:
+            logger.error("⚙️ CUSTOM_CONFIG_STRICT=True，拒绝启动")
+            return 2
+    if args.calib_image:
+        # 离线标定：只跑小地图黄点 + 怪物血条检测并导图，不启动游戏循环
+        box = parse_calib_box(args.calib_box)
+        result = calib_image(args.calib_image, box)
+        if result["status"] != "ok":
+            print(f"❌ 标定失败[{result['status']}]: {result['message']}")
+            return 2
+        print(f"✅ {result['message']}")
+        return 0
+    app = AutoMapleStory(dry_run=args.dry_run,
+                         record_path=args.record_topology,
+                         diagnose=args.diagnose)
+    if args.no_window:
+        app.show_window = False
+    app.run()
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

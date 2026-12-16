@@ -35,6 +35,7 @@ from typing import Any, Dict, Optional, Tuple
 import cv2
 import numpy as np
 
+from . import config as cfg
 from .config import BAR_BASE_SIZE, HP_BAR_REGION
 from .ui_detector import UIDetector
 
@@ -421,3 +422,151 @@ def detect_hp_bar(frame_bgr, roi=None, cfg=None) -> BarReading:
         return _invalid("low_confidence:" + reason, "column", score)
     return BarReading(ratio=ratio, confidence=score, valid=True, bbox=bbox,
                       method="column", reason=reason)
+
+
+# ═══════════════════════════════════════════════════════════════════
+# 以下为七阶段线（第三阶段）的“怪物血条局部 ROI 检测”实现，与上面
+# main 线的整条 HP/MP UI 读数器（BarReading / detect_hp_bar）并存。
+# 两套实现职责不同、API 不重叠：
+#   · 上方：读屏幕底部玩家自己的 HP/MP 条（整条 UI 区域，按基准分辨率缩放）；
+#   · 下方：只对 YOLO 怪物框正上方裁一条窄 ROI，判断该怪是否显血与残血比例。
+# 共用同一份 config（MONSTER_HP_* / MONSTER_HP_DYING_RATIO 等）。
+# ═══════════════════════════════════════════════════════════════════
+
+def monster_hp_roi(box, frame_width, frame_height,
+                   offset_y=None, height=None, expand_x=None):
+    """按怪物框算血条 ROI；返回 (x1, y1, x2, y2) 或 None。
+
+    box 支持 Detection 或 (x1, y1, x2, y2)；ROI 底边在框顶上方 offset_y 处，
+    ROI 高度 height，左右各扩 expand_x。所有坐标按画面裁边。
+    """
+    if box is None:
+        return None
+    if hasattr(box, "x1"):
+        bx1, by1, bx2 = float(box.x1), float(box.y1), float(box.x2)
+    else:
+        try:
+            bx1, by1, bx2 = float(box[0]), float(box[1]), float(box[2])
+        except Exception:                                        # noqa: BLE001
+            return None
+    offset = float(cfg.MONSTER_HP_OFFSET_Y if offset_y is None else offset_y)
+    h = float(cfg.MONSTER_HP_HEIGHT if height is None else height)
+    ex = float(cfg.MONSTER_HP_EXPAND_X if expand_x is None else expand_x)
+    if frame_width and frame_height:
+        x1 = max(0, int(round(bx1 - ex)))
+        x2 = min(int(frame_width), int(round(bx2 + ex)))
+        y2 = max(0, int(round(by1 - offset)))
+        y1 = max(0, int(round(y2 - h)))
+    else:
+        x1, x2 = int(round(bx1 - ex)), int(round(bx2 + ex))
+        y2 = int(round(by1 - offset))
+        y1 = int(round(y2 - h))
+    if x2 <= x1 or y2 <= y1:
+        return None
+    return x1, y1, x2, y2
+
+
+def hp_ratio_from_width(colored_width, track_width):
+    """剩余比例 = 着色宽度 / 血条满宽，夹在 0~1；宽度非法返回 None。"""
+    try:
+        track = float(track_width)
+        colored = float(colored_width)
+    except Exception:                                            # noqa: BLE001
+        return None
+    if track <= 0.0 or colored < 0.0:
+        return None
+    return max(0.0, min(1.0, colored / track))
+
+
+def is_dying_ratio(hp_ratio, threshold=None):
+    """比例 ≤ 阈值即判将死；None（未测出）不猜。"""
+    if hp_ratio is None:
+        return False
+    limit = float(cfg.MONSTER_HP_DYING_RATIO if threshold is None
+                  else threshold)
+    return float(hp_ratio) <= limit
+
+
+class MonsterHPBarDetector:
+    """对每个怪物框做局部血条检测（七阶段线）。"""
+
+    def __init__(self):
+        self.enabled = bool(cfg.MONSTER_HP_ENABLED)
+
+    def detect(self, img, box):
+        """返回 {has_hp_bar, hp_ratio, valid, error}。"""
+        if not cfg.MONSTER_HP_ENABLED:
+            return {"has_hp_bar": False, "hp_ratio": None,
+                    "valid": False, "error": "disabled"}
+        if img is None or cv2 is None or np is None:
+            return {"has_hp_bar": False, "hp_ratio": None,
+                    "valid": False, "error": "no_cv2"}
+        try:
+            frame_h, frame_w = img.shape[:2]
+        except Exception:                                        # noqa: BLE001
+            return {"has_hp_bar": False, "hp_ratio": None,
+                    "valid": False, "error": "invalid_image"}
+        roi_box = monster_hp_roi(box, frame_w, frame_h)
+        if roi_box is None:
+            return {"has_hp_bar": False, "hp_ratio": None,
+                    "valid": False, "error": "bad_roi"}
+        x1, y1, x2, y2 = roi_box
+        roi = img[y1:y2, x1:x2]
+        if roi is None or getattr(roi, "size", 0) == 0:
+            return {"has_hp_bar": False, "hp_ratio": None,
+                    "valid": False, "error": "bad_roi"}
+        try:
+            hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+            low = np.array(cfg.MONSTER_HP_HSV_LOW, dtype=np.uint8)
+            high = np.array(cfg.MONSTER_HP_HSV_HIGH, dtype=np.uint8)
+            mask = cv2.inRange(hsv, low, high)
+            low2 = np.array(cfg.MONSTER_HP_HSV_LOW2, dtype=np.uint8)
+            high2 = np.array(cfg.MONSTER_HP_HSV_HIGH2, dtype=np.uint8)
+            mask2 = cv2.inRange(hsv, low2, high2)
+            mask = cv2.bitwise_or(mask, mask2)
+            contours = cv2.findContours(
+                mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            contours = contours[0] if len(contours) == 2 else contours[1]
+        except Exception as e:                                   # noqa: BLE001
+            return {"has_hp_bar": False, "hp_ratio": None,
+                    "valid": False, "error": f"{type(e).__name__}: {e}"}
+
+        best_width = 0
+        for contour in contours or ():
+            try:
+                _x, _y, bw, bh = cv2.boundingRect(contour)
+                if bw <= 0 or bh <= 0:
+                    continue
+                if bh < int(cfg.MONSTER_HP_MIN_HEIGHT):
+                    continue
+                if bh > int(cfg.MONSTER_HP_MAX_HEIGHT):
+                    continue
+                if (float(bw) / float(bh)) < float(cfg.MONSTER_HP_MIN_ASPECT):
+                    continue
+                if cv2.contourArea(contour) < float(cfg.MONSTER_HP_MIN_AREA):
+                    continue
+            except Exception:                                    # noqa: BLE001
+                continue
+            if bw > best_width:
+                best_width = bw
+        if best_width <= 0:
+            # 这一帧没看到血条（可能没显血，也可能刚好被遮挡）：不是错误
+            return {"has_hp_bar": False, "hp_ratio": None,
+                    "valid": False, "error": ""}
+        track_width = max(1.0, float(roi.shape[1])
+                          * float(cfg.MONSTER_HP_WIDTH_SCALE))
+        ratio = hp_ratio_from_width(best_width, track_width)
+        return {"has_hp_bar": True, "hp_ratio": ratio,
+                "valid": ratio is not None, "error": ""}
+
+    def detect_batch(self, img, monsters):
+        """对一帧里的怪物逐个检测，返回与 monsters 顺序对齐的列表。"""
+        if not cfg.MONSTER_HP_ENABLED:
+            return [{"has_hp_bar": False, "hp_ratio": None,
+                     "valid": False, "error": "disabled"}
+                    for _ in (monsters or ())]
+        if img is None or cv2 is None or np is None:
+            return [{"has_hp_bar": False, "hp_ratio": None,
+                     "valid": False, "error": "no_cv2"}
+                    for _ in (monsters or ())]
+        return [self.detect(img, monster) for monster in (monsters or ())]

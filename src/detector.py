@@ -52,6 +52,13 @@ class Detection:
     conf: float
     cls_id: int
     name: str
+    # 第三阶段：由 monster_state / hp_bar_detector 填充的结构化字段。
+    # 默认值保证 detector._parse 与旧调用不需要改。
+    track_id: int = 0             # 跨帧稳定 id（0=尚未分配）
+    platform_id: int = 0          # 屏幕空间平台带号（见 config.PLATFORM_BAND_PX）
+    has_hp_bar: bool = False      # 本帧是否检测到怪物血条
+    hp_ratio: Optional[float] = None  # 剩余比例；None=没测出来（不是满血）
+    is_dying: bool = False        # 残血将死（选择/统计时剔除）
 
     @property
     def width(self):
@@ -68,6 +75,11 @@ class Detection:
     @property
     def center(self):
         return ((self.x1 + self.x2) / 2.0, (self.y1 + self.y2) / 2.0)
+
+    @property
+    def pos(self):
+        """结构化目标里的 pos 字段（等价 center）。"""
+        return self.center
 
     @property
     def bottom_center(self):

@@ -1,0 +1,123 @@
+"""
+真机联调诊断（第七阶段，--diagnose）。
+
+输出的都是“上号核对第六阶段待验项”需要的字段，纯函数拼接、不做 IO，方便离线
+单测：
+
+  · layer_source / y_band：小地图分层是否真的生效，还是回退到了屏幕带号；
+  · 梯子识别与拓扑匹配：YOLO 看到的 Ladder 有没有落在拓扑梯子点附近；
+  · override 监听状态：信号源/地址/是否接管/是否失联；
+  · 录制热键是否捕获成功、已经录了多少点；
+  · 驱动后端、帧率、HP/MP、帧签名差（校准 SCREEN_DIFF_THRESHOLD 用）。
+
+注意：这里不会假装知道“监听端口”——HTTP/TCP 模式是客户端轮询/连接，没有本地
+监听端口，所以打印的是目标地址；文件模式打印信号文件是否存在。
+"""
+
+from __future__ import annotations
+
+import os
+
+from . import config as cfg
+
+
+def _fmt_point(point):
+    if point is None:
+        return "none"
+    try:
+        return f"({float(point[0]):.0f},{float(point[1]):.0f})"
+    except Exception:                                            # noqa: BLE001
+        return str(point)
+
+
+def _minimap_state(minimap):
+    minimap = minimap or {}
+    if minimap.get("valid"):
+        text = "ok"
+    elif minimap.get("error"):
+        text = str(minimap["error"])
+    else:
+        text = "invalid"
+    if minimap.get("stale"):
+        text += " stale"
+    return f"{text} {_fmt_point(minimap.get('point'))}"
+
+
+def _ladder_match(ladders, topology):
+    """返回 (总数, 匹配数, 拓扑梯子 x 列表)。"""
+    edges = getattr(topology, "edges", ()) or ()
+    xs = []
+    for edge in edges:
+        if getattr(edge, "action", "") == "ladder":
+            x = getattr(edge, "x", None)
+            if x is not None:
+                xs.append(float(x))
+    tolerance = float(cfg.LADDER_APPROACH_TOLERANCE)
+    matched = 0
+    for ladder in ladders or ():
+        center = getattr(ladder, "center", None)
+        if center is None:
+            continue
+        if any(abs(float(center[0]) - x) <= tolerance for x in xs):
+            matched += 1
+    return len(ladders or ()), matched, xs
+
+
+def build_diagnose_lines(layer_source="screen", layer_band=None, minimap=None,
+                         ladders=(), topology=None, topology_name="",
+                         override=None, record=None, extra=None):
+    """拼诊断日志；所有参数都可缺失，函数本身不抛异常。"""
+    extra = extra or {}
+    lines = []
+    lines.append("[诊断] layer source=%s band=%s | minimap %s | "
+                 "feet_y=%s" % (
+                     layer_source, layer_band, _minimap_state(minimap),
+                     extra.get("feet_y", "none")))
+
+    total, matched, xs = _ladder_match(ladders, topology)
+    lines.append("[诊断] ladders=%d matched=%d/%d topology_x=%s tol=%.0f" % (
+        total, matched, total,
+        "[" + ",".join(f"{x:.0f}" for x in xs) + "]" if xs else "[]",
+        float(cfg.LADDER_APPROACH_TOLERANCE)))
+
+    lines.append("[诊断] topology name=%s nodes=%d edges=%d active=%s errors=%d" % (
+        topology_name or getattr(topology, "source", "") or "none",
+        len(getattr(topology, "platforms", ()) or ()),
+        len(getattr(topology, "edges", ()) or ()),
+        bool(getattr(topology, "active", False)),
+        len(getattr(topology, "errors", ()) or ())))
+
+    override = override or {}
+    target = str(override.get("target", "") or "")
+    if target and override.get("source") == "file":
+        target = f"{target} exists={os.path.isfile(target)}"
+    lines.append("[诊断] override source=%s enabled=%s active=%s stale=%s "
+                 "target=%s error=%s" % (
+                     override.get("source", "none"),
+                     bool(override.get("enabled", False)),
+                     bool(override.get("active", False)),
+                     bool(override.get("stale", False)),
+                     target or "none",
+                     override.get("error", "") or "none"))
+
+    record = record or {}
+    lines.append("[诊断] record hotkeys=%s samples=%s platforms=%s edges=%s "
+                 "pending=%s exported=%s" % (
+                     "on" if record.get("hotkey") else "off",
+                     record.get("samples", 0), record.get("platforms", 0),
+                     record.get("edges", 0), record.get("pending", 0),
+                     record.get("exported", "") or "none"))
+
+    lines.append("[诊断] driver=%s fps=%.1f hp=%.1f mp=%.1f fsm=%s "
+                 "platform_alive=%s diff=%s crowd=%s anomaly=%s" % (
+                     extra.get("driver", "none"),
+                     float(extra.get("fps", 0.0) or 0.0),
+                     float(extra.get("hp", 0.0) or 0.0) * 100.0,
+                     float(extra.get("mp", 0.0) or 0.0) * 100.0,
+                     extra.get("fsm_state", "idle"),
+                     extra.get("platform_alive", 0),
+                     ("%.2f" % extra["diff"]
+                      if extra.get("diff") is not None else "none"),
+                     extra.get("crowd", "off"),
+                     extra.get("anomaly", "ok")))
+    return lines
