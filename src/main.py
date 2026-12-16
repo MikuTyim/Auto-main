@@ -64,7 +64,6 @@ from __future__ import annotations
 
 import atexit
 import logging
-import math
 import os
 import queue
 import signal
@@ -97,7 +96,7 @@ from .line_switch import ChannelAction
 from .login_guard import LoginGuard
 from .low_hp_guard import LowHPGuard
 from .minimap_tracker import LayerResolver
-from .monitor import AnomalyMonitor, CrowdGuard
+from .monitor import AnomalyMonitor, CrowdGuard, other_player_list
 from .monster_state import MonsterTracker
 from .override_bridge import OverrideBridge, build_source
 from .player_lost import PlayerLostTracker
@@ -736,19 +735,12 @@ class AutoMapleStory:
 
     # ── 第二阶段：路人保护 / 异常暂停 ───────────────────────────────
     def _other_players(self, dets, player):
-        """排除“自己”后的其他 Player；自己漏检时按位置排除，避免把自己当路人。"""
-        if not dets or not dets.players:
-            return []
-        own = player.center if player is not None else None
-        others = []
-        for p in dets.players:
-            if p is player:
-                continue
-            if own is not None and math.hypot(
-                    p.center[0] - own[0], p.center[1] - own[1]) <= 45.0:
-                continue
-            others.append(p)
-        return others
+        """排除“自己”后的其他玩家：路人组优先，为空退回 players 减自己。
+
+        取数口径统一放在 monitor.other_player_list（与 CrowdGuard 共用一份），
+        模型把路人单独成类时不会再因为“players 只有主角”而漏判抢图。
+        """
+        return other_player_list(dets, player)
 
     def _on_anomaly_events(self, events):
         for text in events:
@@ -806,7 +798,10 @@ class AutoMapleStory:
 
         for d in dets.detections:
             is_player = d is player
-            is_other_player = (not is_player) and (d in dets.players)
+            # 路人既可能是“同 Player 类里的第二个人”，也可能是单独的路人类：
+            # 两种都要标成 OTHER，否则抢图时画面上看不出是谁触发的保护
+            is_other_player = (not is_player) and (d in dets.players
+                                                   or d in dets.other_players)
             is_target = d is target
             if is_player:
                 color, label, thick = (0, 0, 255), f"ME {d.name} {d.conf:.2f}", 3
