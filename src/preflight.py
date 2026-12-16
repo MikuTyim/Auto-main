@@ -493,14 +493,14 @@ def after_model(detector, warmup=True, strict=None, warm_limit_ms=WARMUP_WARN_MS
         report.add(LEVEL_OK, "类别:梯子", f"ids={ladder_ids}")
     else:
         report.add(LEVEL_WARN, "类别:梯子", "解析结果为空（模型没有梯子类，属正常状态）",
-                   "需要爬梯/换台时把梯子类加进模型，或在 CLASS_LADDER 填兜底 ID")
+                   "换层入口由拓扑 ladder 边驱动，不需要梯子类；只有预览窗要画梯子框/做诊断时才加")
     if source == "legacy":
         # 兜底只 WARN 不 FAIL：旧 8 类模型仍能跑，但必须让用户知道是猜的
         report.add(LEVEL_WARN, "类别来源",
                    f"模型没有可用类名，已用旧 8 类兜底 ID（主角={player_ids} "
                    f"怪物={monster_ids} 梯子={ladder_ids}）",
-                   "在模型同目录放 classes.txt / data.yaml，或用 config_custom.yaml "
-                   "的 PLAYER_CLASS_NAMES / MONSTER_CLASS_NAMES 指定类名")
+                   "这类模型只能靠模型同目录的 classes.txt / data.yaml 提供类名；"
+                   "没有名字表时 PLAYER_CLASS_NAMES / MONSTER_CLASS_NAMES 也映射不到 ID")
     else:
         label = {"model": "模型元数据", "classes.txt": "classes.txt",
                  "data.yaml": "data.yaml"}.get(source, source)

@@ -3,7 +3,7 @@
 
 职责边界：
   · 只做“看检测结果 → 决定按键”的决策，不截图、不推理、不阻塞睡眠；
-  · 玩家由 main 的 _update_player/select_player 负责，这里只消费 monsters/ladders；
+  · 玩家由 main 的 _update_player/select_player 负责，这里只消费 monsters（ladders 形参仅为兼容 main 透传，第二步起不参与决策）；
   · 所有按键都走 GameController，冷却/抖动/保持时长也由控制器统一实现；
   · 所有时限都吃外部传入的 now（默认 time.time），方便离线自检用假时钟测边界。
 

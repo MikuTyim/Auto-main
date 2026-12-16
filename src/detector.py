@@ -477,14 +477,14 @@ class YoloDetector:
         if self.class_name_source == "legacy":
             logger.warning(
                 "模型没有可用类名（names 为空或只有 class0.. 占位名），已改用旧 8 类"
-                "兜底 ID：主角=%s 怪物=%s 梯子=%s。建议在模型同目录放 classes.txt "
-                "或 data.yaml，或在 config_custom.yaml 填 PLAYER_CLASS_NAMES / "
-                "MONSTER_CLASS_NAMES", sorted(self.player_ids),
-                sorted(self.monster_ids), sorted(self.ladder_ids))
+                "兜底 ID：主角=%s 怪物=%s 梯子=%s。这类模型只能靠模型同目录的 classes.txt / "
+                "data.yaml 提供类名：没有名字表时 PLAYER_CLASS_NAMES / MONSTER_CLASS_NAMES "
+                "也映射不到 ID；只有认出主角/怪时这两个键才用得上。",
+                sorted(self.player_ids), sorted(self.monster_ids), sorted(self.ladder_ids))
         if not self.ladder_ids:
             # 只是提示级别：模型没有梯子类不是错误，不能因此降级或拒绝启动
-            logger.info("模型里没有梯子类（ladder_ids 为空，属正常状态）："
-                        "爬梯/换台不可用，巡逻会自动只用同层目标")
+            logger.info("模型里没有梯子类（ladder_ids 为空，属正常状态）：换层入口"
+                        "只走拓扑 ladder 边的 x，梯子类只用于画面可视化/诊断")
         if (self.class_name_source == "legacy"
                 and getattr(self, "wildcard_monsters", False)):
             # 只在构造时打一次：这是兜底路径的自保，不是每帧告警
