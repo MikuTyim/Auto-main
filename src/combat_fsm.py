@@ -28,6 +28,8 @@ from .controller import humanize_pm
 from .dash import DashSkill
 from .map_topology import load_topology
 from .monster_state import count_platform_alive, platform_band
+from .motion_control import MotionControl
+from .step_executor import StepExecutor
 from .stuck_watchdog import StuckWatchdog
 from .utils import select_nearest_monster
 
@@ -148,7 +150,8 @@ class BuffScheduler:
 class CombatFSM:
     """战斗/巡逻闭环。update() 每帧调用一次，返回给 UI 显示的动作文本。"""
 
-    def __init__(self, controller, clock=None, rng=None):
+    def __init__(self, controller, clock=None, rng=None, pose=None,
+                 resolver=None):
         self.controller = controller
         self.clock = clock or time.time
         if clock is not None:
@@ -227,6 +230,17 @@ class CombatFSM:
         self._micro_until = 0.0       # 卡死脱困的反向微移截止
         # 安全暂停截止；用 -inf 而不是 0，假时钟从 0/负数起步时不会误判“暂停中”
         self._self_pause_until = float("-inf")
+
+        # 第一步闭环：局部运动控制 + 非阻塞步骤执行器。
+        # 默认（NAV_STEP_EXECUTOR_ENABLED=False）不参与决策，构造本身零按键。
+        self._motion = MotionControl(controller, clock=self.clock)
+        self._step_executor = StepExecutor(self._motion, clock=self.clock)
+        self.last_receipt = None      # 最近一次步骤回执（成功/失败，事件日志用）
+        self._failopen_warned = set()  # 出边全禁用 fail-open 告警去重（层+平台）
+
+        # 状态估计消费点：默认不注入（None），band() 仍走 LayerResolver。
+        self.pose = pose              # PoseEstimator | None
+        self._resolver = resolver     # LayerResolver | None（None 时按需创建）
 
     # ── 对外主入口 ──────────────────────────────────────────────────
     def update(self, player, monsters, ladders=(), now=None, frame_width=0,
@@ -482,10 +496,21 @@ class CombatFSM:
         if topology is not None:
             self.topology = topology
         if resolver is not None:
+            self._resolver = resolver
             try:
                 resolver.reset()
             except Exception as e:                               # noqa: BLE001
                 logger.warning("换图重置 LayerResolver 失败（继续复位 FSM）: %s", e)
+        if getattr(self, "pose", None) is not None:
+            try:
+                self.pose.reset("换图/换线")
+            except Exception as e:                               # noqa: BLE001
+                logger.warning("换图重置 PoseEstimator 失败（继续复位 FSM）: %s", e)
+        # 旧图的失败惩罚套到新图只会把好路让开：换图/换线必须清空（内存态）。
+        try:
+            self.topology.clear_edge_penalties()
+        except Exception as e:                                   # noqa: BLE001
+            logger.warning("换图清空失败惩罚失败（继续）: %s", e)
         self._clear_path_cache("换图后重载拓扑", kind="plan")
         self._reset_lock()
         self._reset_patrol()
@@ -507,6 +532,7 @@ class CombatFSM:
         self._avoid_until = {}
         self._blocked_goals = {}
         self._node_miss_warned = set()
+        self._failopen_warned = set()
         self.watchdog.reset()
         self.controller.reset_transients(now)
         self._landing_until = now + humanize_pm(
@@ -707,6 +733,58 @@ class CombatFSM:
             return 0
         return platform_band(feet[1])
 
+    # ── 状态估计消费点（第一步；默认全关，关闭时逐字段等价）──────────
+    def band(self, feet_y):
+        """层 key 的统一入口：PoseEstimator 开启时用它，否则仍走 LayerResolver。
+
+        返回 (band_key, source)，语义与 LayerResolver.band 一致。pose=None 或
+        POSE_ESTIMATOR_ENABLED=False 时完全不碰估计器——主循环目前仍从
+        main 直接喂 layer_band，这里是给后续接线预留的唯一消费点。
+        """
+        pose = getattr(self, "pose", None)
+        if pose is not None and bool(getattr(cfg, "POSE_ESTIMATOR_ENABLED", False)):
+            self._sync_pose_flags()
+            return pose.band(feet_y)
+        resolver = self._layer_resolver()
+        if resolver is not None:
+            return resolver.band(feet_y)
+        band = self.layer_band
+        if band is None:
+            band = None if feet_y is None else platform_band(feet_y)
+        return band, "screen"
+
+    def _layer_resolver(self):
+        """按需创建/返回 LayerResolver；创建失败（缺依赖）时返回 None 走兜底。"""
+        if self._resolver is not None:
+            return self._resolver
+        try:
+            from .minimap_tracker import LayerResolver
+            self._resolver = LayerResolver()
+        except Exception as e:                                   # noqa: BLE001
+            logger.warning("LayerResolver 不可用，band() 回退屏幕带号: %s", e)
+            return None
+        return self._resolver
+
+    def _sync_pose_flags(self):
+        """把 4 个 POSE_* 开关同步到注入的估计器（不注入就什么都不做）。"""
+        pose = getattr(self, "pose", None)
+        if pose is None:
+            return
+        values = {
+            "enabled": bool(getattr(cfg, "POSE_ESTIMATOR_ENABLED", False)),
+            "snap": bool(getattr(cfg, "POSE_SNAP_ENABLED", False)),
+            "vision": bool(getattr(cfg, "POSE_VISION_ENABLED", False)),
+            # 没有单独的“增益”配置键：开关即 1.0，关即 0（完全不做冲量）。
+            "impulse_gain": 1.0 if bool(
+                getattr(cfg, "POSE_IMPULSE_ENABLED", False)) else 0.0,
+        }
+        for name, value in values.items():
+            if hasattr(pose, name):
+                try:
+                    setattr(pose, name, value)
+                except Exception:                                # noqa: BLE001
+                    pass
+
     def _should_start_switch(self, now, player, allow_switch):
         if not cfg.MOB_SWITCH_ENABLED or not allow_switch:
             self._full_since = None
@@ -791,7 +869,10 @@ class CombatFSM:
             self._ladder_fail_count = 0
             self._ladder_settle_until = float("-inf")
             if self._path:
-                self._path.pop(0)
+                arrived = self._path.pop(0)
+                # 回执闭环：这一段真的换层成功 → 惩罚减 1（最低 0）。
+                self._apply_receipt(
+                    self._step_executor.note_arrived(arrived, now))
             if self._path:
                 # 还有下一段：刷新这一段的走位状态与整体超时
                 self._step_until = 0.0
@@ -812,6 +893,11 @@ class CombatFSM:
         if now >= self._switch_until:
             # 换台超时：算一次失败，交给看门狗/下一次规划
             self._ladder_fail_count += 1
+            if self._path:
+                # 回执闭环：整段换台超时 → 当前这一段记一次失败惩罚。
+                self._apply_receipt(
+                    self._step_executor.note_failed(
+                        self._path[0], now, "switch_timeout"))
             self._clear_path_cache("换台超时", kind="timeout")
             self._switch_until = 0.0
             self._switch_from_feet_y = None
@@ -838,7 +924,11 @@ class CombatFSM:
 
     # ── 拓扑换台（第五阶段）──────────────────────────────────────────
     def _plan_path(self, now, player):
-        """按拓扑给本次换台规划最短路；无拓扑/不可达时留空，回退纯巡逻换位。"""
+        """按拓扑给本次换台规划最短路；无拓扑/不可达时留空，回退纯巡逻换位。
+
+        候选目标按 choose_goal 的 (层差, platform_id) 顺序依次试，取第一个
+        plan() 非空的——最近平台恰好不可达时不会直接放弃整次换台。
+        """
         self._reset_path()
         if not self.topology.active:
             return False
@@ -851,8 +941,14 @@ class CombatFSM:
             self._warn_node_miss(px)
             return False
         goal = self.topology.choose_goal(
-            node.platform_id, self._avoid_until, now, self._blocked_goals)
+            node.platform_id, self._avoid_until, now, self._blocked_goals,
+            planner=lambda cand: bool(
+                self.topology.plan(node.platform_id, cand.platform_id)))
         if goal is None:
+            # 不是“没有候选”，就是“所有候选都 plan 不出来”。若本节点所有
+            # 可执行出边都被人工禁用，属于配置把路全堵死：必须明确告警并
+            # fail-open 回退巡逻，不能静默地每帧白算一遍。
+            self._warn_failopen(node)
             return False
         steps = self.topology.plan(node.platform_id, goal.platform_id)
         if not steps:
@@ -861,6 +957,26 @@ class CombatFSM:
         self._path_goal = goal.platform_id
         self._step_until = 0.0
         return True
+
+    def _warn_failopen(self, node):
+        """全部出边被禁用的 fail-open 告警（每层+平台只报一次，避免刷屏）。"""
+        try:
+            edges = [edge for edge in self.topology.neighbors(node.platform_id)
+                     if edge.executable]
+        except Exception:                                        # noqa: BLE001
+            return
+        if not edges:
+            return
+        if not all(self.topology.edge_disabled(edge) for edge in edges):
+            return
+        key = (self.layer_band, node.platform_id)
+        if key in self._failopen_warned:
+            return
+        self._failopen_warned.add(key)
+        logger.warning(
+            "🧭 平台 %s 的全部可执行出边都被禁用，本次换台 fail-open："
+            "回退巡逻，请检查 nav_state.json 的 disabled_edges",
+            node.platform_id)
 
     def _switch_step(self, now, player, ladders, frame_width):
         """有拓扑走拓扑路径；没有拓扑/不可达时保持第四阶段的巡逻+爬梯。"""
@@ -881,7 +997,19 @@ class CombatFSM:
         return action
 
     def _execute_step(self, now, player, step):
-        """执行一段路径：走到指定 x 后抓梯/下跳/起跳。"""
+        """执行一段路径：新执行器开启时走 step_executor，否则走原实现。
+
+        两条分支的按键语义、动作文本与计时字段完全一致（verify_nav_planning
+        用同一脚本分别跑两条路径做 A/B 逐帧对比）。
+        """
+        if bool(getattr(cfg, "NAV_STEP_EXECUTOR_ENABLED", False)):
+            pc = _center(player)
+            return self._step_executor.execute(
+                now, step, None if pc is None else pc[0], self)
+        return self._execute_step_legacy(now, player, step)
+
+    def _execute_step_legacy(self, now, player, step):
+        """执行一段路径：走到指定 x 后抓梯/下跳/起跳（改造前的唯一路径）。"""
         controller = self.controller
         pc = _center(player)
         if pc is None:
@@ -944,6 +1072,11 @@ class CombatFSM:
         """单段路径走不到：清空重算，并短暂避开刚才的目标平台。"""
         goal = self._path_goal
         self._ladder_fail_count += 1
+        if self._path:
+            # 回执闭环：这一段没走到 → 记一次失败惩罚（把下一次规划让开）。
+            self._apply_receipt(
+                self._step_executor.note_failed(
+                    self._path[0], now, "step_timeout"))
         self._clear_path_cache("换台路径受阻", kind="blocked")
         if goal is not None:
             self._blocked_goals[goal] = now + float(cfg.TOPOLOGY_STEP_RETRY_SEC)
@@ -952,6 +1085,33 @@ class CombatFSM:
                     f"（累计失败 {self._ladder_fail_count} 次）")
         return (f"换台受阻且无可达平台，回退巡逻"
                 f"（累计失败 {self._ladder_fail_count} 次）")
+
+    def _apply_receipt(self, receipt):
+        """把 step_executor 的回执落到惩罚表：成功减 1、失败按阶梯加价。
+
+        NAV_STEP_EXECUTOR_ENABLED=False 时整段跳过——旧路径不产生回执，也
+        不写惩罚表，保证“关闭时逐字段等同现行为”。
+        """
+        if receipt is None or not bool(
+                getattr(cfg, "NAV_STEP_EXECUTOR_ENABLED", False)):
+            return None
+        step = getattr(receipt, "step", None)
+        if not isinstance(step, dict):
+            return None
+        try:
+            if bool(getattr(receipt, "ok", False)):
+                value = self.topology.relieve_step(step)
+            else:
+                value = self.topology.penalize_step(step)
+        except Exception as e:                                   # noqa: BLE001
+            logger.warning("步骤回执回写惩罚失败（继续）: %s", e)
+            return None
+        receipt.value = int(value)
+        self.last_receipt = receipt.as_dict()
+        logger.info("🧾 步骤回执 %s：%s（惩罚→%s）",
+                    "成功" if receipt.ok else f"失败/{receipt.reason}",
+                    step.get("key"), value)
+        return value
 
     def _switch_fallback(self, now, player, ladders, frame_width):
         """没有拓扑/不可达时的降级：只在本层来回巡逻，不按画面梯子框猜位置。
@@ -969,6 +1129,9 @@ class CombatFSM:
         self._step_until = 0.0
         self._grabbed_step = False
         self._await_until = 0.0
+        executor = getattr(self, "_step_executor", None)
+        if executor is not None:
+            executor.reset()
 
     def _update_bounds(self, player):
         """本平台安全 x 区间：只在“小地图有效 + 有拓扑”时生效（防掉台）。"""
