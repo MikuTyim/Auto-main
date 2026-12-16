@@ -51,8 +51,9 @@ from src.override_bridge import (  # noqa: E402
     parse_signal_text,
 )
 from src.topology_manager import (  # noqa: E402
-    MapSwitchWatcher, TopologyManager, fingerprint_path, fingerprint_similarity,
-    load_fingerprints, minimap_fingerprint, save_fingerprint,
+    MapRecognition, MapSwitchWatcher, TopologyManager, fingerprint_path,
+    fingerprint_similarity, load_fingerprints, minimap_fingerprint,
+    save_fingerprint,
 )
 from src.topology_recorder import TopologyRecorder  # noqa: E402
 from src.minimap_tracker import (  # noqa: E402
@@ -2415,6 +2416,151 @@ def test_map_switch_integration():
         cfg.MAP_FP_SIZE, cfg.MINIMAP_ROI = old
 
 
+def _make_main_stub(main_mod, fsm, controller, manager):
+    """造一个“只够主循环跑”的 AutoMapleStory 实例。
+
+    故意不建 map_watcher：复现 P0 现场（属性只在某个初始化分支里创建，
+    主循环却每帧无条件访问）。其余属性按 __init__ 的形态补齐。
+    """
+    app = main_mod.AutoMapleStory.__new__(main_mod.AutoMapleStory)
+    app.dry_run = True
+    app.recorder = None
+    app.override = types.SimpleNamespace(active=False)
+    app.channel_action = types.SimpleNamespace(active=False)
+    app.anomaly = types.SimpleNamespace(paused=False)
+    app.crowd_guard = types.SimpleNamespace(pause_requested=False)
+    app._crowd_escalated = False
+    app.fsm = fsm
+    app.controller = controller
+    app.topology_manager = manager
+    app.topology_source = "manual"
+    app.map_recognition = MapRecognition()
+    app.map_ocr = None
+    app._last_map_switch_at = float("-inf")
+    app._map_switch_note = ""
+    app.last_signature = None
+    return app
+
+
+def _drive_map_switch_frames(app, sig_a, sig_b, base=0.0):
+    """稳定 → 突变 → 再稳定满 MAP_STABLE_SEC；没短路的话这里必然触发识图。"""
+    tips = [(base + 0.0, sig_a), (base + 0.5, sig_a), (base + 1.0, sig_a),
+            (base + 1.5, sig_b)]
+    tips += [(base + 2.0 + i * 0.5, sig_b) for i in range(7)]
+    last = None
+    for tick, sig in tips:
+        last = app._map_switch_step(tick, sig, None)
+    return last
+
+
+def test_map_switch_no_topology():
+    print("\n【45】纯分层模式（无拓扑）主循环不炸（P0 回归）")
+    import tempfile
+    try:
+        from src import main as main_mod
+    except Exception as e:                                       # noqa: BLE001
+        # 依赖缺失就是回归（主循环模块必须可导入），不做静默跳过
+        check("可导入 src.main（pywin32/mss 齐全）", False, f"{e}")
+        return
+    old = (cfg.MAP_TOPOLOGY, cfg.MAP_TOPOLOGY_PATH,
+           cfg.MAP_AUTO_SWITCH_ENABLED, cfg.MAP_FP_SIZE, cfg.MINIMAP_ROI)
+    cfg.MAP_TOPOLOGY, cfg.MAP_TOPOLOGY_PATH = {}, ""
+    cfg.MAP_AUTO_SWITCH_ENABLED = True
+    cfg.MAP_FP_SIZE, cfg.MINIMAP_ROI = (8, 6), (0.0, 0.0, 0.5, 0.5)
+    empty_dir = tempfile.mkdtemp(prefix="auto_notopo_")
+    switch_dir = tempfile.mkdtemp(prefix="auto_p0_topo_")
+    try:
+        sig_a = tuple([10] * 144)
+        sig_b = tuple([200] * 144)
+
+        clock = FakeClock(0.0)
+        controller, _events = make_controller(clock, stub_press=True)
+        fsm = CombatFSM(controller, clock=clock, rng=random.Random(0))
+        check("纯分层模式：状态机没有生效拓扑",
+              not fsm.topology.active and fsm.topology.platforms == [])
+
+        app = _make_main_stub(main_mod, fsm, controller,
+                              TopologyManager(empty_dir))
+        check("复现 P0 现场：实例上确实没有 map_watcher",
+              not hasattr(app, "map_watcher"))
+        calls = []
+        app._auto_recognize_map = lambda *a, **k: calls.append(1)
+        error = ""
+        try:
+            last = _drive_map_switch_frames(app, sig_a, sig_b)
+        except Exception as e:                                   # noqa: BLE001
+            last, error = None, f"{type(e).__name__}: {e}"
+        check("无拓扑时驱动 11 帧不抛异常", not error, error)
+        check("无拓扑时 _map_switch_step 直接短路返回 None", last is None,
+              f"{last}")
+        check("无拓扑时不进入识图逻辑", calls == [], f"{calls}")
+        check("无拓扑时不会顺手创建过图判定器",
+              not hasattr(app, "map_watcher"))
+        check("无拓扑时 HUD 行可正常生成",
+              app._map_hud_text().startswith("map -"), app._map_hud_text())
+
+        # 有拓扑 + 指纹：同一条驱动路径必须仍然能触发识图（功能没被关死）
+        _write_two_topologies(switch_dir)
+        save_fingerprint(switch_dir, "one", make_minimap_frame(pattern=0))
+        manager = TopologyManager(switch_dir)
+        fsm2 = CombatFSM(controller, clock=clock, rng=random.Random(0))
+        app2 = _make_main_stub(main_mod, fsm2, controller, manager)
+        calls2 = []
+        app2._auto_recognize_map = lambda *a, **k: calls2.append(1)
+        _drive_map_switch_frames(app2, sig_a, sig_b)
+        check("有拓扑时过图稳定后仍会进识图", calls2 == [1], f"{calls2}")
+        check("有拓扑时过图判定器状态回到 idle",
+              app2.map_watcher.state == "idle" and app2.map_watcher.trigger_count == 1)
+
+        # 关闭开关：与“加这个功能之前”完全一致
+        cfg.MAP_AUTO_SWITCH_ENABLED = False
+        app3 = _make_main_stub(main_mod, fsm2, controller, manager)
+        calls3 = []
+        app3._auto_recognize_map = lambda *a, **k: calls3.append(1)
+        _drive_map_switch_frames(app3, sig_a, sig_b)
+        check("开关关闭时不进识图逻辑", calls3 == [], f"{calls3}")
+        check("开关关闭时也不创建判定器", not hasattr(app3, "map_watcher"))
+    finally:
+        (cfg.MAP_TOPOLOGY, cfg.MAP_TOPOLOGY_PATH,
+         cfg.MAP_AUTO_SWITCH_ENABLED, cfg.MAP_FP_SIZE, cfg.MINIMAP_ROI) = old
+
+
+def test_foreign_map_json_rejected():
+    print("\n【46】外部地图 JSON（MSBot 风格）不会被误当拓扑")
+    import json as _json
+    import tempfile
+    directory = tempfile.mkdtemp(prefix="auto_foreign_")
+    names = ("0", "10000", "1000000", "100000000", "100000001")
+    for name in names:
+        with open(os.path.join(directory, f"{name}.json"), "w",
+                  encoding="utf-8") as fh:
+            _json.dump({"name": name, "town": False,
+                        "portals": [{"x": 1, "y": 2, "name": "in"}],
+                        "footholds": [{"x1": 0, "y1": 100, "x2": 500, "y2": 100}],
+                        "ladders": []}, fh)
+    with open(os.path.join(directory, "broken.json"), "w",
+              encoding="utf-8") as fh:
+        fh.write("{not json")
+
+    manager = TopologyManager(directory)
+    check("外部 JSON 仍会被索引成候选名（当前行为）",
+          set(names) <= set(manager.names), f"{manager.names[:6]}")
+    loaded = [manager.load(name) for name in names]
+    check("load() 对这类文件全部返回 None（不会误加载）",
+          all(topo is None for topo in loaded), f"{loaded}")
+    check("失败原因写进 errors，且提示不是拓扑文件",
+          len(manager.errors) >= len(names)
+          and all("platforms" in err or "失败" in err
+                  for err in manager.errors[-len(names):]),
+          f"{manager.errors[-2:]}")
+    topo, message = manager.switch_next()
+    check("F6 轮换到外部 JSON 时不抛异常并给出失败原因",
+          topo is None and "失败" in message, message)
+    check("失败后 current 不会被改成外部地图名", manager.current == "",
+          manager.current)
+    check("外部 JSON 不会被当成指纹库", manager.fingerprints == {})
+
+
 def main():
     test_parse_excludes_player()
     test_select_player()
@@ -2460,6 +2606,8 @@ def main():
     test_map_fingerprint()
     test_map_switch_watcher()
     test_map_switch_integration()
+    test_map_switch_no_topology()
+    test_foreign_map_json_rejected()
     print("-" * 60)
     print(f"通过 {PASS}，失败 {FAIL}")
     return 0 if FAIL == 0 else 1
