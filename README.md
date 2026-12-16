@@ -28,6 +28,39 @@ python run.py
 运行前把游戏窗口调成窗口模式，标题包含 。
 按 `q` 退出，按 `s` 保存一张带检测框的截图到 `screenshots/`。
 
+## 控制页（webui）：双击 start_webui.bat
+
+Windows 上直接双击仓库根目录的 `start_webui.bat`，它会：
+
+1. 自动挑解释器：优先项目 venv（`.venv\Scripts\python.exe` / `venv\Scripts\python.exe`），
+   没有就实测 `py -3 -c "import sys"`，再退回 PATH 里的 `python`；
+2. 在本控制台**前台**启动 `tools/webui_control_server.py`（只监听 127.0.0.1）；
+3. **端口绑定成功之后**才用默认浏览器打开 `http://127.0.0.1:<port>/`（即 `--open`）。
+
+端口只在后端一处决定，bat 里不写死任何端口：
+
+```bat
+start_webui.bat                :: 默认端口
+start_webui.bat --port 24911   :: 换端口
+```
+
+端口被占用时分两种情况，都会退出码 2：
+
+- 已经有本控制后端在跑 → 提示「已有控制后端在运行」并直接给出可用的 URL；
+- 被别的程序占用 → 提示改用 `--port`（如 `--port 24911`），**不会打开浏览器**。
+
+### 关窗 ≠ 停脚本
+
+关掉控制台只是关闭控制后端：它最多向已拉起的脚本转发一次停止信号、等 4 秒，
+超时就不再阻塞关窗，挂机脚本可能还在跑。要停挂机请用页面上的「停止」按钮，
+或游戏内按 F12，并确认日志里出现抬键标记（「已退出；左右/下键已兜底抬起」）。
+
+`start_webui.bat` 的行尾、ASCII、标签与失败分支可以离线自检：
+
+```bash
+python -m tools.verify_start_webui
+```
+
 ## 按键后端（Interception）
 
 默认走 **Interception 1.0.1 驱动注入**（`vendor/interception/`），游戏把按键当成真实键盘；

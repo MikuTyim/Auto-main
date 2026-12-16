@@ -1,0 +1,2 @@
+# Windows 批处理必须是 CRLF：LF 结尾的 .bat 在 cmd 里 goto/label 会解析错乱
+*.bat text eol=crlf
