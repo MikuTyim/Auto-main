@@ -1,0 +1,180 @@
+name: CI
+
+# 触发：push 到 main、所有分支的 pull_request、手动触发
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  PYTHONUNBUFFERED: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  # Windows 真机 / Interception 驱动 / 真机截图 / GPU 专属的脚本放这里，
+  # 在 ubuntu runner 上计为 skip（不跑、也不算通过）。
+  SKIP_SCRIPTS: ""
+
+jobs:
+  offline-verify:
+    name: 离线自检（ubuntu-latest · Python 3.12）
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python 3.12（开启 pip 缓存）
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: 安装 OpenCV 运行库
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
+
+      - name: 预装 CPU 版 PyTorch
+        run: |
+          # 直接用 PyPI 的 torch 会拖上数 GB 的 CUDA 依赖；离线自检只用到 CPU 推理接口
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu \
+            torch torchvision torchaudio
+
+      - name: 安装 requirements.txt 依赖
+        run: |
+          # pywin32 只有 Windows 轮子，Linux runner 上装不了，单独剔除并在下面登记
+          grep -v -i '^pywin32' requirements.txt > "$RUNNER_TEMP/requirements-ci.txt"
+          echo "requirements.txt 共 $(grep -c . requirements.txt) 项，本次安装 $(grep -c . "$RUNNER_TEMP/requirements-ci.txt") 项（已剔除 pywin32）"
+          python -m pip install --timeout 120 --retries 5 -r "$RUNNER_TEMP/requirements-ci.txt"
+          python -m pip check
+
+      - name: 检查关键包版本（防止依赖漂移）
+        run: |
+          mkdir -p ci-logs
+          python - <<'PY'
+          import sys
+          from importlib.metadata import PackageNotFoundError, version
+          from pathlib import Path
+
+          from packaging.requirements import Requirement
+
+          CRITICAL = ("numpy", "opencv-python", "torch", "torchvision", "ultralytics",
+                      "PyYAML", "psutil", "mss", "py-cpuinfo", "pandas", "scipy")
+          # 只在 Windows 有轮子，Linux runner 不装（由 workflow 的安装步骤剔除）
+          WINDOWS_ONLY = {"pywin32"}
+
+          if sys.version_info[:2] != (3, 12):
+              sys.exit(f"[FAIL] Python 版本应为 3.12，实际 {sys.version.split()[0]}")
+
+          lines = [ln.strip() for ln in Path("requirements.txt").read_text(encoding="utf-8").splitlines()]
+          reqs = [Requirement(ln) for ln in lines if ln and not ln.startswith("#")]
+
+          missing, drift = [], []
+          for req in reqs:
+              name = req.name
+              if name.lower() in WINDOWS_ONLY:
+                  print(f"  [SKIP] {name:<22} Windows 专属，Linux runner 不安装")
+                  continue
+              try:
+                  got = version(name)
+              except PackageNotFoundError:
+                  missing.append(f"{name}（要求 {req.specifier or '任意'}）")
+                  continue
+              mark = "[OK]  "
+              if req.specifier and not req.specifier.contains(got, prereleases=True):
+                  drift.append(f"{name} 已装 {got}，不满足 {req.specifier}")
+                  mark = "[FAIL]"
+              if mark != "[OK]  " or name in CRITICAL:
+                  print(f"  {mark} {name:<22} 已装 {got:<16} 要求 {req.specifier or '任意'}")
+
+          print("-" * 62)
+          if missing or drift:
+              for item in missing:
+                  print(f"  [FAIL] 未安装：{item}")
+              for item in drift:
+                  print(f"  [FAIL] 版本漂移：{item}")
+              sys.exit(1)
+          print(f"  requirements.txt 的 {len(reqs) - len(WINDOWS_ONLY)} 项依赖全部满足版本下限")
+          PY
+          python -m pip freeze > ci-logs/pip-freeze.txt
+
+      - name: 运行离线自检（逐批统计 通过 / 失败 / 跳过）
+        run: |
+          set -uo pipefail
+          mkdir -p ci-logs
+          summary="$GITHUB_STEP_SUMMARY"
+          {
+            echo "## 离线自检结果（ubuntu-latest · Python $PYTHON_VERSION）"
+            echo
+            echo "| 批次 | 结论 | 通过 | 失败 | 跳过 | 待验证 | 耗时 |"
+            echo "| --- | --- | ---: | ---: | ---: | ---: | ---: |"
+          } >> "$summary"
+
+          overall=0
+          total_pass=0; total_fail=0; total_skip=0; total_pending=0; batches=0
+
+          for script in tools/verify_*.py; do
+            name="$(basename "$script" .py)"
+            if [ -n "${SKIP_SCRIPTS// /}" ] && [[ " ${SKIP_SCRIPTS} " == *" ${name} "* ]]; then
+              echo "SKIP $name：Windows 真机 / 驱动 / GPU 专属，本 runner 不适用"
+              echo "| $name | 跳过 | - | - | - | - | - |" >> "$summary"
+              total_skip=$((total_skip + 1))
+              continue
+            fi
+            batches=$((batches + 1))
+            log="ci-logs/${name}.log"
+            start=$(date +%s)
+            python -m "tools.${name}" > "$log" 2>&1
+            code=$?
+            secs=$(( $(date +%s) - start ))
+            line=$(grep -E '通过 [0-9]+，失败 [0-9]+' "$log" | tail -1)
+            p=$(printf '%s' "$line" | sed -n 's/.*通过 \([0-9]\+\).*/\1/p'); p=${p:-0}
+            f=$(printf '%s' "$line" | sed -n 's/.*失败 \([0-9]\+\).*/\1/p'); f=${f:-0}
+            s=$(printf '%s' "$line" | sed -n 's/.*跳过 \([0-9]\+\).*/\1/p'); s=${s:-0}
+            d=$(printf '%s' "$line" | sed -n 's/.*待验证 \([0-9]\+\).*/\1/p'); d=${d:-0}
+            total_pass=$((total_pass + p)); total_fail=$((total_fail + f))
+            total_skip=$((total_skip + s)); total_pending=$((total_pending + d))
+            if [ "$code" -eq 0 ] && [ "$f" -eq 0 ]; then
+              verdict="通过"
+              echo "OK   $name：通过 $p，失败 $f，跳过 $s，待验证 $d（${secs}s）"
+            else
+              verdict="失败"
+              overall=1
+              echo "FAIL $name：通过 $p，失败 $f，跳过 $s，待验证 $d（${secs}s，exit=$code）"
+              grep -E '\[FAIL\]' "$log" | head -20 | while IFS= read -r bad; do
+                echo "::error title=${name}::${bad}"
+              done
+              echo "----- ${name} 输出末尾 40 行 -----"
+              tail -40 "$log"
+            fi
+            echo "| $name | $verdict | $p | $f | $s | $d | ${secs}s |" >> "$summary"
+          done
+
+          if [ "$overall" -eq 0 ]; then
+            echo "| **合计（$batches 批）** | **通过** | **$total_pass** | **$total_fail** | **$total_skip** | **$total_pending** | - |" >> "$summary"
+            echo "全部 $batches 批离线自检通过：通过 $total_pass，失败 $total_fail，跳过 $total_skip，待验证 $total_pending"
+          else
+            echo "| **合计（$batches 批）** | **失败** | **$total_pass** | **$total_fail** | **$total_skip** | **$total_pending** | - |" >> "$summary"
+            echo "离线自检失败：通过 $total_pass，失败 $total_fail，跳过 $total_skip，待验证 $total_pending"
+          fi
+          exit "$overall"
+
+      - name: 上传自检日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-logs-py${{ env.PYTHON_VERSION }}
+          path: ci-logs/
+          if-no-files-found: warn
+          retention-days: 14
