@@ -186,6 +186,21 @@ def check_convergence():
           last.valid is True and last.coasting is False)
     check("source=minimap", last.source == "minimap")
 
+    # 垂直匀速：F 的 y 行必须乘 vy（写成 vx 时 vy 永远不被修正、coast 不外推）。
+    vert = PoseEstimator(enabled=True, clock=lambda: 0.0)
+    last_v = None
+    for k in range(31):
+        t = k * 0.1
+        last_v = vert.correct(PoseObservation(
+            t=t, x=50.0, y=20.0 + 30.0 * t, source="minimap"))
+    check("垂直速度收敛到 30±5%", abs(last_v.vy - 30.0) <= 1.5, str(last_v.vy))
+    check("垂直位置误差 < 2px",
+          abs(last_v.y - (20.0 + 30.0 * 3.0)) <= 2.0, str(last_v.y))
+    check("垂直运动不污染 vx", abs(last_v.vx) <= 1.5, str(last_v.vx))
+    coast_y = vert.predict(3.3)
+    check("coast 按 vy 纵向续推 ≈9px",
+          abs(coast_y.y - (110.0 + 9.0)) <= 1.5, str(coast_y.y))
+
     # 关闭态不滤波：同样的输入速度必须恒为 0。
     off = PoseEstimator(enabled=False, clock=lambda: 0.0)
     off_last = feed_uniform(off, frames=31)

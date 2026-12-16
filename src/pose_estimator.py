@@ -280,7 +280,7 @@ class PoseEstimator:
 
         # F(dt)：恒定速度模型。
         f = [[1.0, 0.0, dt, 0.0],
-             [0.0, 1.0, dt, 0.0],
+             [0.0, 1.0, 0.0, dt],
              [0.0, 0.0, 1.0, 0.0],
              [0.0, 0.0, 0.0, 1.0]]
         p = _mat4_mul(_mat4_mul(f, self._P), [[f[j][i] for j in range(4)]
@@ -725,7 +725,9 @@ class PoseEstimator:
 
     @staticmethod
     def _band_key(y):
-        step = max(0.01, float(cfg.MINIMAP_LAYER_BAND_PX))
+        # 与 MinimapTracker._band_key 同口径（max(1.0,...)）：配置允许把带高调到
+        # 0.5，若这里用更小的下限，同一 my 会和 LayerResolver 算出不同层 key。
+        step = max(1.0, float(cfg.MINIMAP_LAYER_BAND_PX))
         return int(cfg.MINIMAP_LAYER_KEY_OFFSET) + int(math.floor(float(y) / step))
 
     # ── 输出 ────────────────────────────────────────────────────────
