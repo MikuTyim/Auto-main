@@ -496,7 +496,11 @@ class TopologyManager:
                 return None
         topo = load_topology(path=path)
         if not topo.active:
-            self.errors.append(f"{name}: {topo.error_text()}")
+            # 常见情况：目录里混进了别的项目的地图 JSON（没有 platforms 字段）。
+            # parse_topology 对“没有 platforms”不会产出 error，这里补一句人话，
+            # 否则日志只剩一个空原因，看不出“不是拓扑文件”还是“字段写坏了”。
+            reason = topo.error_text() or "没有 platforms 字段（不是本项目的拓扑 JSON）"
+            self.errors.append(f"{name}: {reason}")
             return None
         self.current = name
         return topo
@@ -510,6 +514,9 @@ class TopologyManager:
             return topo, (f"重载 {previous}" if topo else f"{previous} 重载失败")
         if self.names:
             topo = self.load(self.names[0])
+            if topo is None:
+                # 目录里全是别项目的 JSON（没有 platforms）时别报“改载成功”
+                return None, f"{self.names[0]} 加载失败（目录里没有合法拓扑？）"
             return topo, f"原拓扑已消失，改载 {self.names[0]}"
         return None, "拓扑目录为空或不存在"
 

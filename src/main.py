@@ -726,7 +726,7 @@ class AutoMapleStory:
         self.anomaly.reset_baselines(now)
         if source:
             self.topology_source = str(source)
-        self.map_watcher.reset(self.last_signature)
+        self._map_watcher().reset(self.last_signature)
         logger.info("🗂️ %s：节点=%d 边=%d，已重置寻路与状态（来源=%s%s）",
                     message, len(topo.platforms), len(topo.edges),
                     self.topology_source,
@@ -769,11 +769,34 @@ class AutoMapleStory:
             return "爬梯/换台途中"
         return ""
 
+    def _map_watcher(self):
+        """取过图判定器，缺失时补建。
+
+        正常路径在 __init__ 里已经建好；这里再兜一层，防止“属性只在某个分支
+        初始化”的历史问题把主循环打成每帧 AttributeError（P0：一帧都跑不了）。
+        """
+        watcher = getattr(self, "map_watcher", None)
+        if watcher is None:
+            watcher = MapSwitchWatcher()
+            self.map_watcher = watcher
+        return watcher
+
     def _map_switch_step(self, wall, signature, img):
-        """每帧推进过图判定；稳定满足条件时才识图并热切。"""
+        """每帧推进过图判定；稳定满足条件时才识图并热切。
+
+        三种情况必须原样返回（等价于“没有这个功能”之前的运行行为）：
+          · 开关关闭；
+          · 没有拓扑候选（纯分层模式：没有拓扑目录 / 目录里没有合法拓扑），
+            此时没有任何可切换目标，连帧签名统计都不做；
+          · 判定器属性缺失（旧分支/测试用 __new__ 构造的实例）→ 惰性补建。
+        主循环每帧都调这里，任何异常都会让整轮挂机直接退出。
+        """
         if not cfg.MAP_AUTO_SWITCH_ENABLED:
-            return
-        event = self.map_watcher.update(
+            return None
+        manager = getattr(self, "topology_manager", None)
+        if manager is None or not manager.names:
+            return None
+        event = self._map_watcher().update(
             wall, signature, blocked=self._map_switch_block())
         if event.get("just_changed"):
             logger.info("🛰️ 检测到画面突变（帧差≥%.1f），等画面稳定 %.1fs 后识图",
@@ -783,19 +806,21 @@ class AutoMapleStory:
             logger.warning("🛰️ 过图后 %.0fs 画面仍未稳定，放弃本次自动识图",
                            float(cfg.MAP_CHANGE_SETTLE_MAX_SEC))
         if not event.get("trigger"):
-            return
+            return None
         logger.info("🛰️ 画面已稳定 %.1fs，开始识别当前地图",
                     float(event.get("stable_for", 0.0)))
         self._auto_recognize_map(wall, img)
+        return event
 
     def _auto_recognize_map(self, wall, img):
         """识别当前帧属于哪张图；命中才 load(name) 热切，未命中只告警。"""
-        if (wall - self._last_map_switch_at) < float(
+        if (wall - float(getattr(self, "_last_map_switch_at",
+                                 float("-inf")))) < float(
                 cfg.MAP_SWITCH_COOLDOWN_SEC):
             return False
         manager = self.topology_manager
         manager.scan_fingerprints()      # 采集中/新增指纹无需重启即可生效
-        result = manager.recognize(img, ocr=self.map_ocr)
+        result = manager.recognize(img, ocr=getattr(self, "map_ocr", None))
         self.map_recognition = result
         if not result.name:
             self._map_switch_note = (
@@ -830,19 +855,24 @@ class AutoMapleStory:
 
     def _map_hud_text(self):
         """预览/HUD 用的一行地图状态（来源/识别结果/候选分数）。"""
-        manager = self.topology_manager
-        if self.map_watcher.state != "idle":
-            return (f"map {manager.current or '-'} src={self.topology_source}"
-                    f" [mapchange {self.map_watcher.state}]")
-        rec = self.map_recognition
+        manager = getattr(self, "topology_manager", None)
+        if manager is None:
+            return "map none (manual)"
+        source = getattr(self, "topology_source", "manual")
+        state = self._map_watcher().state
+        if state != "idle":
+            return (f"map {manager.current or '-'} src={source}"
+                    f" [mapchange {state}]")
+        rec = getattr(self, "map_recognition", None) or MapRecognition()
         if rec.name:
-            return (f"map {manager.current or '-'} ({self.topology_source}) "
+            return (f"map {manager.current or '-'} ({source}) "
                     f"recognized={rec.name} {rec.score:.2f}")
-        base = (f"map {manager.current or '-'} ({self.topology_source}) "
+        base = (f"map {manager.current or '-'} ({source}) "
                 f"auto={'on' if cfg.MAP_AUTO_SWITCH_ENABLED else 'off'} "
                 f"fp={len(manager.fingerprints)}")
-        if self._map_switch_note:
-            return f"{base} | {self._map_switch_note}"
+        note = getattr(self, "_map_switch_note", "")
+        if note:
+            return f"{base} | {note}"
         return base
 
     def _override_target_text(self):
@@ -897,16 +927,17 @@ class AutoMapleStory:
                        if player is not None else "none"),
         }
         # 第八阶段：候选地图/分数/当前拓扑来源/是否在过图判定中
-        recognition = self.map_recognition
+        recognition = getattr(self, "map_recognition", None) or MapRecognition()
+        watcher = self._map_watcher()
         map_switch = {
             "enabled": bool(cfg.MAP_AUTO_SWITCH_ENABLED),
-            "state": self.map_watcher.state,
-            "changed": self.map_watcher.changed,
-            "stable_for": self.map_watcher.stable_for,
+            "state": watcher.state,
+            "changed": watcher.changed,
+            "stable_for": watcher.stable_for,
             "blocked": self._map_switch_block(),
             "name": recognition.name or self.topology_manager.current,
             "score": recognition.score,
-            "source": self.topology_source,
+            "source": getattr(self, "topology_source", "manual"),
             "candidates": list(recognition.candidates),
             "reason": recognition.reason,
             "fingerprints": len(self.topology_manager.fingerprints),
@@ -1143,7 +1174,7 @@ class AutoMapleStory:
                         self.anomaly.reset_baselines(wall)
                         # 接管期间画面可能已被外部操作改变（测谎传送/换图），
                         # 过图基准一起清掉，恢复后从当前帧重新判定，避免补触发。
-                        self.map_watcher.reset(None)
+                        self._map_watcher().reset(None)
                         self._override_release_done = False
                         self._pause_keys_released = False
                         self._last_fsm_state = ""
