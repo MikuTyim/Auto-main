@@ -295,6 +295,20 @@ POSE_SNAP_ENABLED = False        # True=允许按拓扑平台/绳梯做位置吸
 POSE_IMPULSE_ENABLED = False     # True=把短按方向的冲量并入速度估计
 POSE_VISION_ENABLED = False      # True=接 YOLO 相机位移弱观测（权重恒为 0）
 
+# 姿态估计接线（主循环定位输出）：用 4 状态匀速卡尔曼替换“5 帧中位数”。
+# 5 帧中位数在 10Hz 检出下最坏滞后约 0.3s（主循环 60fps 反复读同一个旧点）；
+# 开启后每帧用速度外推，把滞后压到一个检出周期（0.1s）以内。
+# 与上面 FSM 的 POSE_ESTIMATOR_ENABLED 互不重叠：这里只改 main 喂给 FSM 的
+# 位置 (x,y)，不改 band()；关闭时 update() 原样返回中位数，行为与改造前一致。
+POSE_FILTER_ENABLED = True        # 总开关；False=完全回退 5 帧中位数
+POSE_FILTER_Q = 8.0               # 过程噪声（px²/s³），越大越信观测
+POSE_FILTER_GATE_SIGMA = 3.0      # 新息门限；超限判离群，连续 4 帧后按观测重置
+POSE_FILTER_COAST_MAX_SEC = 0.5   # 无观测外推上限；超过即回退中位数
+POSE_FILTER_OBS_SIGMA = 1.5       # 单帧小地图点观测标准差（px），平滑强度
+POSE_FILTER_STOP_EPS_PX = 1.0     # 相邻两次检出位移≤该值且仍有速度 → 判真停
+POSE_FILTER_STOP_MIN_V = 5.0      # 急停判定用的最小估计速度（px/s）
+POSE_FILTER_JUMP_PX = 40.0        # 相邻两次检出位移≥该值 → 判瞬移/重生并重置
+
 # ----- 打不动拉黑（第三阶段）-----
 # 只对“确实显血”的目标生效：未显血用约定值 1.0，不代表真的没掉血。
 TARGET_NO_DAMAGE_SEC = 2.5      # 持续锁定超过该时长

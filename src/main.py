@@ -100,6 +100,7 @@ from .monitor import AnomalyMonitor, CrowdGuard, other_player_list
 from .monster_state import MonsterTracker
 from .override_bridge import OverrideBridge, build_source
 from .player_lost import PlayerLostTracker
+from .pose_bridge import PoseBridge
 from .run_logging import (
     elapsed_ms as event_elapsed, event as log_event, heartbeat,
     mark as event_mark, setup_logging, shutdown_logging,
@@ -218,6 +219,9 @@ class AutoMapleStory:
 
         # 第四阶段：小地图主角标记 → 平台层基准；标定/调试状态
         self.layer = LayerResolver()
+        # 姿态估计：把 5 帧中位数点换成“每帧预测”的 x/y；关闭时桥直接透传中位数
+        self.pose = PoseBridge(topology=self.fsm.topology,
+                               clock=time.perf_counter)
         self.layer_band = None
         self.layer_band_source = "screen"
         self.minimap_state = {}
@@ -608,6 +612,28 @@ class AutoMapleStory:
         self.ignored_players = 0
         return None
 
+    def _apply_pose_estimator(self, capture_ts):
+        """用 PoseEstimator 的 x/y 替换 5 帧中位数点，返回新的 minimap_state。
+
+        只改 point/valid 两个字段：FSM 仍然只拿到 (x,y)+valid，接口不变；
+        band() 仍走 LayerResolver，层 key 只由真实检出产生，预测值不参与换层。
+        detected_point 保留原始中位数，供标定/诊断对照。
+        """
+        mm = self.minimap_state or {}
+        point, valid = self.pose.update(
+            capture_ts,
+            median=mm.get("point"),
+            raw=mm.get("raw"),
+            fresh=bool(mm.get("fresh")),
+            lost=(self.player_lost.state == "lost"),
+        )
+        state = dict(mm)
+        state["detected_point"] = mm.get("point")
+        state["point"] = point
+        state["valid"] = bool(valid)
+        state["pose"] = self.pose.snapshot()
+        return state
+
     def _detect_player_retry(self, img, roi, conf):
         """丢失窗口内的局部重试：ROI 推理 + 低阈值（由 tracker 负责节流）。"""
         try:
@@ -985,8 +1011,14 @@ class AutoMapleStory:
         只调 fsm.reset_after_map_change 会留下旧的小地图检测态/层 key，
         换图后前 0.25s 仍按上一张图的层去选拓扑节点（P1）。
         """
-        return self.fsm.reset_after_map_change(
+        result = self.fsm.reset_after_map_change(
             wall, topology, resolver=getattr(self, "layer", None))
+        pose = getattr(self, "pose", None)
+        if pose is not None:
+            # 新图坐标系/拓扑都可能变：吸附用最新拓扑，滤波器清速度重新收敛
+            pose.estimator.topology = self.fsm.topology
+            pose.reset("map_change")
+        return result
 
     def _apply_topology(self, topo, message, source="manual", score=None):
         """热切拓扑的唯一入口：三个调用点必须共用这一套签名。
@@ -1641,6 +1673,10 @@ class AutoMapleStory:
 
                     # 2) 小地图黄点 → 当前层 key（优先 my，失效自动回退屏幕带号）
                     self.minimap_state = self.layer.update(img, wall)
+                    if self.pose.enabled:
+                        # 姿态估计：用每帧预测的 x/y 替换 5 帧中位数；
+                        # 时间基准是本次抓帧开始的单调时钟 now，不用帧序号。
+                        self.minimap_state = self._apply_pose_estimator(now)
                     feet_y = (player.bottom_center[1]
                               if player is not None else None)
                     self.layer_band, self.layer_band_source = self.layer.band(feet_y)

@@ -4,7 +4,7 @@
 
 覆盖：
   · file:// 离线加载，断言不发起任何非 file:// 请求（含控制后端轮询）；
-  · 287 张字段卡 / 36 个分组 / 6 个只读字段 / 36 个属性色卡；
+  · 295 张字段卡 / 36 个分组 / 6 个只读字段 / 36 个属性色卡；
   · 开关、数字、区间、区域、Buff 列表等控件；
   · 可编辑 / 已修改 / 启动时读取 / 需重启 / 有风险 / 只读筛选与搜索；
   · 默认值与当前值、单项/全部重置、越界校验禁止导出；
@@ -44,10 +44,12 @@ VIEWPORT = {"width": 1600, "height": 1000}
 # 可编辑 247→252、hot 196→201。
 # 第一步闭环新增 7 个键（步骤执行器/走廊修正 + 4 个 POSE_*），字段数 280→287、
 # 可编辑 252→259、hot 201→208（全部按调用时读取归类）。
-EXPECTED_FIELDS = 287
-EXPECTED_EDITABLE = 259
+# 主循环定位滤波新增 8 个 POSE_FILTER_* 键（开关/Q/门限/外推/平滑/急停两参数/
+# 瞬移阈值），字段数 287→295、可编辑 259→267、restart 74→82。
+EXPECTED_FIELDS = 295
+EXPECTED_EDITABLE = 267
 EXPECTED_HOT = 208
-EXPECTED_RESTART = 74
+EXPECTED_RESTART = 82
 
 
 def _safe_name(name: str, limit: int = 60) -> str:

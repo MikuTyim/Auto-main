@@ -79,6 +79,15 @@ _SPEC = {
     "MINIMAP_STATIC_UI_FRAMES": ("int", 2, 600),
     "MINIMAP_STATIC_UI_TOL_PX": ("float", 0.0, 50.0),
     "MINIMAP_UI_BLACKLIST_TTL_SEC": ("float", 0.0, 3600.0),
+    # 姿态估计接线（主循环定位输出）：开关用 "bool" 明确类型，数值键给校验范围。
+    "POSE_FILTER_ENABLED": ("bool",),
+    "POSE_FILTER_Q": ("float", 0.0, 100000.0),
+    "POSE_FILTER_GATE_SIGMA": ("float", 0.0, 10.0),
+    "POSE_FILTER_COAST_MAX_SEC": ("float", 0.0, 10.0),
+    "POSE_FILTER_OBS_SIGMA": ("float", 0.1, 50.0),
+    "POSE_FILTER_STOP_EPS_PX": ("float", 0.0, 50.0),
+    "POSE_FILTER_STOP_MIN_V": ("float", 0.0, 500.0),
+    "POSE_FILTER_JUMP_PX": ("float", 0.0, 500.0),
     "OVERRIDE_SOURCE": ("choice", ("none", "file", "http", "tcp",
                                    "shared", "pipeline")),
     "OVERRIDE_STALE_ACTION": ("choice", ("pause", "resume")),
@@ -234,6 +243,10 @@ def _check_value(key, value, default):
             if not isinstance(value, str) or value.lower() not in allowed:
                 return False, None, f"{key} 只能是 {allowed}，收到 {value!r}"
             return True, value.lower(), ""
+        if kind == "bool":
+            if not isinstance(value, bool):
+                return False, None, f"{key} 需要 true/false，收到 {value!r}"
+            return True, value, ""
         if kind == "int":
             if isinstance(value, bool) or not isinstance(value, int):
                 return False, None, f"{key} 需要整数，收到 {type(value).__name__}"

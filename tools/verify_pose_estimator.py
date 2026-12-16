@@ -11,7 +11,12 @@
   · enabled=False 时 snapshot 与直通观测逐字段一致；
   · band() 与 LayerResolver.band 同签名同语义（screen/minimap/auto 三种模式）；
   · vision=False 与 player=None 逐字段等价（YOLO 弱观测位置权重 0）；
-  · 源码无 numpy/cv2/拓扑/输入/FSM 依赖。
+  · 源码无 numpy/cv2/拓扑/输入/FSM 依赖；
+  · 定位滞后对比：合成匀速/急停/瞬移重生轨迹，比对 5 帧中位数与估计器的
+    滞后、超调、停稳检出帧数；断言急停不超调、重生 2 帧内收敛、lost 后
+    不残留速度、grace 内预测 / 超时回退、NaN 回退中位数并 WARNING；
+  · 接线与配置契约：main 已用抓帧单调时钟接入，POSE_FILTER_* 默认值
+    与 _SPEC 类型/范围校验生效。
 
 跑法：python -m tools.verify_pose_estimator
 """
@@ -21,15 +26,19 @@ from __future__ import annotations
 import ast
 import dataclasses
 import inspect
+import logging
 import math
 import os
 import sys
+from collections import deque
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 NUMPY_BEFORE = "numpy" in sys.modules
 
 from src import config as cfg  # noqa: E402
+from src.custom_config import _check_value  # noqa: E402
+from src.pose_bridge import PoseBridge  # noqa: E402
 from src.pose_estimator import (  # noqa: E402
     InputEvent, PoseEstimator, PoseObservation, PoseState,
 )
@@ -515,6 +524,331 @@ def check_static():
           ("numpy" in sys.modules) == NUMPY_BEFORE)
 
 
+# ── 12. 定位滞后：中位数 vs 估计器 ─────────────────────────────────
+class _LogCapture(logging.Handler):
+    def __init__(self):
+        super().__init__()
+        self.messages = []
+
+    def emit(self, record):
+        self.messages.append(record.getMessage())
+
+
+def _median_step(history, sample):
+    """与 MinimapTracker._median 同算法：deque(maxlen=平滑帧数) 取中位。"""
+    history.append(sample)
+    xs = sorted(p[0] for p in history)
+    ys = sorted(p[1] for p in history)
+    mid = len(xs) // 2
+    return (xs[mid], ys[mid])
+
+
+def _simulate_track(trajectory, *, use_estimator, duration, seed=0,
+                    lost_window=None, gap_after=None):
+    """60fps 主循环 + 10Hz 检出；返回 (rows, bridge)。
+
+    rows 每项 = (t, truth_x, out_x, out_vx, fresh, valid)
+    """
+    detect_dt = float(cfg.MINIMAP_INTERVAL_SEC)
+    bridge = PoseBridge(clock=lambda: 0.0) if use_estimator else None
+    history = deque(maxlen=max(1, int(cfg.MINIMAP_SMOOTH_FRAMES)))
+    rng = __import__("random").Random(seed)
+    held = None
+    next_det = 0.0
+    t = 0.0
+    rows = []
+    while t <= duration + 1e-9:
+        truth = float(trajectory(t))
+        fresh = t >= next_det - 1e-9
+        if gap_after is not None and t >= gap_after:
+            fresh = False
+        lost = bool(lost_window and lost_window[0] <= t < lost_window[1])
+        raw = None
+        if fresh:
+            raw = (truth + rng.uniform(-0.2, 0.2),
+                   40.0 + rng.uniform(-0.2, 0.2))
+            held = _median_step(history, raw)
+            next_det += detect_dt
+        if bridge is not None:
+            out, valid = bridge.update(
+                t, median=held, raw=raw, fresh=fresh, lost=lost)
+            vx = bridge.estimator.snapshot()["vx"]
+        else:
+            out, valid, vx = held, held is not None, 0.0
+        rows.append((t, truth, None if out is None else out[0], vx,
+                     fresh, valid))
+        t += 1.0 / 60.0
+    return rows, bridge
+
+
+def _steady_error(rows, lo, hi):
+    errs = [abs(out - truth) for (t, truth, out, _vx, _f, _ok) in rows
+            if lo <= t <= hi and out is not None]
+    if not errs:
+        return 0.0, 0.0
+    return sum(errs) / len(errs), max(errs)
+
+
+def _stop_metrics(rows, stop_at, tol=2.0, v_tol=2.0):
+    """返回 (可观测后超调 px, 停稳检出帧数, 单样本预测前冲 px)。
+
+    急停时刻本身没有观测：从 stop_at 到下一次检出之间只能按旧速度预测，
+    这段前冲 = 一个检出周期，是 10Hz 传感器的物理下限；真正要断言的是
+    “看到急停后不再继续超调”（统计第一个急停后检出及其之后）。
+    """
+    detect_after = [r for r in rows
+                    if r[0] > stop_at + 1e-9 and r[4] and r[2] is not None]
+    if not detect_after:
+        return 99.0, 99, 99.0
+    first_at = detect_after[0][0]
+    over = max(r[2] - r[1] for r in rows
+               if r[0] >= first_at - 1e-9 and r[2] is not None)
+    pre_over = max(r[2] - r[1] for r in rows
+                   if stop_at <= r[0] <= first_at and r[2] is not None)
+    for index, row in enumerate(detect_after, 1):
+        if abs(row[2] - row[1]) <= tol and abs(row[3]) <= v_tol:
+            return over, index, pre_over
+    return over, 99, pre_over
+
+
+def _teleport_error(rows, jump_at, frames=2):
+    detect_after = [r for r in rows
+                    if r[0] >= jump_at - 1e-9 and r[4] and r[2] is not None]
+    errs = [abs(r[2] - r[1]) for r in detect_after[:frames]]
+    return max(errs) if errs else 99.0
+
+
+def check_latency_vs_median():
+    print("\n[12] 定位滞后：5 帧中位数 vs 姿态估计器")
+    vx = 30.0
+    uniform = lambda t: 20.0 + vx * t
+    stop_at = 3.0
+    stopped = lambda t: 20.0 + vx * min(t, stop_at)
+
+    med_rows, _ = _simulate_track(uniform, use_estimator=False, duration=3.0)
+    est_rows, _ = _simulate_track(uniform, use_estimator=True, duration=3.0)
+    med_avg, med_max = _steady_error(med_rows, 1.0, 2.9)
+    est_avg, est_max = _steady_error(est_rows, 1.0, 2.9)
+    print(f"  匀速 {vx:.0f}px/s：中位数 滞后 均值={med_avg:.2f}px"
+          f"({med_avg / vx:.2f}s) 最大={med_max:.2f}px({med_max / vx:.2f}s)；"
+          f"估计器 均值={est_avg:.2f}px({est_avg / vx:.3f}s) "
+          f"最大={est_max:.2f}px({est_max / vx:.3f}s)")
+    check("估计器滞后 < 中位数的一半", est_avg < med_avg * 0.5,
+          f"{est_avg:.3f} vs {med_avg:.3f}")
+    check("估计器匀速滞后 < 0.02s", est_max / vx < 0.02,
+          f"{est_max / vx:.4f}s")
+    check("中位数滞后 >= 0.18s（问题可复现）", med_avg / vx >= 0.18,
+          f"{med_avg / vx:.3f}s")
+
+    med_stop, _ = _simulate_track(stopped, use_estimator=False,
+                                  duration=4.2)
+    est_stop, _ = _simulate_track(stopped, use_estimator=True,
+                                  duration=4.2)
+    med_over, med_settle, med_pre = _stop_metrics(med_stop, stop_at)
+    est_over, est_settle, est_pre = _stop_metrics(est_stop, stop_at)
+    print(f"  急停：中位数 超调={med_over:.2f}px 停稳={med_settle} 检出帧；"
+          f"估计器 超调={est_over:.2f}px 停稳={est_settle} 检出帧"
+          f"（单样本预测前冲={est_pre:.2f}px，10Hz 物理下限）")
+    check("急停不超调（观测到之后 ≤1px）", est_over <= 1.0,
+          f"{est_over:.3f}px")
+    check("急停前冲不超过一个检出周期", est_pre <= vx * 0.1 + 1.0,
+          f"{est_pre:.3f}px")
+    check("急停停稳 ≤2 个检出帧", est_settle <= 2, f"{est_settle} 帧")
+    check("急停停稳不慢于中位数", est_settle <= med_settle,
+          f"{est_settle} vs {med_settle}")
+
+    # 瞬移/重生：位置跳变 70px（超过 JUMP_PX），要求 2 个检出帧内收敛。
+    jump_at = 2.0
+    jump_x = 70.0
+    respawn = lambda t: 20.0 + vx * t + (jump_x if t >= jump_at else 0.0)
+    med_tp, _ = _simulate_track(respawn, use_estimator=False, duration=3.0)
+    est_tp, _ = _simulate_track(respawn, use_estimator=True,
+                                duration=3.0)
+    est_err = _teleport_error(est_tp, jump_at)
+    med_err = _teleport_error(med_tp, jump_at)
+    print(f"  瞬移重生：估计器 2 帧内最大误差={est_err:.2f}px；"
+          f"中位数={med_err:.2f}px")
+    check("重生后 2 个检出帧内收敛（≤2px）", est_err <= 2.0,
+          f"{est_err:.3f}px")
+    check("重生后估计器比中位数先收敛", est_err < med_err,
+          f"{est_err:.3f} vs {med_err:.3f}")
+    jump_rows = [r for r in est_tp
+                 if r[0] > jump_at + 1e-9 and r[4]]
+    check("重生重置后速度清零（不带着旧速度外推）",
+          bool(jump_rows) and abs(jump_rows[0][3]) <= 1.0,
+          str(jump_rows[0][3] if jump_rows else None))
+
+    # lost：判 lost 后必须清速度，且不再按旧速度外推。
+    lost_at = 2.0
+    lost_rows, lost_bridge = _simulate_track(
+        uniform, use_estimator=True, duration=2.8,
+        lost_window=(lost_at, 99.0))
+    snap = lost_bridge.estimator.snapshot()
+    print(f"  lost：vx={snap['vx']:.3f}px/s vy={snap['vy']:.3f}px/s "
+          f"valid={snap['valid']}")
+    check("lost 后速度清零", close(snap["vx"], 0.0) and close(snap["vy"], 0.0),
+          f"{snap['vx']},{snap['vy']}")
+    check("lost 后不按旧速度外推（内部位置冻结）",
+          close(snap["x"], 0.0) and close(snap["y"], 0.0),
+          f"{snap['x']},{snap['y']}")
+    tail = [r for r in lost_rows if r[0] >= lost_at + 0.3 and r[2] is not None]
+    med_lost_rows, _ = _simulate_track(uniform, use_estimator=False,
+                                       duration=2.8)
+    med_tail = {round(r[0], 6): r[2] for r in med_lost_rows
+                if r[0] >= lost_at + 0.3 and r[2] is not None}
+    same_as_median = all(
+        abs(r[2] - med_tail.get(round(r[0], 6), 1e9)) <= 1e-9 for r in tail)
+    check("lost 后输出回退中位数（不继续外推）",
+          bool(tail) and same_as_median,
+          str([round(r[2], 2) for r in tail[:4]]))
+
+    # grace：检出缺失但在 COAST_MAX 内用预测，超过回退中位数。
+    gap_at = 2.0
+    gap_rows, gap_bridge = _simulate_track(
+        uniform, use_estimator=True, duration=2.9, gap_after=gap_at)
+    in_grace = [r for r in gap_rows
+                if gap_at + 0.2 <= r[0] <= gap_at + 0.35]
+    after_coast = [r for r in gap_rows
+                   if r[0] >= gap_at + float(cfg.POSE_FILTER_COAST_MAX_SEC)
+                   + 0.1]
+    grace_err = max((abs(r[2] - r[1]) for r in in_grace if r[2] is not None),
+                    default=99.0)
+    print(f"  grace：0.2~0.35s 无检出最大误差={grace_err:.2f}px；"
+          f"超过外推上限 valid={after_coast[-1][5] if after_coast else None}")
+    check("grace 内按估计器预测（误差≤2px）",
+          bool(in_grace) and grace_err <= 2.0, f"{grace_err:.3f}px")
+    check("超过 coast 上限后估计器失效并回退中位数",
+          gap_bridge.estimator.snapshot()["valid"] is False,
+          str(gap_bridge.estimator.snapshot()["valid"]))
+    med_gap_rows, _ = _simulate_track(uniform, use_estimator=False,
+                                      duration=2.9, gap_after=gap_at)
+    med_gap = {round(r[0], 6): r[2] for r in med_gap_rows
+               if r[0] >= gap_at + float(cfg.POSE_FILTER_COAST_MAX_SEC)
+               + 0.1 and r[2] is not None}
+    back_to_median = all(
+        abs(r[2] - med_gap.get(round(r[0], 6), 1e9)) <= 1e-9
+        for r in after_coast if r[2] is not None)
+    check("超过 coast 上限后输出等于中位数", back_to_median,
+          str([round(r[2], 2) for r in after_coast[:3]]))
+    grace_v = max((abs(r[3]) for r in in_grace), default=0.0)
+    check("grace 窗口内速度仍在（外推有依据）", grace_v >= 5.0,
+          f"{grace_v:.2f}px/s")
+
+    # NaN/发散：回退中位数 + WARNING + 重置。
+    nan_bridge = PoseBridge(clock=lambda: 0.0)
+    for k in range(6):
+        nan_bridge.update(k * 0.1, median=(50.0, 40.0),
+                          raw=(50.0 + k, 40.0), fresh=True)
+    nan_bridge.estimator.correct = lambda obs: PoseState(
+        t=obs.t, x=float("nan"), y=float("nan"), vx=0.0, vy=0.0,
+        sx=1.0, sy=1.0, valid=True, coasting=False, age=0.0,
+        source="minimap", obs_count=1, band_key=None, snapped=False)
+    capture = _LogCapture()
+    logger = logging.getLogger("auto-maple")
+    old_level = logger.level
+    logger.addHandler(capture)
+    logger.setLevel(logging.WARNING)
+    try:
+        point, valid = nan_bridge.update(1.0, median=(12.0, 13.0),
+                                         raw=(99.0, 40.0), fresh=True)
+    finally:
+        logger.removeHandler(capture)
+        logger.setLevel(old_level)
+    print(f"  NaN：输出={point} 有效={valid} WARNING数="
+          f"{sum('姿态估计输出异常' in m for m in capture.messages)}")
+    check("NaN 时回退中位数", point == (12.0, 13.0) and valid is True,
+          f"{point},{valid}")
+    check("NaN 时打 WARNING", any("姿态估计输出异常" in m
+                                  for m in capture.messages),
+          str(capture.messages[:2]))
+    check("NaN 后估计器已重置",
+          nan_bridge.estimator.snapshot()["obs_count"] == 0,
+          str(nan_bridge.estimator.snapshot()["obs_count"]))
+
+    # 关闭态：原样返回中位数，且完全不动估计器。
+    off_bridge = PoseBridge(enabled=False, clock=lambda: 0.0)
+    before = off_bridge.estimator.snapshot()["obs_count"]
+    point, valid = off_bridge.update(1.0, median=(7.0, 8.0),
+                                     raw=(9.0, 9.0), fresh=True)
+    check("关闭态原样返回中位数",
+          point == (7.0, 8.0) and valid is True, f"{point},{valid}")
+    check("关闭态不调用估计器",
+          off_bridge.estimator.snapshot()["obs_count"] == before,
+          str(off_bridge.estimator.snapshot()["obs_count"]))
+
+
+# ── 13. 接线与配置契约 ──────────────────────────────────────────────
+def check_wiring_and_config():
+    print("\n[13] 接线与配置契约")
+    bridge_path = os.path.join(ROOT, "src", "pose_bridge.py")
+    with open(bridge_path, "r", encoding="utf-8") as fh:
+        source = fh.read()
+    tree = ast.parse(source)
+    imports = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                imports.add(alias.name.split(".")[0])
+        elif isinstance(node, ast.ImportFrom):
+            if node.level == 0 and node.module:
+                imports.add(node.module.split(".")[0])
+    forbidden = {"numpy", "cv2", "main", "minimap_tracker", "combat_fsm",
+                 "controller", "keyboard_backend", "topology_manager",
+                 "map_topology", "detector", "input"}
+    check("桥不 import 禁依赖", not (imports & forbidden),
+          str(sorted(imports & forbidden)))
+    check("桥只依赖 stdlib + config + pose_estimator",
+          imports <= {"__future__", "logging", "math", "time",
+                      "config", "pose_estimator"},
+          str(sorted(imports)))
+
+    main_path = os.path.join(ROOT, "src", "main.py")
+    with open(main_path, "r", encoding="utf-8") as fh:
+        main_source = fh.read()
+    check("main 已导入 PoseBridge",
+          "from .pose_bridge import PoseBridge" in main_source)
+    check("main 已用估计器替换中位数点",
+          "self._apply_pose_estimator(now)" in main_source)
+    check("时间基准用抓帧单调时钟",
+          "now = time.perf_counter()" in main_source
+          and "clock=time.perf_counter" in main_source)
+
+    defaults = {
+        "POSE_FILTER_ENABLED": True,
+        "POSE_FILTER_Q": 8.0,
+        "POSE_FILTER_GATE_SIGMA": 3.0,
+        "POSE_FILTER_COAST_MAX_SEC": 0.5,
+        "POSE_FILTER_OBS_SIGMA": 1.5,
+        "POSE_SNAP_ENABLED": False,
+        "POSE_FILTER_STOP_EPS_PX": 1.0,
+        "POSE_FILTER_STOP_MIN_V": 5.0,
+        "POSE_FILTER_JUMP_PX": 40.0,
+    }
+    check("配置默认值齐全且符合设计",
+          all(hasattr(cfg, k) and getattr(cfg, k) == v
+              for k, v in defaults.items()),
+          str({k: getattr(cfg, k, None) for k in defaults}))
+
+    ok, val, _ = _check_value("POSE_FILTER_ENABLED", False,
+                              cfg.POSE_FILTER_ENABLED)
+    check("开关接受 bool", ok and val is False)
+    ok, _, _ = _check_value("POSE_FILTER_ENABLED", "yes",
+                            cfg.POSE_FILTER_ENABLED)
+    check("开关拒绝非 bool", not ok)
+    ok, _, _ = _check_value("POSE_FILTER_Q", -1.0,
+                            cfg.POSE_FILTER_Q)
+    check("Q 拒绝越界负数", not ok)
+    ok, val, _ = _check_value("POSE_FILTER_Q", 1000.0,
+                              cfg.POSE_FILTER_Q)
+    check("Q 接受区间内数值", ok and close(val, 1000.0))
+    ok, _, _ = _check_value("POSE_FILTER_JUMP_PX", 501.0,
+                            cfg.POSE_FILTER_JUMP_PX)
+    check("瞬移阈值拒绝越界", not ok)
+    ok, _, _ = _check_value("POSE_FILTER_OBS_SIGMA", 0.0,
+                            cfg.POSE_FILTER_OBS_SIGMA)
+    check("观测 sigma 拒绝 0", not ok)
+
+
 def main():
     print("=" * 62)
     print("pose_estimator 离线自检（stdlib only）")
@@ -530,6 +864,8 @@ def main():
     check_band()
     check_vision()
     check_static()
+    check_latency_vs_median()
+    check_wiring_and_config()
     print("\n" + "=" * 62)
     # 与其余 verify_*.py 同格式：ci.yml 用 `通过 N，失败 M` 正则统计批次。
     print(f"通过 {PASS}，失败 {FAIL}")
