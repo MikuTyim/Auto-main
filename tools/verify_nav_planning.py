@@ -77,12 +77,12 @@ def _write_map(directory, name, data):
 
 def test_config_defaults():
     print("\n【1】新增配置键默认值（≤6 个，全部登记在拓扑分节内）")
-    check("NAV_EDGE_PENALTY_ENABLED 默认开",
-          cfg.NAV_EDGE_PENALTY_ENABLED is True, cfg.NAV_EDGE_PENALTY_ENABLED)
+    check("NAV_EDGE_PENALTY_ENABLED 默认关",
+          cfg.NAV_EDGE_PENALTY_ENABLED is False, cfg.NAV_EDGE_PENALTY_ENABLED)
     check("NAV_EDGE_PENALTY_CAP 默认 7",
           int(cfg.NAV_EDGE_PENALTY_CAP) == 7, cfg.NAV_EDGE_PENALTY_CAP)
-    check("NAV_STATE_ENABLED 默认开",
-          cfg.NAV_STATE_ENABLED is True, cfg.NAV_STATE_ENABLED)
+    check("NAV_STATE_ENABLED 默认关",
+          cfg.NAV_STATE_ENABLED is False, cfg.NAV_STATE_ENABLED)
     check("NAV_STATE_FILENAME 默认 nav_state.json",
           cfg.NAV_STATE_FILENAME == "nav_state.json", cfg.NAV_STATE_FILENAME)
     check("NAV_STATE_RELOAD_SEC 默认 1.0",
@@ -209,14 +209,19 @@ def test_dijkstra_cost():
         next(e for e in topo.edges if e.to_id == 3)) == 1.0)
 
     topo.penalize_step(direct[0])
-    check("惩罚 1 时直连代价 2，仍可胜出（绕行也是 2）",
-          len(topo.plan(1, 3)) == 1, topo.plan(1, 3))
-    topo.penalize_step(direct[0])
-    check("惩罚 3 时直连代价 4 > 绕行 2，改走两段",
-          _route(topo, 1, 3) == [("ladder", 1, 2), ("jump", 2, 3)],
-          _route(topo, 1, 3))
-
     old = cfg.NAV_EDGE_PENALTY_ENABLED
+    cfg.NAV_EDGE_PENALTY_ENABLED = True
+    try:
+        direct2 = topo.plan(1, 3)
+        check("惩罚 1 时直连代价 2，仍可胜出（绕行也是 2）",
+              len(direct2) == 1, direct2)
+        topo.penalize_step(direct[0])
+        check("惩罚 3 时直连代价 4 > 绕行 2，改走两段",
+              _route(topo, 1, 3) == [("ladder", 1, 2), ("jump", 2, 3)],
+              _route(topo, 1, 3))
+    finally:
+        cfg.NAV_EDGE_PENALTY_ENABLED = old
+
     cfg.NAV_EDGE_PENALTY_ENABLED = False
     try:
         check("关闭惩罚开关后回到直连",
@@ -308,6 +313,16 @@ def test_disabled_edges():
 
 
 def test_sidecar(directory):
+    """sidecar 默认关闭：自检里显式开启后再验读写/热重载。"""
+    old_enabled = cfg.NAV_STATE_ENABLED
+    cfg.NAV_STATE_ENABLED = True
+    try:
+        _test_sidecar(directory)
+    finally:
+        cfg.NAV_STATE_ENABLED = old_enabled
+
+
+def _test_sidecar(directory):
     print("\n【7】sidecar：同目录 nav_state.json / 原子写 / 容错 / 热重载")
     data = {"platforms": _platforms(), "edges": [
         {"from": 1, "to": 2, "type": "ladder", "x": 640},
