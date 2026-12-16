@@ -81,7 +81,9 @@ from .detector import FrameDetections, YoloDetector
 from .hp_bar_detector import MonsterHPBarDetector, monster_hp_roi
 from .keyboard_backend import precheck_input
 from .custom_config import apply_custom_config, report_text
-from .diagnose import build_diagnose_lines
+from .diagnose import (
+    build_diagnose_lines, minimap_log_text, player_detect_text,
+)
 from .line_switch import ChannelAction
 from .minimap_tracker import LayerResolver
 from .monitor import AnomalyMonitor, CrowdGuard
@@ -177,11 +179,13 @@ class AutoMapleStory:
         self.monster_targets = []
         self._hp_samples = []
 
-        # 第四阶段：小地图黄点 → 平台层基准；标定/调试状态
+        # 第四阶段：小地图主角标记 → 平台层基准；标定/调试状态
         self.layer = LayerResolver()
         self.layer_band = None
         self.layer_band_source = "screen"
         self.minimap_state = {}
+        # P0-2：本帧选点结果 ok/drop/conf/none（见 _update_player）
+        self.player_pick = "none"
         self._last_debug_save = time.perf_counter()
         self._last_calib_log = 0.0
         self._last_fsm_state = ""
@@ -248,10 +252,10 @@ class AutoMapleStory:
                     self.window_hwnd, rect.get("width"), rect.get("height"))
         logger.info("📌 q 退出 | F12 全局停止 | s 截图 | 输入后端=%s | 推理间隔=%.0fms",
                     self.controller.backend, INFERENCE_INTERVAL * 1000)
-        logger.info("🧭 分层基准=%s | 小地图=%s ROI=%s | 调试HUD=%s 存图间隔=%.1fs",
+        logger.info("🧭 分层基准=%s | 小地图=%s ROI=%s 内缩=%s | 调试HUD=%s 存图间隔=%.1fs",
                     cfg.PLATFORM_LAYER_SOURCE,
                     "启用" if cfg.MINIMAP_ENABLED else "关闭",
-                    cfg.MINIMAP_ROI, cfg.DEBUG_HUD,
+                    cfg.MINIMAP_ROI, cfg.MINIMAP_ROI_INSET, cfg.DEBUG_HUD,
                     float(cfg.DEBUG_SAVE_INTERVAL_SEC))
         if self.dry_run:
             logger.warning("🧪 dry-run：空输入驱动，只截图/推理/决策，不发送真实按键")
@@ -380,9 +384,22 @@ class AutoMapleStory:
             self.last_player_seen = now
             self.player_pos = p.center
             self.ignored_players = max(0, len(dets.players) - 1)
+            self.player_pick = "ok"
             return p
 
+        # P0-2：没选中时分三级，日志才能一眼判断是召回、置信度还是选点问题
+        kept = len(getattr(dets, "players", ()) or ())
+        raw = int(getattr(dets, "player_raw", kept) or 0)
+        if kept > 0:
+            self.player_pick = "drop"       # 有框，但被 select_player 丢掉
+        elif raw > 0:
+            self.player_pick = "conf"       # 有框，但被 PLAYER_CONF_THRESHOLD 过滤
+        else:
+            self.player_pick = "none"       # 本帧压根没有 Player 框（召回问题）
+
         if last is not None and (now - self.last_player_seen) <= float(PLAYER_GRACE_SEC):
+            # 本帧没有可用的框，沿用上一帧位置（选点结果单独标记，别误读成 ok）
+            self.player_pick = "carry"
             self.player_pos = last.center
             return last
 
@@ -435,8 +452,8 @@ class AutoMapleStory:
                  if getattr(m, "has_hp_bar", False))
         logger.info(
             "[标定] 帧差=%s(阈值%.2f) HP=%.3f/MP=%.3f(%s) | "
-            "小地图=%s %s 层=%s(%s) | 路人=%s 状态=%s 平台怪=%d 显血怪=%d | "
-            "本帧目标=%d",
+            "小地图=%s %s 层=%s(%s) %s | "
+            "路人=%s 状态=%s 平台怪=%d 显血怪=%d | 本帧目标=%d",
             "n/a" if diff is None else f"{diff:.2f}",
             float(cfg.SCREEN_DIFF_THRESHOLD),
             self.hp_percent, self.mp_percent,
@@ -444,6 +461,7 @@ class AutoMapleStory:
             map_state,
             f"({point[0]:.0f},{point[1]:.0f})" if point else "none",
             self.layer_band, self.layer_band_source,
+            minimap_log_text(minimap),
             self.crowd_guard.status_text(), self.fsm.state,
             self.fsm.platform_alive, hb, len(self.monster_targets))
 
@@ -548,7 +566,9 @@ class AutoMapleStory:
 
         cv2.putText(annotated,
                     f"FPS {self.fps:.1f} | infer {self.last_inference_ms:.1f}ms | "
-                    f"det {len(dets.detections)} (players {len(dets.players)} / mobs {len(dets.monsters)})",
+                    f"det {len(dets.detections)} "
+                    f"({player_detect_text(dets, self.player_pick)}) | "
+                    f"mobs {len(dets.monsters)}",
                     (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 0), 2)
         cv2.putText(annotated, f"Action: {action_text}",
                     (10, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
@@ -744,7 +764,10 @@ class AutoMapleStory:
             state += " stale"
         mm_tag = (f"({point[0]:.0f},{point[1]:.0f})"
                   if point is not None else "")
-        cv2.putText(annotated, f"minimap {state} {mm_tag}",
+        age = minimap.get("age")
+        cv2.putText(annotated,
+                    f"minimap {state} {mm_tag} fresh={int(bool(minimap.get('fresh')))}"
+                    f" age={'n/a' if age is None else f'{float(age):.1f}s'}",
                     (10, h - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.42,
                     (0, 255, 255), 1)
         if self.recorder is not None:
@@ -1080,10 +1103,12 @@ class AutoMapleStory:
                               if target is not None and dist is not None
                               else (target.name if target is not None else "None"))
                         logger.info("[状态] fps=%.1f 推理=%.1fms 帧=%d 玩家=%s "
-                                    "目标=%s 路人=%d 状态=%s 周边怪=%d 平台怪=%d "
+                                    "%s 目标=%s 路人=%d 状态=%s 周边怪=%d 平台怪=%d "
                                     "保护=%s 异常=%s 操作=%s",
                                     self.fps, self.last_inference_ms,
-                                    self.frame_count, pl, tg,
+                                    self.frame_count, pl,
+                                    player_detect_text(dets, self.player_pick),
+                                    tg,
                                     self.ignored_players, self.fsm.state,
                                     self.fsm.nearby_count,
                                     self.fsm.platform_alive,

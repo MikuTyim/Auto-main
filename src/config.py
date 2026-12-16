@@ -207,23 +207,36 @@ PLATFORM_STEADY_DELTA_PX = 6    # 玩家脚底每帧位移小于该值才算“�
 PLATFORM_AIRBORNE_SETTLE_SEC = 0.6  # 跳跃后需等待的稳定时间
 PLATFORM_LADDER_SETTLE_SEC = 0.8    # 抓梯后禁止切台的时间
 
-# ----- 小地图黄点与分层基准（第四阶段）-----
+# ----- 小地图主角标记与分层基准（第四阶段）-----
 # 屏幕绝对 Y 会随镜头滚屏漂移、爬梯时变化不明显；小地图是固定 UI，
-# 主角黄点的 my 更适合做“角色在第几层”的稳定基准。
+# 主角标记的 my 更适合做“角色在第几层”的稳定基准。
 MINIMAP_ENABLED = True
-# 小地图在游戏画面里的相对位置 (x, y, w, h)，0~1；默认左上角 22%x26%，需真机标定
-MINIMAP_ROI = (0.0, 0.0, 0.22, 0.26)
-# 主角黄点 HSV 区间（OpenCV H:0~179）；默认亮黄色，需真机标定
-MINIMAP_SELF_HSV_LOW = (18, 120, 150)
-MINIMAP_SELF_HSV_HIGH = (38, 255, 255)
+# 小地图面板外框 (x, y, w, h)，相对整帧 0~1；按 1366×768 真机截图：
+# 面板约占 x 4..150 / y 2..190，需真机标定
+MINIMAP_ROI = (0.003, 0.003, 0.108, 0.245)
+# 外框内缩 (左, 上, 右, 下)，相对外框自身宽高，分辨率无关。
+# 上方 0.32 用来剥掉标题栏：标题栏里的「★新地图」橙色徽标（约 102..122, 6..17）
+# 和地图名文字都是高饱和色，不内缩就会被当成角色点（P0-3 误检根因）。
+MINIMAP_ROI_INSET = (0.03, 0.32, 0.03, 0.02)
+# 主角标记 HSV 区间（OpenCV H:0~179），主区间 + 环绕区间取并集，需真机标定。
+# 注意：真机截图里主角标记是红色小方点；ROI 内的高饱和黄色全部来自标题栏文字
+# 与地形贴图，用黄色区间会稳定锁在 UI 上（六帧恒为同一个点）。
+MINIMAP_SELF_HSV_LOW = (0, 170, 170)
+MINIMAP_SELF_HSV_HIGH = (8, 255, 255)
+MINIMAP_SELF_HSV_LOW2 = (172, 170, 170)   # 红色在 H 两端环绕的另一半
+MINIMAP_SELF_HSV_HIGH2 = (179, 255, 255)
 MINIMAP_MIN_AREA = 4            # 连通域最小面积（像素），滤掉噪点
-MINIMAP_MAX_AREA = 600          # 连通域最大面积，滤掉大片黄色地形
-MINIMAP_SMOOTH_FRAMES = 5       # 黄点位置中位数平滑帧数
+MINIMAP_MAX_AREA = 600          # 连通域最大面积，滤掉大片地形色块
+MINIMAP_SMOOTH_FRAMES = 5       # 标记位置中位数平滑帧数
 MINIMAP_LOST_TOLERANCE_SEC = 1.0  # 短暂丢失沿用最后位置的时长；超过才判定失效回退屏幕 Y
-MINIMAP_MATCH_RADIUS = 60       # 多黄点时优先选离上一帧最近的点（ROI 内像素）
+MINIMAP_MATCH_RADIUS = 20       # 多候选时优先选离上一帧最近的点（ROI 内像素）
+MINIMAP_PREFER_TTL_SEC = 0.5    # “就近优先”只看 0.5s 内的上一帧位置，过期按面积选
+MINIMAP_STATIC_UI_FRAMES = 8    # 连续 K 帧几乎不动的候选点判为 UI 并拉黑
+MINIMAP_STATIC_UI_TOL_PX = 2.0  # 判定“不动”的位置容差（ROI 内像素）
+MINIMAP_UI_BLACKLIST_TTL_SEC = 20.0  # UI 拉黑有效期；过期后允许重新识别（角色站桩用）
 MINIMAP_LAYER_BAND_PX = 3.0     # 小地图 my 每多少像素算一层；需真机标定
 MINIMAP_LAYER_KEY_OFFSET = 1000  # 小地图层 key 偏移，避免和屏幕带号（0~几十）撞车
-MINIMAP_INTERVAL_SEC = 0.1      # 黄点检测节流（秒），10Hz 足够跟层
+MINIMAP_INTERVAL_SEC = 0.1      # 标记检测节流（秒），10Hz 足够跟层
 # auto=小地图可用就用、无效自动回退屏幕；screen=强制屏幕 Y；minimap=优先小地图
 PLATFORM_LAYER_SOURCE = "auto"
 

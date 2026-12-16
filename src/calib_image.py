@@ -150,7 +150,8 @@ def calib_image(image_path, box=None, out_dir=None):
                 f"point={minimap.get('point')} err={minimap.get('error') or '-'}")
     hp_text = (f"hp valid={hp.get('valid')} bar={hp.get('has_hp_bar')} "
                f"ratio={hp.get('hp_ratio')} err={hp.get('error') or '-'}")
-    roi_text = (f"MINIMAP_ROI={cfg.MINIMAP_ROI} HSV={cfg.MINIMAP_SELF_HSV_LOW}"
+    roi_text = (f"MINIMAP_ROI={cfg.MINIMAP_ROI} inset={cfg.MINIMAP_ROI_INSET}"
+                f" HSV={cfg.MINIMAP_SELF_HSV_LOW}"
                 f"~{cfg.MINIMAP_SELF_HSV_HIGH}")
     hp_cfg = (f"MONSTER_HP off={cfg.MONSTER_HP_OFFSET_Y} h={cfg.MONSTER_HP_HEIGHT}"
               f" ex={cfg.MONSTER_HP_EXPAND_X}")
