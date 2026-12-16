@@ -704,6 +704,20 @@ FIELDS.update({
         "标记检测节流", "标记检测节流（秒），10Hz 足够跟层。",
         "_SPEC 未登记；与主循环帧率相关，代码不做范围校验。",
         step=0.01, unit="秒"),
+    # P0-5 新增：层基准信任窗口 + 画布存在性校验三阈值（_SPEC 有校验上限，
+    # UI 一律收窄成真子集，不取等覆盖）。
+    "MINIMAP_TRUST_AGE_SEC": S(
+        "层基准信任窗口", "距最近一次真实检出不超过该时长就继续用小地图层；须大于检测节流，否则层基准每帧翻转。",
+        min=0, max=5, step=0.05, unit="秒"),
+    "MINIMAP_CANVAS_MIN_MEAN": S(
+        "画布平均亮度下限", "小地图 ROI 平均灰度低于该值判画布不存在（no_canvas）；0=关闭该判据。",
+        min=0, max=128, step=1),
+    "MINIMAP_CANVAS_DARK_RATIO": S(
+        "画布暗像素占比下限", "灰度低于暗像素阈值（MINIMAP_CANVAS_DARK_LEVEL）的像素占比低于该值判画布不存在；0=关闭该判据。",
+        min=0, max=0.5, step=0.01),
+    "MINIMAP_CANVAS_DARK_LEVEL": S(
+        "暗像素灰度阈值", "灰度低于该值的像素算「暗像素」，参与画布暗像素占比统计。",
+        min=0, max=128, step=1),
     "PLATFORM_LAYER_SOURCE": S("层基准来源", "auto=小地图可用就用、无效回退屏幕；screen=强制屏幕 Y；minimap=优先小地图。",
                                control="select", options=["auto", "screen", "minimap"]),
 
