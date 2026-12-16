@@ -4,9 +4,9 @@
 
 覆盖：
   · file:// 离线加载，断言不发起任何非 file:// 请求（含控制后端轮询）；
-  · 86 张字段卡 / 15 个分组 / 6 个只读字段 / 15 个属性色卡；
+  · 265 张字段卡 / 36 个分组 / 6 个只读字段 / 36 个属性色卡；
   · 开关、数字、区间、区域、Buff 列表等控件；
-  · 可编辑 / 已修改 / 运行时生效 / 需重启 / 有风险 / 只读筛选与搜索；
+  · 可编辑 / 已修改 / 启动时读取 / 需重启 / 有风险 / 只读筛选与搜索；
   · 默认值与当前值、单项/全部重置、越界校验禁止导出；
   · YAML 片段与逐项 Diff、localStorage 草稿恢复；
   · 底部状态栏的字段数、可编辑数、已改动、校验错误、导出可用性同步。
@@ -192,12 +192,12 @@ def run(args) -> int:
 
                 # ── 结构与离线 ─────────────────────────────────────
                 fields = page.locator(".field").count()
-                checker.check("渲染 86 个字段卡片", fields == 86, fields, 86)
+                checker.check("渲染 265 个字段卡片", fields == 265, fields, 265)
 
                 groups = page.locator(".group").count()
                 navs = page.locator("[data-nav]").count()
-                checker.check("15 个分组与导航", groups == 15 and navs == 15,
-                              f"group={groups} nav={navs}", "group=15 nav=15")
+                checker.check("36 个分组与导航", groups == 36 and navs == 36,
+                              f"group={groups} nav={navs}", "group=36 nav=36")
 
                 locked = page.locator(".badge.lock").count()
                 checker.check("6 个只读字段带锁标记", locked == 6, locked, 6)
@@ -209,8 +209,8 @@ def run(args) -> int:
                 type_tags = page.locator(".navItem .typeTag").count()
                 type_kinds = page.evaluate(
                     "new Set([...document.querySelectorAll('.navItem .typeTag')].map(e=>e.textContent)).size")
-                checker.check("15 个分组都有属性色卡", type_tags == 15 and type_kinds >= 14,
-                              f"tags={type_tags} kinds={type_kinds}", "tags=15 kinds>=14")
+                checker.check("36 个分组都有属性色卡", type_tags == 36 and type_kinds >= 14,
+                              f"tags={type_tags} kinds={type_kinds}", "tags=36 kinds>=14")
 
                 chrome = page.evaluate(
                     "!!(document.querySelector('.app-window') && document.querySelector('.topbar') "
@@ -234,10 +234,10 @@ def run(args) -> int:
                 sb_export = page.locator("#sbExport").inner_text().strip()
                 checker.check(
                     "状态栏初始汇总正确",
-                    (sb_total, sb_editable, sb_modified, sb_errors) == ("86", "80", "0", "0")
+                    (sb_total, sb_editable, sb_modified, sb_errors) == ("265", "241", "0", "0")
                     and "可用" in sb_export,
                     f"{sb_total}/{sb_editable}/{sb_modified}/{sb_errors}/{sb_export}",
-                    "86/80/0/0/可用",
+                    "265/241/0/0/可用",
                 )
 
                 box = page.locator(".statusbar").bounding_box()
@@ -384,10 +384,10 @@ def run(args) -> int:
                 page.click('[data-chip="risk"]')
                 risk_shown = page.locator(".field").count()
                 page.click('[data-chip="all"]')
-                checker.check("可编辑筛选 80 项", editable_shown == 80, editable_shown, 80)
+                checker.check("可编辑筛选 241 项", editable_shown == 241, editable_shown, 241)
                 checker.check("只读筛选 6 项", locked_shown == 6, locked_shown, 6)
-                checker.check("运行时生效筛选 29 项", hot_shown == 29, hot_shown, 29)
-                checker.check("需重启筛选 56 项", restart_shown == 56, restart_shown, 56)
+                checker.check("启动时读取筛选 182 项", hot_shown == 182, hot_shown, 182)
+                checker.check("需重启筛选 79 项", restart_shown == 79, restart_shown, 79)
                 checker.check("有风险筛选大于 0 项", risk_shown > 0, risk_shown, ">0")
 
                 # ── 导出弹窗 / Diff ─────────────────────────────────

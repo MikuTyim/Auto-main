@@ -3,14 +3,19 @@
 
 不修改任何运行时 Python 代码，只做静态解析：
   · 字段名 / 类型 / 默认值 / 所属分组 / 行号：AST 解析 src/config.py；
-  · 生效方式：扫描 src/*.py 里 `from .config import X`（导入时绑定，需重启）
-    与 `cfg.X`（每次调用读取，可热更新）两种引用方式；
+  · 生效方式：扫描 src/*.py 里 `from .config import X`（导入时绑定）
+    与 `cfg.X` / getattr(cfg, ...)（调用时读取）两种引用方式；仓库没有
+    热重载入口，两种都按「启动时读取，需重启」展示；
   · 键位下拉选项：解析 keyboard_backend._SCAN_CODES 的键集合；
   · 中文名称/说明/范围/单位/风险：本文件的语义表（不包含默认值，
     默认值一律来自 AST，避免手抄漂移）。
 
 用法：
-    python tools/gen_config_webui.py
+    python tools/gen_config_webui.py             # 不写 generatedAt，便于验收比对
+    python tools/gen_config_webui.py --stamp     # 显式写入生成时间
+
+语义表没登记的键不再让生成器退出，而是降级成 auto 语义（label=键名、
+控件按默认值类型推断、范围留空、risk=unknown、rangeNote=未登记，待补）。
 
 输出：
     webui/config_schema.json   机器可读字段清单
@@ -19,6 +24,7 @@
 
 from __future__ import annotations
 
+import argparse
 import ast
 import io
 import json
@@ -35,43 +41,91 @@ TEMPLATE_PATH = ROOT / "webui" / "panel_template.html"
 OUT_HTML = ROOT / "webui" / "config_panel.html"
 OUT_JSON = ROOT / "webui" / "config_schema.json"
 
+# 分节标题：`# ----- 标题 -----` 与 `# ===== 标题 =====` 两种写法都算。
+# 当前 config.py 里两种混用，只认 `-----` 会把「离线标定」后面的 52 个键
+# 全吞进同一组。
+SECTION_RE = re.compile(
+    r"^#\s*(?:-{3,}|={3,})\s*(.+?)\s*(?:-{3,}|={3,})\s*$")
+
 INIT_FUNCS = {"init", "__init__", "_setup_logging", "main"}
 
 # ── 分组展示信息（键 = config.py 里的分节标题原文）─────────────────────
 # 每组的属性只用于图鉴色卡，不影响任何字段语义。
+# 36 个非空分节：键与 src/config.py 的标题原文完全一致（`-----` 与 `=====` 都算）。
+# 解析器不认识的标题会退化成“未登记分组”，这里必须逐条列全，验收会核对数量。
 GROUPS = [
     ("YOLO 模型配置", "识别模型", "model",
      "模型文件、置信度、推理尺寸与设备；决定「看见什么」。", "electric"),
     ("YOLO 类别", "类别映射", "model",
      "与 best.pt 的类名/类别 ID 绑定，只读保护，不参与导出。", "psychic"),
-    ("输入后端", "输入后端", "backend",
-     "Interception 驱动注入或 SendInput 回退；启动时创建，改后需重启。", "steel"),
-    ("游戏键位", "游戏键位", "keys",
-     "移动、跳跃、攻击、喝药等按键名；支持键盘后端已收录的键名。", "fighting"),
+    ("动作键位 / 冷却 / 时序（第五阶段统一收拢）", "动作键位与时序", "keys",
+     "移动/跳跃/攻击/喝药/拾取/抓梯/下跳的键位与冷却；键位必须按国服设置对表。", "fighting"),
     ("战斗/移动", "战斗与移动", "combat",
      "攻击/停止半径、同层判断、目标迟滞、跳跃接近与攻击节奏。", "fire"),
-    ("群攻 / 单攻", "群攻与单攻", "groupatk",
-     "按周边怪数切换群攻键；半径按角色中心统计。", "dragon"),
-    ("Buff 技能", "Buff 技能", "buff",
-     "Buff 键位与冷却表；同一帧最多补一个，避免互相顶掉。", "fairy"),
-    ("拾取", "拾取", "pickup",
-     "拾取键、拾取间隔与「不打断攻击」的间隙条件。", "ground"),
     ("拟人化（按键保持 / 攻击跳跃冷却抖动）", "拟人化", "humanize",
      "按键保持时长、冷却随机抖动与分布，降低机械感。", "normal"),
     ("无怪巡逻", "巡逻与爬梯", "patrol",
      "视野无怪时左右巡逻，并按概率走向梯子尝试换层。", "grass"),
     ("同目标超时 / 卡死脱困", "脱困与黑名单", "escape",
      "同一目标打太久或想走走不动时临时拉黑并跳跃脱困。", "ghost"),
-    ("安全下跳（ALLOW_BELOW_LAYER_TARGET=True 时生效）", "安全下跳", "downjump",
-     "「按住下 → 点跳 → 保持 → 松开」的时序、冷却与超时退避。", "flying"),
+    ("路人/抢图保护（第二阶段）", "路人保护", "crowd",
+     "检测到其他玩家时暂停/避让/响铃；默认开启，动作可配。", "steel"),
+    ("异常监控（第二阶段）", "异常监控", "anomaly",
+     "画面卡住、截图失败、推理异常、血蓝读数无效时的告警与停机。", "poison"),
+    ("输入后端（第二阶段 + main 的 Interception 后端）", "输入后端", "backend",
+     "Interception 驱动注入或 SendInput 回退；启动时创建，改后需重启。", "steel"),
+    ("怪物血条 CV 检测（第三阶段）", "怪物血条", "monster_hp",
+     "对怪物框做局部 ROI 的血条检测；HSV 与偏移需真机标定。", "water"),
+    ("平台/满怪换台（第三阶段）", "满怪换台", "mobswitch",
+     "本平台活怪过多时换台；平台用屏幕空间平台带近似。", "ground"),
+    ("小地图主角标记与分层基准（第四阶段）", "小地图与分层", "minimap",
+     "小地图黄点定位与层基准；ROI/HSV 需真机标定。", "ice"),
+    ("打不动拉黑（第三阶段）", "打不动拉黑", "nodamage",
+     "锁定后长时间不掉血就临时拉黑，避免卡在无敌/高防目标。", "ghost"),
+    ("Buff/拾取门控（第五阶段）", "Buff/拾取门控", "gate",
+     "只有踩稳平台且不在爬梯/换台/暂停时才补 Buff 与拾取。", "fairy"),
+    ("平台拓扑与换台路径（第五阶段）", "平台拓扑", "topology",
+     "内联拓扑或 JSON 路径；拓扑字段见 src/map_topology.py。", "dragon"),
+    ("卡死看门狗（第五阶段）", "卡死看门狗", "watchdog",
+     "小地图黄点长时间无位移或爬梯连续失败时脱困/暂停。", "fighting"),
+    ("离线标定（第五阶段）", "离线标定", "calib",
+     "没有真实怪物框时，用画面中心相对区域做离线标定示意。", "normal"),
+    ("外部高优接管（第六阶段）", "外部接管", "override",
+     "测谎/人工接管时立即抬键冻结挂机；来源可切换。", "psychic"),
+    ("半自动拓扑录制（第六阶段）", "拓扑录制", "record",
+     "按 F2 录制下跳点，退出时导出；下跳宽度可调。", "ground"),
+    ("拟人化抖动（第六阶段）", "拟人化抖动", "humanize",
+     "对称比例抖动、前摇与巡逻折返停顿；0=关闭。", "normal"),
+    ("换层后的落地缓冲（第六阶段）", "落地缓冲", "patrol",
+     "爬梯换层完成后先站稳再攻击，避免落地瞬间误判。", "grass"),
+    ("抢图升级（第六阶段）", "抢图升级", "crowd",
+     "抢图持续或连续触发达到阈值后升级告警/停机。", "steel"),
+    ("换线 / 回城（第七阶段）", "换线与回城", "channel",
+     "默认关闭的安全动作序列；键位为空会中止整条序列。", "dragon"),
+    ("外置配置 / 多图拓扑（第七阶段）", "外置配置与多图", "custom",
+     "config_custom.yaml 与多图拓扑目录；严格模式可拒绝启动。", "ice"),
+    ("真机联调诊断（第七阶段）", "联调诊断", "diagnose",
+     "--diagnose 日志刷新间隔等联调参数。", "poison"),
+    ("过图自动识图与热切拓扑（第八阶段）", "过图识图", "autoswitch",
+     "过图后用小地图指纹匹配并热切拓扑；阈值需真机标定。", "psychic"),
     ("玩家本体识别/跟踪", "本体识别", "player",
      "多个 Player 中用画面锚点 + 上一帧位置选出「我」。", "water"),
+    ("玩家丢失状态机（P0-1）", "玩家丢失", "playerlost",
+     "漏检沿用、低阈值局部重试、判 lost 后抬键暂停。", "flying"),
     ("推理/显示", "推理与显示", "runtime",
      "推理间隔、主循环帧率、调试输出、预览窗与日志。", "ice"),
+    ("调试 HUD / 实机标定（第四阶段）", "调试 HUD", "debughud",
+     "预览窗绘制 ROI/HP/平台/小地图点，以及调试图保存。", "normal"),
     ("HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）", "血蓝条与补药", "potion",
      "血/蓝条 ROI、缩放基准、补药阈值、冷却与无效读数保护。", "poison"),
-    ("启动前自检（实机灰度前加固）", "启动自检", "runtime",
-     "启动前的模型/窗口/DPI/按键后端/依赖自检，以及是否把告警升级为拒绝启动。", "normal"),
+    ("1) 职业位移赶路技（二段跳/瞬移）", "位移赶路技", "dash",
+     "二段跳/瞬移赶路；默认关闭，开启前必须真机核对键位。", "flying"),
+    ("2) 掉线/回登录界面守护", "登录界面守护", "login_guard",
+     "检测到登录界面就暂停或退出；默认关闭。", "water"),
+    ("启动前自检（实机灰度前加固）", "启动自检", "preflight",
+     "启动前的模型/窗口/DPI/按键后端/依赖自检，以及是否把告警升级为拒绝启动。", "steel"),
+    ("3) 无药 / 持续低血兜底", "无药低血兜底", "lowhp",
+     "补药后仍低血时回城或停机；默认关闭。", "poison"),
 ]
 
 GROUP_MAP = {raw: {"title": title, "feature": feature, "desc": desc, "type": type_id}
@@ -80,13 +134,13 @@ GROUP_MAP = {raw: {"title": title, "feature": feature, "desc": desc, "type": typ
 # ── 功能模块（用于覆盖报告；没有配置项的模块也列出来）──────────────────
 FEATURES = [
     {"id": "model", "name": "YOLO 识别", "kind": "config",
-     "note": "9 个可调参数 + 6 个只读类别映射。模型与类别映射本轮不改。"},
+     "note": "可调参数 + 只读类别映射。模型与类别映射本轮不改。"},
     {"id": "capture", "name": "抓帧与窗口", "kind": "partial",
-     "note": "仅窗口标题可配；截图方式（mss 抓客户区）与预览窗位置写死在 main.py。"},
+     "note": "仅窗口标题可配；截图方式与预览窗位置写死在 main.py。"},
     {"id": "backend", "name": "输入后端", "kind": "config",
-     "note": "Interception / SendInput 选择与 DLL 目录；启动时创建。"},
-    {"id": "keys", "name": "游戏键位", "kind": "config",
-     "note": "10 个键位；群攻键、抓梯键与 Buff 键默认是占位值，需按国服改。"},
+     "note": "Interception / SendInput 选择、DLL 目录与自定义驱动名。"},
+    {"id": "keys", "name": "动作键位", "kind": "config",
+     "note": "移动/跳跃/攻击/喝药/拾取/抓梯/下跳键位；默认值有占位项，需按国服改。"},
     {"id": "combat", "name": "战斗与移动", "kind": "config",
      "note": "攻击/停止半径、同层与高差、跳跃接近、攻击间隔。"},
     {"id": "groupatk", "name": "群攻与单攻", "kind": "config",
@@ -96,9 +150,9 @@ FEATURES = [
     {"id": "pickup", "name": "拾取", "kind": "config",
      "note": "拾取键、最小间隔、攻击间隙条件。"},
     {"id": "humanize", "name": "拟人化", "kind": "config",
-     "note": "按键保持与冷却抖动，可整体关闭。"},
+     "note": "按键保持、冷却抖动、比例抖动与前摇。"},
     {"id": "patrol", "name": "巡逻与爬梯（导航）", "kind": "config",
-     "note": "画面内左右巡逻 + 按概率抓梯；本仓库没有小地图/拓扑寻路。"},
+     "note": "画面内左右巡逻 + 按概率抓梯 + 换层落地缓冲。"},
     {"id": "escape", "name": "脱困与黑名单", "kind": "config",
      "note": "同目标超时/卡死判定与临时黑名单。"},
     {"id": "downjump", "name": "安全下跳", "kind": "config",
@@ -118,6 +172,50 @@ FEATURES = [
      "note": "本仓库无 navigation、map_data、小地图黄点模块；只有画面内巡逻。"},
     {"id": "security", "name": "停机与按键释放", "kind": "code",
      "note": "controller.release_all + keyboard_backend atexit，无配置项；本轮未改动。"},
+    {"id": "crowd", "name": "路人/抢图保护", "kind": "config",
+     "note": "检测到其他玩家时暂停/避让/响铃，并可按次数或时长升级。"},
+    {"id": "anomaly", "name": "异常监控", "kind": "config",
+     "note": "画面卡住、截图失败、推理异常与血蓝读数无效的告警/停机。"},
+    {"id": "monster_hp", "name": "怪物血条", "kind": "config",
+     "note": "对已检出怪物框做局部 ROI 的血条比例检测，需真机标定 HSV。"},
+    {"id": "mobswitch", "name": "满怪换台", "kind": "config",
+     "note": "本平台活怪过多时换台；平台用屏幕空间平台带近似。"},
+    {"id": "minimap", "name": "小地图与分层", "kind": "config",
+     "note": "小地图黄点定位、静态 UI 拉黑与层基准来源。"},
+    {"id": "nodamage", "name": "打不动拉黑", "kind": "config",
+     "note": "锁定后长时间不掉血就临时拉黑。"},
+    {"id": "gate", "name": "Buff/拾取门控", "kind": "config",
+     "note": "只在踩稳平台且不在爬梯/换台/暂停时补 Buff 与拾取。"},
+    {"id": "topology", "name": "平台拓扑", "kind": "config",
+     "note": "内联拓扑或 JSON 路径，以及边界防掉台与单段超时。"},
+    {"id": "watchdog", "name": "卡死看门狗", "kind": "config",
+     "note": "小地图黄点无位移或爬梯连续失败时脱困/暂停。"},
+    {"id": "calib", "name": "离线标定", "kind": "config",
+     "note": "没有真实怪物框时用画面中心相对区域做示意。"},
+    {"id": "override", "name": "外部接管", "kind": "config",
+     "note": "测谎/人工接管时抬键冻结挂机；file/http/tcp/shared/pipeline 来源。"},
+    {"id": "record", "name": "拓扑录制", "kind": "config",
+     "note": "按 F2 录制下跳点，退出时导出。"},
+    {"id": "channel", "name": "换线/回城", "kind": "config",
+     "note": "默认关闭的安全动作序列；键位为空会中止整条序列。"},
+    {"id": "custom", "name": "外置配置与多图", "kind": "config",
+     "note": "config_custom.yaml 与多图拓扑目录；严格模式可拒绝启动。"},
+    {"id": "diagnose", "name": "联调诊断", "kind": "config",
+     "note": "--diagnose 日志刷新间隔。"},
+    {"id": "autoswitch", "name": "过图识图", "kind": "config",
+     "note": "过图后用小地图指纹匹配并热切拓扑。"},
+    {"id": "playerlost", "name": "玩家丢失", "kind": "config",
+     "note": "漏检沿用、低阈值局部重试、判 lost 后抬键暂停。"},
+    {"id": "debughud", "name": "调试 HUD", "kind": "config",
+     "note": "预览窗绘制 ROI/HP/平台/小地图点，以及调试图保存。"},
+    {"id": "dash", "name": "位移赶路技", "kind": "config",
+     "note": "二段跳/瞬移赶路；默认关闭，开启前必须真机核对键位。"},
+    {"id": "login_guard", "name": "登录界面守护", "kind": "config",
+     "note": "检测到登录界面就暂停或退出；默认关闭。"},
+    {"id": "preflight", "name": "启动自检", "kind": "config",
+     "note": "启动前自检的严格模式开关。"},
+    {"id": "lowhp", "name": "无药低血兜底", "kind": "config",
+     "note": "补药后仍低血时回城或停机；默认关闭。"},
 ]
 
 # ── 字段语义表：只写名称/说明/控件/范围，默认值不在这里 ─────────────────
@@ -220,21 +318,21 @@ FIELDS = {
                           control="key", feature="keys",
                           risk={"level": "medium", "text": "默认 r 只是占位键，未改可能放不出群攻。"}),
     "GROUP_ATTACK_MONSTER_COUNT": F("群攻触发怪数", "玩家周边半径内的怪数 ≥ 该值改用群攻键，否则单攻。",
-                                     min=1, max=20, step=1, unit="只"),
+                                     feature="groupatk", min=1, max=20, step=1, unit="只"),
     "GROUP_ATTACK_RADIUS": F("周边统计半径", "「周边」按角色中心统计，不是全屏怪数。",
-                              min=0, max=1000, step=1, unit="px"),
+                              feature="groupatk", min=0, max=1000, step=1, unit="px"),
 
     # Buff
     "BUFF_SKILLS": F("Buff 技能表", "每项包含按键与冷却秒数；重复按键只保留第一条，每帧最多补一个 Buff。",
-                     control="bufflist",
+                     control="bufflist", feature="buff",
                      risk={"level": "medium", "text": "默认 5/6 是占位键，未改成实际 Buff 键会空放。"}),
 
     # 拾取
     "KEY_PICKUP": F("拾取键", "游戏内的拾取/捡物键。", control="key", feature="keys"),
     "PICKUP_INTERVAL": F("拾取最小间隔", "两次拾取之间的最小间隔，避免一路狂按。",
-                         min=0.2, max=10, step=0.01, unit="秒"),
+                         feature="pickup", min=0.2, max=10, step=0.01, unit="秒"),
     "PICKUP_ATTACK_GAP": F("拾取攻击间隙", "只在攻击冷却剩余 ≥ 该值的间隙拾取，避免打断攻击。",
-                           min=0, max=2, step=0.01, unit="秒"),
+                           feature="pickup", min=0, max=2, step=0.01, unit="秒"),
 
     # 拟人化
     "HUMANIZE_ENABLED": F("拟人化总开关", "关闭后按键保持固定为下限，且攻击/跳跃不再叠加随机冷却。"),
@@ -256,13 +354,13 @@ FIELDS = {
                             min=0, max=400, step=1, unit="px"),
     "KEY_LADDER_GRAB": F("抓梯键", "靠近梯子后按下的键；国服默认是上方向键。", control="key", feature="keys"),
     "LADDER_TRY_PROB": F("抓梯尝试概率", "每次巡逻决策尝试爬梯的概率，避免每次都钻梯子。",
-                         min=0, max=1, step=0.01),
+                         feature="patrol", min=0, max=1, step=0.01),
     "LADDER_COOLDOWN": F("抓梯冷却", "两次抓梯尝试之间的冷却。",
-                         min=0, max=60, step=0.1, unit="秒"),
+                         feature="patrol", min=0, max=60, step=0.1, unit="秒"),
     "LADDER_APPROACH_TOLERANCE": F("抓梯水平容差", "离梯子水平距离在此范围内才按抓梯键。",
-                                   min=0, max=400, step=1, unit="px"),
+                                   feature="patrol", min=0, max=400, step=1, unit="px"),
     "LADDER_APPROACH_TIMEOUT": F("走向梯子超时", "走向梯子的最长时间，超时就放弃本次换层。",
-                                 min=0, max=30, step=0.1, unit="秒"),
+                                 feature="patrol", min=0, max=30, step=0.1, unit="秒"),
 
     # 脱困
     "TARGET_LOCK_TIMEOUT": F("同目标锁定超时", "锁定同一只怪超过该秒数还没打死就临时拉黑。",
@@ -279,15 +377,15 @@ FIELDS = {
     # 安全下跳
     "KEY_DOWN": F("下方向键", "安全下跳时先按住的键。", control="key", feature="keys"),
     "DOWN_JUMP_HOLD_SEC": F("下跳按住时长", "先按住「下」多久再点跳。",
-                            min=0, max=1, step=0.01, unit="秒"),
+                            feature="downjump", min=0, max=1, step=0.01, unit="秒"),
     "DOWN_JUMP_TOTAL_SEC": F("下跳总时长", "整个下跳时序的总时长，下键保持到此时刻。",
-                             min=0, max=3, step=0.01, unit="秒"),
+                             feature="downjump", min=0, max=3, step=0.01, unit="秒"),
     "DOWN_JUMP_TIMEOUT": F("下跳超时保护", "超过该时间仍未完成就松键并退避，避免一直按着下键。",
-                           min=0, max=5, step=0.01, unit="秒"),
+                           feature="downjump", min=0, max=5, step=0.01, unit="秒"),
     "DOWN_JUMP_COOLDOWN": F("下跳冷却", "两次下跳之间的最小间隔。",
-                            min=0, max=10, step=0.01, unit="秒"),
+                            feature="downjump", min=0, max=10, step=0.01, unit="秒"),
     "DOWN_JUMP_BACKOFF": F("下跳失败退避", "下跳失败/超时后的额外冷却。",
-                           min=0, max=10, step=0.01, unit="秒"),
+                           feature="downjump", min=0, max=10, step=0.01, unit="秒"),
 
     # 本体识别
     "PLAYER_ANCHOR_X": F("本体锚点 X", "自己的角色在画面中的大致横向位置（0~1 相对坐标）。",
@@ -347,6 +445,613 @@ FIELDS = {
 }
 
 
+# ── P2 语义补全 ────────────────────────────────────────────────────────
+# S：能从 src/custom_config.py 的 _SPEC 机械推导的条目。范围一律收窄成
+#    _SPEC 的真子集（不取等覆盖），既保留校验上限，又避免把内部校验值
+#    原样当成 UI 推荐范围。
+# U：推不出范围的条目。明确标 risk=unknown，并用 rangeNote 写清为什么
+#    推不出（结构体、真机标定值、路径/键名、预留项等），禁止编造范围。
+def S(label, desc, **kw):
+    return {"label": label, "desc": desc, "source": "spec", **kw}
+
+
+def U(label, desc, range_note, **kw):
+    meta = {
+        "label": label,
+        "desc": desc,
+        "source": "table",
+        "rangeNote": range_note,
+        "risk": {"level": "unknown", "text": "范围未登记，改动前请先真机验证。"},
+    }
+    meta.update(kw)
+    return meta
+
+
+FIELDS.update({
+    # 动作键位 / 冷却 / 时序：键位本身在旧表里已登记，这里只补按键名的间接引用。
+
+    # 路人/抢图保护（第二阶段）
+    "CROWD_GUARD_ENABLED": S("路人保护开关", "检测到其他玩家时触发保护；关闭后完全不判定也不按键。"),
+    "CROWD_TRIGGER_SEC": S("触发持续时间", "其他 Player 连续出现超过该时长才触发保护。",
+                           min=0.5, max=300, step=0.1, unit="秒"),
+    "CROWD_CLEAR_SEC": S("解除持续时间", "其他 Player 消失持续该时长才解除保护。",
+                         min=0.2, max=120, step=0.1, unit="秒"),
+    "CROWD_PRESENCE_GRACE_SEC": U(
+        "漏检宽限", "两次检测间隔小于该值不算「离开」，用来扛 YOLO 漏帧。",
+        "_SPEC 未登记；该值取决于推理频率与画面抖动，代码没有范围校验，需真机标定。",
+        step=0.01, unit="秒"),
+    "CROWD_MIN_PLAYERS": U(
+        "触发人数下限", "同帧其他 Player 数达到该值才算「有路人」。",
+        "_SPEC 未登记；与地图拥挤程度相关，代码不做上限校验。",
+        step=1, unit="人"),
+    "CROWD_ACTION": S("保护动作", "pause=暂停打怪原地待机；avoid=暂停并向远离路人方向走；alert=只响铃继续打怪。",
+                      control="select", options=["pause", "avoid", "alert"]),
+    "CROWD_BEEP_ENABLED": S("保护响铃", "保护期间是否声音提醒；Windows 用 winsound，其它平台终端响铃。"),
+    "CROWD_BEEP_INTERVAL": U(
+        "响铃间隔", "保护期间重复响铃的间隔。",
+        "_SPEC 未登记；响铃频率是体验参数，代码不校验上下限。",
+        step=0.1, unit="秒"),
+    "CROWD_AVOID_MIN_DX": U(
+        "避让水平差阈值", "避让时与路人水平差小于该值就按画面空间选方向。",
+        "_SPEC 未登记；与角色/怪物框宽度相关，需按分辨率标定。",
+        step=1, unit="px"),
+
+    # 异常监控（第二阶段）
+    "ANOMALY_ENABLED": S("异常监控开关", "关闭后画面卡住/截图失败/推理异常都不再告警与停机。"),
+    "HP_MP_INVALID_THRESHOLD": U(
+        "血蓝无效阈值", "HP 与 MP 同时低于该值才视为读数无效，避免单条血条正常时误判。",
+        "_SPEC 未登记；与血条检测下限耦合，需真机标定。",
+        step=0.001),
+    "HP_MP_INVALID_SEC": U(
+        "无效持续时长", "连续无效超过该秒数报警（疑似死亡/血条 UI 失效）。",
+        "_SPEC 未登记；取决于补药与读条节奏，代码不做范围校验。",
+        step=0.1, unit="秒"),
+    "SCREEN_STUCK_SEC": S("画面卡住时长", "画面长时间无变化报警（卡死/掉线/读图）。",
+                          min=2, max=600, step=0.5, unit="秒"),
+    "SCREEN_DIFF_THRESHOLD": S("画面差异阈值", "16x9 灰度签名的平均绝对差阈值（0~255，越小越敏感）。",
+                               min=0, max=64, step=0.1),
+    "CAPTURE_FAIL_ALERT_COUNT": U(
+        "截图失败报警帧数", "连续截图失败多少帧报警。",
+        "_SPEC 未登记；与抓帧帧率相关，代码不做范围校验。",
+        step=1, unit="帧"),
+    "CAPTURE_FAIL_STOP_COUNT": U(
+        "截图失败停机帧数", "连续截图失败多少帧安全停止；必须大于报警帧数。",
+        "_SPEC 未登记；与抓帧帧率相关，代码不做范围校验。",
+        step=1, unit="帧"),
+    "INFER_ERROR_ALERT_COUNT": U(
+        "推理异常报警帧数", "连续推理异常多少帧报警。",
+        "_SPEC 未登记；与推理频率相关，代码不做范围校验。",
+        step=1, unit="帧"),
+    "ANOMALY_BEEP_ENABLED": S("异常响铃", "异常是否声音提醒。"),
+    "ANOMALY_BEEP_INTERVAL": U(
+        "异常响铃间隔", "异常提醒的响铃最小间隔。",
+        "_SPEC 未登记；响铃频率是体验参数，代码不校验上下限。",
+        step=0.1, unit="秒"),
+    "STOP_ON_ANOMALY": S("异常直接停机", "False=抬键并暂停、恢复后继续；True=直接安全退出。",
+                          risk={"level": "high", "text": "直接停机会中断挂机，确认退出链路后再开。"}),
+
+    # 输入后端
+    "INPUT_DRIVER": U(
+        "输入驱动名", "auto=交给 keyboard_backend；也可填 key_driver.register_driver() 注册的自定义驱动名。",
+        "_SPEC 未登记；取值取决于运行时注册的驱动名，无法给出固定范围。",
+        control="text", allowEmpty=True),
+
+    # 怪物血条 CV 检测（第三阶段）
+    "MONSTER_HP_ENABLED": S("血条检测开关", "只对已检出的怪物框做局部 ROI，不扫全屏。"),
+    "MONSTER_HP_OFFSET_Y": U(
+        "血条 ROI 上偏移", "怪物框顶边再往上多少像素作为 ROI 底边。",
+        "_SPEC 未登记；与分辨率/角色缩放相关，需真机标定。",
+        step=1, unit="px"),
+    "MONSTER_HP_HEIGHT": U(
+        "血条 ROI 高度", "ROI 高度（像素）。",
+        "_SPEC 未登记；与血条实际像素高度相关，需真机标定。",
+        step=1, unit="px"),
+    "MONSTER_HP_EXPAND_X": U(
+        "血条 ROI 横向外扩", "ROI 左右各扩多少像素。",
+        "_SPEC 未登记；与怪物框宽度相关，需真机标定。",
+        step=1, unit="px"),
+    "MONSTER_HP_HSV_LOW": U(
+        "血条 HSV 下限", "血条主色 HSV 下限（OpenCV H:0~179）。",
+        "_SPEC 未登记；HSV 区间必须按客户端画质/皮肤真机取色，不能凭默认值推断。",
+        control="readonly"),
+    "MONSTER_HP_HSV_HIGH": U(
+        "血条 HSV 上限", "血条主色 HSV 上限（OpenCV H:0~179）。",
+        "_SPEC 未登记；HSV 区间必须按客户端画质/皮肤真机取色，不能凭默认值推断。",
+        control="readonly"),
+    "MONSTER_HP_HSV_LOW2": U(
+        "血条第二 HSV 下限", "红色另一侧色环的 HSV 下限，与主区间取并集。",
+        "_SPEC 未登记； HSV 区间需真机取色，无法用数值范围表达。",
+        control="readonly"),
+    "MONSTER_HP_HSV_HIGH2": U(
+        "血条第二 HSV 上限", "红色另一侧色环的 HSV 上限，与主区间取并集。",
+        "_SPEC 未登记； HSV 区间需真机取色，无法用数值范围表达。",
+        control="readonly"),
+    "MONSTER_HP_MIN_HEIGHT": U(
+        "轮廓高度下限", "轮廓高度下限（像素）。",
+        "_SPEC 未登记；与 ROI 高度耦合，需真机标定。",
+        step=1, unit="px"),
+    "MONSTER_HP_MAX_HEIGHT": U(
+        "轮廓高度上限", "轮廓高度上限（太高多半是技能特效）。",
+        "_SPEC 未登记；与 ROI 高度耦合，需真机标定。",
+        step=1, unit="px"),
+    "MONSTER_HP_MIN_ASPECT": U(
+        "宽高比下限", "宽/高 下限，剔除伤害数字。",
+        "_SPEC 未登记；与血条形状相关，需真机标定。",
+        step=0.1),
+    "MONSTER_HP_MIN_AREA": U(
+        "轮廓最小面积", "轮廓最小面积（像素）。",
+        "_SPEC 未登记；与分辨率相关，需真机标定。",
+        step=1, unit="px²"),
+    "MONSTER_HP_WIDTH_SCALE": U(
+        "血条满宽系数", "血条满宽 = ROI 宽 × 该值；占位，需真机标定。",
+        "代码不做上限校验，需真机标定；规格表也未登记上限。",
+        min=0, max=None, step=0.01),
+    "MONSTER_HP_DYING_RATIO": U(
+        "将死判定比例", "hp_ratio ≤ 该值判为将死。",
+        "_SPEC 未登记；与血条检测误差相关，需真机标定。",
+        step=0.001),
+    "MONSTER_HP_SMOOTH_FRAMES": U(
+        "血条平滑帧数", "血条比例平滑帧数（2~3），防伤害数字短暂遮挡误判。",
+        "_SPEC 未登记；代码只按帧数平滑，未校验上下限。",
+        step=1, unit="帧"),
+    "MONSTER_HP_LOST_DYING_SEC": U(
+        "血条消失沿用时长", "低血后血条消失，在该时间窗内仍判将死。",
+        "_SPEC 未登记；与推理帧率相关，需真机标定。",
+        step=0.05, unit="秒"),
+    "MONSTER_TRACK_DIST": U(
+        "跨帧匹配距离", "跨帧匹配同一只怪的中心距离（像素）。",
+        "_SPEC 未登记；与怪物移动速度/分辨率相关，需真机标定。",
+        step=1, unit="px"),
+    "MONSTER_TRACK_TTL": U(
+        "轨迹保留时长", "目标消失后保留 track 的时长（秒）。",
+        "_SPEC 未登记；与推理帧率相关，代码不做范围校验。",
+        step=0.1, unit="秒"),
+
+    # 平台/满怪换台（第三阶段）
+    "MOB_SWITCH_ENABLED": S("满怪换台开关", "本平台活怪数达到阈值时考虑换台。"),
+    "MOB_SWITCH_THRESHOLD": S("满怪阈值", "本平台活怪数达到该值才考虑换台。",
+                              min=1, max=20, step=1, unit="只"),
+    "MOB_SWITCH_DEBOUNCE_SEC": S("达标保持时长", "达标需连续保持该时长，防单帧闪烁。",
+                                 min=0, max=3, step=0.01, unit="秒"),
+    "PLATFORM_Y_TOLERANCE": S("本平台脚底 Y 容差", "沿用同层启发式判断是否同一平台。",
+                              min=5, max=200, step=1, unit="px"),
+    "PLATFORM_X_HALF_WIDTH": U(
+        "平台横向半宽", "0=整屏宽；>0=以角色为中心 ±该值（像素）。",
+        "_SPEC 未登记；0 是「整屏宽」哨兵值，无法给出统一上下限。",
+        step=1, unit="px"),
+    "PLATFORM_BAND_PX": S("平台带高度", "屏幕空间平台带高度，用于 platform_id。",
+                          min=10, max=300, step=1, unit="px"),
+    "PLATFORM_AVOID_SEC": S("原平台避让冷却", "防止在两张平台之间来回乒乓。",
+                            min=0, max=300, step=1, unit="秒"),
+    "PLATFORM_SWITCH_COOLDOWN_SEC": U(
+        "换台全局冷却", "换台后全局冷却，避免新平台满怪立刻再切。",
+        "_SPEC 未登记；与地图节奏相关，代码不做范围校验。",
+        step=1, unit="秒"),
+    "PLATFORM_SWITCH_TIMEOUT": U(
+        "换台动作超时", "单次换台动作超时；超时后恢复正常战斗。",
+        "_SPEC 未登记；与地图大小/梯子长度相关，需真机标定。",
+        step=0.5, unit="秒"),
+    "PLATFORM_STEADY_DELTA_PX": U(
+        "踩稳位移阈值", "玩家脚底每帧位移小于该值才算「踩稳」。",
+        "_SPEC 未登记；与帧率/分辨率相关，需真机标定。",
+        step=1, unit="px"),
+    "PLATFORM_AIRBORNE_SETTLE_SEC": U(
+        "跳跃后稳定时间", "跳跃后需等待的稳定时间。",
+        "_SPEC 未登记；与角色跳跃时长相关，需真机标定。",
+        step=0.05, unit="秒"),
+    "PLATFORM_LADDER_SETTLE_SEC": U(
+        "抓梯后禁切台时间", "抓梯后禁止切台的时间。",
+        "_SPEC 未登记；与爬梯动画时长相关，需真机标定。",
+        step=0.05, unit="秒"),
+
+    # 小地图主角标记与分层基准（第四阶段）
+    "MINIMAP_ENABLED": S("小地图识别开关", "关闭后层基准回退到屏幕 Y。"),
+    "MINIMAP_ROI": U(
+        "小地图 ROI", "小地图面板外框 (x,y,w,h)，相对整帧 0~1。",
+        "_SPEC 未登记；必须按客户端分辨率/UI 缩放真机标定，代码不校验结构合法性。",
+        control="readonly"),
+    "MINIMAP_ROI_INSET": U(
+        "小地图 ROI 内缩", "外框内缩 (左,上,右,下)，相对外框自身宽高；上内缩用来剥标题栏。",
+        "_SPEC 未登记；四元相对比例，需真机标定，无法用数值区间表达。",
+        control="readonly"),
+    "MINIMAP_SELF_HSV_LOW": U(
+        "主角点 HSV 下限", "主角点主色 HSV 下限（OpenCV H:0~179）。",
+        "_SPEC 未登记；国服主角点为黄色，HSV 必须真机取色。",
+        control="readonly"),
+    "MINIMAP_SELF_HSV_HIGH": U(
+        "主角点 HSV 上限", "主角点主色 HSV 上限（OpenCV H:0~179）。",
+        "_SPEC 未登记；国服主角点为黄色，HSV 必须真机取色。",
+        control="readonly"),
+    "MINIMAP_SELF_HSV_LOW2": U(
+        "可选第二 HSV 下限", "None=只用主区间；用于色相跨 0/179 两端的标记。",
+        "_SPEC 未登记；None 与 HSV 三元组两种形态，无法用单一范围表达。",
+        control="readonly"),
+    "MINIMAP_SELF_HSV_HIGH2": U(
+        "可选第二 HSV 上限", "None=只用主区间；用于色相跨 0/179 两端的标记。",
+        "_SPEC 未登记；None 与 HSV 三元组两种形态，无法用单一范围表达。",
+        control="readonly"),
+    "MINIMAP_MIN_AREA": U(
+        "连通域最小面积", "连通域最小面积（像素），滤掉噪点。",
+        "_SPEC 未登记；与分辨率/小地图缩放相关，需真机标定。",
+        step=1, unit="px²"),
+    "MINIMAP_MAX_AREA": U(
+        "连通域最大面积", "连通域最大面积，滤掉大片地形色块。",
+        "_SPEC 未登记；与分辨率/小地图缩放相关，需真机标定。",
+        step=1, unit="px²"),
+    "MINIMAP_SMOOTH_FRAMES": U(
+        "标记平滑帧数", "标记位置中位数平滑帧数。",
+        "_SPEC 未登记；与检测帧率相关，代码不做范围校验。",
+        step=1, unit="帧"),
+    "MINIMAP_LOST_TOLERANCE_SEC": S("丢失沿用时长", "短暂丢失沿用最后位置的时长；超过才判定失效回退屏幕 Y。",
+                                    min=0, max=30, step=0.1, unit="秒"),
+    "MINIMAP_MATCH_RADIUS": S("就近匹配半径", "多候选时优先选离上一帧最近的点（ROI 内像素）。",
+                              min=1, max=200, step=1, unit="px"),
+    "MINIMAP_PREFER_TTL_SEC": S("就近优先有效期", "「就近优先」只看该时间内的上一帧位置。",
+                                min=0, max=5, step=0.05, unit="秒"),
+    "MINIMAP_STATIC_UI_FRAMES": S("静态 UI 判定帧数", "连续 K 帧几乎不动的候选点判为 UI 并拉黑。",
+                                  min=2, max=120, step=1, unit="帧"),
+    "MINIMAP_STATIC_UI_TOL_PX": S("静态 UI 位置容差", "判定「不动」的位置容差（ROI 内像素）。",
+                                  min=0, max=20, step=0.5, unit="px"),
+    "MINIMAP_UI_BLACKLIST_TTL_SEC": S("UI 拉黑有效期", "过期后允许重新识别（角色站桩用）。",
+                                      min=0, max=600, step=1, unit="秒"),
+    "MINIMAP_LAYER_BAND_PX": S("层带高度", "小地图 my 每多少像素算一层；需真机标定。",
+                               min=0.5, max=20, step=0.5, unit="px"),
+    "MINIMAP_LAYER_KEY_OFFSET": U(
+        "层 key 偏移", "小地图层 key 偏移，避免和屏幕带号（0~几十）撞车。",
+        "_SPEC 未登记；只是命名空间偏移，代码不校验取值。",
+        step=1),
+    "MINIMAP_INTERVAL_SEC": U(
+        "标记检测节流", "标记检测节流（秒），10Hz 足够跟层。",
+        "_SPEC 未登记；与主循环帧率相关，代码不做范围校验。",
+        step=0.01, unit="秒"),
+    "PLATFORM_LAYER_SOURCE": S("层基准来源", "auto=小地图可用就用、无效回退屏幕；screen=强制屏幕 Y；minimap=优先小地图。",
+                               control="select", options=["auto", "screen", "minimap"]),
+
+    # 打不动拉黑（第三阶段）
+    "TARGET_NO_DAMAGE_SEC": S("无掉血判定时长", "持续锁定超过该时长才检查是否掉血。",
+                              min=0.2, max=30, step=0.1, unit="秒"),
+    "TARGET_NO_DAMAGE_DROP": U(
+        "掉血判定阈值", "hp_ratio 下降小于该值视为「完全没掉血」。",
+        "_SPEC 未登记；与血条检测精度相关，需真机标定。",
+        step=0.001),
+    "TARGET_NO_DAMAGE_BLACKLIST_SEC": U(
+        "无掉血拉黑时长", "无掉血拉黑时长。",
+        "_SPEC 未登记；与地图刷新/目标密度相关，代码不做范围校验。",
+        step=0.5, unit="秒"),
+
+    # Buff/拾取门控（第五阶段）
+    "ITEM_REQUIRE_STEADY": S("Buff/拾取需踩稳", "只有踩稳平台、且不在爬梯/换台/暂停期间才补 Buff 与拾取，避免抢键。"),
+
+    # 平台拓扑与换台路径（第五阶段）
+    "MAP_TOPOLOGY": U(
+        "内联平台拓扑", "内联 dict（调试用）；结构见 src/map_topology.py 与 map_data/topology_example.json。",
+        "拓扑是平台/边的嵌套结构，无法用数值区间表达；字段结构见 src/map_topology.py 与 map_data/topology_example.json。",
+        control="readonly"),
+    "MAP_TOPOLOGY_PATH": U(
+        "拓扑 JSON 路径", "独立 JSON 路径；与内联 MAP_TOPOLOGY 二选一，都为空时降级纯分层模式。",
+        "_SPEC 未登记；是文件路径，不存在数值范围。",
+        control="path", allowEmpty=True),
+    "PLATFORM_EDGE_GUARD_ENABLED": S("平台边界防掉台", "小地图有效时按平台边界防掉台。"),
+    "PLATFORM_EDGE_MARGIN": U(
+        "平台安全边距", "距平台 x_min/x_max 的安全边距（像素）。",
+        "_SPEC 未登记；与平台宽度/分辨率相关，需真机标定。",
+        step=1, unit="px"),
+    "PLATFORM_EDGE_MIN_WIDTH": U(
+        "平台最小有效宽度", "平台窄到 2*边距都放不下时不留边距。",
+        "_SPEC 未登记；与地图平台尺寸相关，需真机标定。",
+        step=1, unit="px"),
+    "TOPOLOGY_STEP_TIMEOUT": U(
+        "单段路径超时", "单段路径（走到梯子/下跳点）超时（秒）。",
+        "_SPEC 未登记；与地图尺寸/角色移速相关，需真机标定。",
+        step=0.5, unit="秒"),
+    "TOPOLOGY_STEP_RETRY_SEC": U(
+        "受阻平台避让时长", "受阻目标平台的暂时避让时长。",
+        "_SPEC 未登记；与地图切换节奏相关，代码不做范围校验。",
+        step=0.5, unit="秒"),
+
+    # 卡死看门狗（第五阶段）
+    "STUCK_WATCHDOG_ENABLED": S("卡死看门狗开关", "小地图黄点长时间无位移或爬梯连续失败时脱困/暂停。"),
+    "STUCK_NO_MOVE_SEC": U(
+        "无位移判定时长", "小地图黄点几乎无位移超过该秒数判卡死。",
+        "_SPEC 未登记；与角色移速/小地图缩放相关，需真机标定。",
+        step=0.5, unit="秒"),
+    "STUCK_MIN_MOVE_PX": U(
+        "最小位移阈值", "小于该位移视为「没动」（小地图像素）。",
+        "_SPEC 未登记；与分辨率/小地图缩放相关，需真机标定。",
+        step=0.5, unit="px"),
+    "STUCK_LADDER_FAIL_LIMIT": U(
+        "爬梯失败次数上限", "爬梯/换台连续失败多少次触发脱困。",
+        "_SPEC 未登记；与地图梯子分布相关，代码不做范围校验。",
+        step=1, unit="次"),
+    "STUCK_ESCAPE_MAX": U(
+        "窗口内脱困次数上限", "窗口内脱困次数达到该值转为安全暂停。",
+        "_SPEC 未登记；与容错策略相关，代码不做范围校验。",
+        step=1, unit="次"),
+    "STUCK_ESCAPE_WINDOW_SEC": U(
+        "脱困统计窗口", "统计「连续脱困」的时间窗口。",
+        "_SPEC 未登记；与容错策略相关，代码不做范围校验。",
+        step=1, unit="秒"),
+    "STUCK_ESCAPE_MOVE_SEC": U(
+        "反向微移时长", "反向微移持续时间（非阻塞，按 now 计时）。",
+        "_SPEC 未登记；与角色移速相关，需真机标定。",
+        step=0.05, unit="秒"),
+    "STUCK_PAUSE_SEC": U(
+        "安全暂停时长", "连续脱困无效后的安全暂停时长。",
+        "_SPEC 未登记；与容错策略相关，代码不做范围校验。",
+        step=1, unit="秒"),
+
+    # 离线标定（第五阶段）
+    "CALIB_DEFAULT_BOX": U(
+        "离线标定默认框", "--calib-image 没给 --calib-box 时，用画面中心这块相对区域当怪物框示意。",
+        "四个 0~1 相对坐标的组合，需与截图分辨率匹配，代码不校验结构。",
+        control="readonly"),
+
+    # 外部高优接管（第六阶段）
+    "OVERRIDE_ENABLED": S("外部接管开关", "测谎/人工接管时立刻抬键并冻结挂机；来源 none=不接管。"),
+    "OVERRIDE_SOURCE": S("接管来源", "none / file / http / tcp / shared / pipeline。",
+                         control="select", options=["none", "file", "http", "tcp", "shared", "pipeline"]),
+    "OVERRIDE_FILE_PATH": U(
+        "file 源路径", "file 源：JSON 或 1/0、true/false。",
+        "_SPEC 未登记；是文件路径，不存在数值范围。",
+        control="path"),
+    "OVERRIDE_SHARED_STATE_PATH": U(
+        "shared 源状态文件", "shared 源：共享目录状态文件路径。",
+        "_SPEC 未登记；是文件路径，不存在数值范围。",
+        control="path"),
+    "OVERRIDE_HTTP_URL": U(
+        "http 源地址", "http 源：返回 {\"in_minigame\": true} 的地址；空=未配置。",
+        "_SPEC 未登记；是 URL，不存在数值范围。",
+        control="text", allowEmpty=True),
+    "OVERRIDE_TCP_HOST": U(
+        "tcp 源主机", "tcp 源连接的主机名或 IP。",
+        "_SPEC 未登记；是主机地址，不存在数值范围。",
+        control="text"),
+    "OVERRIDE_TCP_PORT": U(
+        "tcp 源端口", "tcp 源连接端口。",
+        "_SPEC 未登记；端口合法区间由操作系统决定，这里不写死 1~65535，需按实际部署填写。",
+        step=1),
+    "OVERRIDE_HTTP_TIMEOUT": U(
+        "http 读取超时", "单次网络读取超时，别把主循环卡住。",
+        "_SPEC 未登记；与网络环境/接管端响应相关，代码不做范围校验。",
+        step=0.05, unit="秒"),
+    "OVERRIDE_POLL_INTERVAL_SEC": U(
+        "预留轮询间隔", "[保留项] 当前 OverrideBridge 每帧 update() 轮询，尚未按该间隔节流；改这个值目前不会生效。",
+        "预留项，当前代码未按该间隔轮询，无法判断合理范围。",
+        step=0.05, unit="秒"),
+    "OVERRIDE_TIMEOUT_SEC": S("接管失联超时", "已在接管中但信号失联多久算异常。",
+                              min=5, max=900, step=1, unit="秒"),
+    "OVERRIDE_STALE_ACTION": S("失联处理", "pause=保持安全暂停（默认）；resume=当作结束恢复挂机。",
+                               control="select", options=["pause", "resume"]),
+    "OVERRIDE_IDLE_SLEEP_SEC": S("接管期休眠", "接管期间每帧休眠，降低空转 CPU。",
+                                 min=0, max=1, step=0.01, unit="秒"),
+
+    # 半自动拓扑录制（第六阶段）
+    "RECORD_DROP_HALF_WIDTH": U(
+        "录制下跳半宽", "按 F2 标下跳时，以当前 x 为中心左右各扩多少像素。",
+        "_SPEC 未登记；与平台宽度/角色站位相关，需真机标定。",
+        step=1, unit="px"),
+    "RECORD_SAVE_ON_EXIT": S("退出自动导出", "退出/停止时自动导出录制结果。"),
+
+    # 拟人化抖动（第六阶段）
+    "HUMANIZE_PM_RATIO": S("对称抖动比例", "结果 ∈ [base*(1-r), base*(1+r)]。",
+                           min=0, max=0.5, step=0.01),
+    "ATTACK_INTERVAL_JITTER_RATIO": S("攻击间隔抖动比例", "ATTACK_DELAY 仍是硬下限。",
+                                      min=0, max=0.5, step=0.01),
+    "DOWN_JUMP_HOLD_JITTER_RATIO": S("下跳按住抖动比例", "只允许把「按住下」的时长抖短。",
+                                     min=0, max=0.3, step=0.01),
+    "PATROL_TURN_PAUSE_SEC": S("巡逻折返停顿", "折返前停顿（再叠加 ±比例抖动）。",
+                               min=0, max=1.5, step=0.01, unit="秒"),
+    "BUFF_WINDUP_SEC": S("补 Buff 前摇", "0=立即按（为兼容旧行为默认关）。",
+                         min=0, max=1, step=0.01, unit="秒"),
+    "PICKUP_WINDUP_SEC": S("拾取前摇", "0=立即按。",
+                           min=0, max=1, step=0.01, unit="秒"),
+
+    # 换层后的落地缓冲（第六阶段）
+    "LADDER_LANDING_BUFFER_SEC": S("落地缓冲时长", "爬梯换层完成后先站稳再攻击（叠加 ±比例抖动）。",
+                                   min=0, max=1.5, step=0.01, unit="秒"),
+
+    # 抢图升级（第六阶段）
+    "CROWD_ESCALATE_TRIGGERS": S("升级触发次数", "连续触发次数达到该值就升级告警。",
+                                 min=1, max=20, step=1, unit="次"),
+    "CROWD_ESCALATE_AFTER_SEC": S("升级持续时长", "或被抢图持续该秒数后升级。",
+                                  min=10, max=600, step=1, unit="秒"),
+    "CROWD_ESCALATE_ACTION": S("升级动作", "pause=强告警并暂停；exit=按策略停机。",
+                               control="select", options=["pause", "exit"]),
+
+    # 换线 / 回城（第七阶段）
+    "CHANNEL_ACTION_ENABLED": S("换线/回城开关", "默认关闭：没有真机核对过键序之前，绝不允许自动按菜单/回城键。",
+                                risk={"level": "high", "text": "键序未核对就开启可能误触菜单/回城，先小号验证。"}),
+    "KEY_MENU": U(
+        "菜单键", "打开系统菜单。",
+        "_SPEC 未登记；键位必须按国服游戏内设置逐条对表，无法推断。",
+        control="key"),
+    "KEY_CHANNEL_SELECT": U(
+        "进入换线键", "占位：进入「换线」子菜单的按键（按游戏内设置填）；空值会中止整条序列。",
+        "_SPEC 未登记；默认空值表示未配置，键位必须按国服设置对表。",
+        control="key", allowEmpty=True),
+    "KEY_CONFIRM": U(
+        "确认键", "换线/回城序列里的确认键。",
+        "_SPEC 未登记；键位必须按国服游戏内设置逐条对表，无法推断。",
+        control="key"),
+    "KEY_TOWN_SCROLL": U(
+        "回城卷轴键", "占位：回城卷轴快捷键（按游戏内设置填）；空值会中止整条序列。",
+        "_SPEC 未登记；默认空值表示未配置，键位必须按国服设置对表。",
+        control="key", allowEmpty=True),
+    "CHANNEL_SWITCH_STEPS": S(
+        "换线步骤表",
+        "每步 = 按键列表 + 最短等待 + 是否要求过图；keys 里写配置键名（如 KEY_MENU），运行时取 cfg 值，"
+        "空键位会中止整条序列。当前面板只读展示，改动请改 src/config.py。",
+        control="readonly"),
+    "TOWN_RETURN_STEPS": S(
+        "回城步骤表",
+        "每步 = 按键列表 + 最短等待 + 是否要求过图；keys 里写配置键名（如 KEY_TOWN_SCROLL），"
+        "空键位会中止整条序列。当前面板只读展示，改动请改 src/config.py。",
+        control="readonly"),
+    "MAP_CHANGE_MIN_DIFF": S("过图判定阈值", "帧签名差 ≥ 该值才算换图（比卡画面阈值大）。",
+                             min=0.5, max=64, step=0.1),
+    "MAP_CHANGE_TIMEOUT": S("等过图超时", "等过图的最长时间，超时按失败处理。",
+                            min=1, max=60, step=0.5, unit="秒"),
+    "CHANNEL_SEQUENCE_TIMEOUT": S("序列总超时", "整条换线/回城序列的总超时。",
+                                  min=3, max=180, step=1, unit="秒"),
+    "MAP_STABLE_SEC": S("过图后稳定等待", "换线序列与自动识图共用。",
+                        min=0, max=20, step=0.1, unit="秒"),
+
+    # 外置配置 / 多图拓扑（第七阶段）
+    "CUSTOM_CONFIG_PATH": U(
+        "外置配置路径", "不存在就静默回退 config.py。",
+        "_SPEC 未登记；是文件路径，不存在数值范围。",
+        control="path"),
+    "CUSTOM_CONFIG_STRICT": S("外置配置严格模式", "True=校验失败直接拒绝启动。",
+                              risk={"level": "medium", "text": "严格模式会把未知键/类型不符升级为拒绝启动。"}),
+    "MAP_TOPOLOGY_DIR": U(
+        "多图拓扑目录", "多图拓扑目录（*.json，按文件名索引）。",
+        "_SPEC 未登记；是目录路径，不存在数值范围。",
+        control="path"),
+    "MAP_TOPOLOGY_NAME": U(
+        "默认拓扑名", "启动时默认加载的拓扑名（空=用 MAP_TOPOLOGY*）。",
+        "_SPEC 未登记；是拓扑名，取决于目录内容。",
+        control="text", allowEmpty=True),
+    "MAP_HOTKEY_RELOAD": U(
+        "重载拓扑热键", "热键：重载当前地图拓扑并重置寻路。",
+        "_SPEC 未登记；键名需在键盘后端键表内，由用户按习惯选择。",
+        control="key"),
+    "MAP_HOTKEY_NEXT": U(
+        "下一张图热键", "热键：切换到拓扑目录里的下一张图。",
+        "_SPEC 未登记；键名需在键盘后端键表内，由用户按习惯选择。",
+        control="key"),
+
+    # 真机联调诊断（第七阶段）
+    "DIAGNOSE_INTERVAL_SEC": S("诊断日志间隔", "--diagnose 日志刷新间隔。",
+                               min=0.2, max=30, step=0.1, unit="秒"),
+
+    # 过图自动识图与热切拓扑（第八阶段）
+    "MAP_AUTO_SWITCH_ENABLED": S("过图自动识图", "过图后对小地图取指纹并热切拓扑；爬梯/路人保护/接管/异常暂停期间不判定。"),
+    "MAP_FP_SIZE": U(
+        "指纹尺寸", "(宽,高)：对 MINIMAP_ROI 裁剪后按块取中位数降采样成的小灰度图。",
+        "二元整数尺寸，代码按块降采样；需与 MINIMAP_ROI 一起真机标定。",
+        control="readonly"),
+    "MAP_FP_DIR": U(
+        "指纹目录", "空=与 MAP_TOPOLOGY_DIR 同目录，文件名 <地图名>.fp.json。",
+        "_SPEC 未登记；是目录路径，不存在数值范围。",
+        control="path", allowEmpty=True),
+    "MAP_FP_MIN_SCORE": U(
+        "指纹最小相似度", "最高分低于该值判为未命中，不加载任何拓扑。",
+        "_SPEC 未登记；相似度阈值与截图质量相关，需真机标定。",
+        step=0.01),
+    "MAP_FP_MARGIN": U(
+        "最佳/次佳分差", "多张图像素布局接近时宁可不切，也不猜。",
+        "_SPEC 未登记；与指纹库规模相关，需真机标定。",
+        step=0.001),
+    "MAP_STABLE_DIFF": U(
+        "静帧判定阈值", "相邻两帧签名差 < 该值算静帧。",
+        "_SPEC 未登记；与画面噪点/压缩相关，需真机标定。",
+        step=0.1),
+    "MAP_CHANGE_SETTLE_MAX_SEC": U(
+        "等稳定上限", "过图后等稳定的上限；超时说明画面一直在动，放弃本次识图。",
+        "_SPEC 未登记；与读图时长相关，需真机标定。",
+        step=1, unit="秒"),
+    "MAP_SWITCH_COOLDOWN_SEC": U(
+        "自动切图冷却", "两次自动切图的最小间隔，避免读图动画引起二次突变。",
+        "_SPEC 未登记；与读图动画时长相关，需真机标定。",
+        step=0.5, unit="秒"),
+    "MAP_OCR_ENABLED": S("地图名 OCR", "预留地图名区域 OCR：默认关闭；接入方给 main 注入回调即可，不引入 OCR 依赖。"),
+
+    # 玩家丢失状态机（P0-1）
+    "PLAYER_LOST_SEC": S("判 lost 阈值", "超过该时长仍找不到本体就判 lost。",
+                         min=0.45, max=20, step=0.05, unit="秒"),
+    "PLAYER_RETRY_CONF": S("局部重试置信度", "局部重试使用的玩家置信度（必须 ≤0.12）。",
+                           min=0.01, max=0.12, step=0.01),
+    "PLAYER_RETRY_INTERVAL_SEC": S("局部重试间隔", "不能每帧都跑。",
+                                   min=0.05, max=5, step=0.05, unit="秒"),
+    "PLAYER_RETRY_ROI_W": S("局部重试 ROI 宽度", "以最后位置为中心，占画面比例。",
+                            min=0.05, max=0.6, step=0.01),
+    "PLAYER_RETRY_ROI_H": S("局部重试 ROI 高度", "以最后位置为中心，占画面比例。",
+                            min=0.05, max=0.6, step=0.01),
+    "PLAYER_LOST_WARN_INTERVAL_SEC": S("未配置钩子告警间隔", "没有恢复钩子时 WARNING 的间隔。",
+                                       min=0.5, max=60, step=0.5, unit="秒"),
+    "PLAYER_LOST_RECOVER_HOOK": S("恢复钩子", "空/none=未配置；目前支持 refocus。",
+                                  control="select", options=["", "none", "refocus"], allowEmpty=True),
+
+    # 调试 HUD / 实机标定（第四阶段）
+    "DEBUG_HUD": S("调试 HUD", "预览画面绘制血条 ROI、hp_ratio、platform、小地图黄点。"),
+    "DEBUG_SAVE_DIR": U(
+        "调试图目录", "定期保存调试图的目录。",
+        "_SPEC 未登记；是目录路径，不存在数值范围。",
+        control="path"),
+    "DEBUG_SAVE_INTERVAL_SEC": U(
+        "调试图保存间隔", ">0 时每隔该秒数保存一张调试图；0=不自动保存。",
+        "_SPEC 未登记；0 是关闭哨兵值，保存频率取决于磁盘与调试需要。",
+        step=0.1, unit="秒"),
+    "CALIB_LOG_INTERVAL_SEC": U(
+        "标定日志间隔", "周期性打印标定指标（帧差/HP/MP/触发原因）的间隔。",
+        "_SPEC 未登记；与日志量/调试节奏相关，代码不做范围校验。",
+        step=0.5, unit="秒"),
+
+    # 1) 职业位移赶路技（二段跳/瞬移）
+    "DASH_ENABLED": S("位移技开关", "默认关闭，开启前必须真机核对键位。",
+                       risk={"level": "high", "text": "键位/职业不匹配时可能空放或乱跳，先真机核对。"}),
+    "KEY_DASH": U(
+        "位移技键", "[占位] 位移技按键；空值=即使打开开关也不生效。",
+        "_SPEC 未登记；默认空值表示未配置，键位必须按国服设置对表。",
+        control="key", allowEmpty=True),
+    "DASH_COOLDOWN_SEC": S("位移技冷却", "两次位移技之间的最短间隔。",
+                           min=0, max=10, step=0.1, unit="秒"),
+    "DASH_MIN_DISTANCE": S("起手最小距离", "剩余距离超过该值才值得起手。",
+                           min=0, max=1000, step=10, unit="px"),
+    "DASH_BRAKE_DISTANCE": S("刹车距离", "距目标小于该值就停用，防冲过头。",
+                             min=0, max=1000, step=10, unit="px"),
+    "DASH_ALLOW_DOUBLE": S("允许二段跳", "第一段后补按第二下。"),
+    "DASH_DOUBLE_GAP_SEC": S("二段跳间隔", "二段跳第二下的间隔。",
+                             min=0, max=1, step=0.01, unit="秒"),
+    "DASH_MAX_CONSECUTIVE": S("连按上限", "同一串赶路最多连按几下。",
+                              min=1, max=10, step=1, unit="次"),
+    "DASH_CHAIN_RESET_SEC": S("连按重置时长", "距上一次位移技超过该秒数才算「新的一串」。",
+                              min=0, max=20, step=0.5, unit="秒"),
+    "DASH_KEY_GAP_SEC": S("按键最小间隔", "距上一次跳跃/攻击不足该秒数就不按（不抢键）。",
+                          min=0, max=1, step=0.01, unit="秒"),
+
+    # 2) 掉线/回登录界面守护
+    "LOGIN_GUARD_ENABLED": S("登录守护开关", "默认关闭：未真机标定 ROI/HSV 前不启用。"),
+    "LOGIN_GUARD_ROI": U(
+        "登录界面 ROI", "(x,y,w,h) 相对坐标 0~1；None=未配置→静默禁用。",
+        "None 与四元组两种形态，必须按登录界面真机标定，代码不校验结构。",
+        control="readonly"),
+    "LOGIN_GUARD_TEMPLATE_PATH": U(
+        "登录界面模板路径", "给了就优先用模板匹配（需 cv2）。",
+        "_SPEC 未登记；是文件路径，不存在数值范围。",
+        control="path", allowEmpty=True),
+    "LOGIN_GUARD_TEMPLATE_THRESHOLD": S("模板匹配阈值", "模板匹配相似度阈值。",
+                                        min=0.5, max=1, step=0.01),
+    "LOGIN_GUARD_HSV_LOW": U(
+        "登录界面 HSV 下限", "ROI 内命中该 HSV 区间的像素占比达到阈值即算一帧命中。",
+        "_SPEC 未登记；默认按登录界面亮白底猜的占位值，必须真机标定。",
+        control="readonly"),
+    "LOGIN_GUARD_HSV_HIGH": U(
+        "登录界面 HSV 上限", "ROI 内命中该 HSV 区间的像素占比达到阈值即算一帧命中。",
+        "_SPEC 未登记；默认按登录界面亮白底猜的占位值，必须真机标定。",
+        control="readonly"),
+    "LOGIN_GUARD_MIN_RATIO": S("命中像素占比", "ROI 内命中 HSV 的像素占比达到该值算一帧命中。",
+                               min=0.01, max=1, step=0.01),
+    "LOGIN_GUARD_CONFIRM_FRAMES": S("确认命中帧数", "连续命中多少帧才确认（防单帧误判）。",
+                                    min=1, max=60, step=1, unit="帧"),
+    "LOGIN_GUARD_CLEAR_FRAMES": S("解除命中帧数", "连续未命中多少帧才认为已回到游戏。",
+                                  min=1, max=60, step=1, unit="帧"),
+    "LOGIN_GUARD_ACTION": S("登录界面动作", "pause=抬键冻结挂机等待；exit=安全退出。",
+                            control="select", options=["pause", "exit"]),
+
+    # 3) 无药 / 持续低血兜底
+    "LOW_HP_FALLBACK_ENABLED": S("无药低血兜底开关", "默认关闭；补药后仍低血才触发。"),
+    "LOW_HP_SAFE_THRESHOLD": S("兜底低血阈值", "补药后仍低于该值才算「补不回来」。",
+                               min=0.01, max=0.9, step=0.01),
+    "LOW_HP_FAIL_WINDOW_SEC": S("补血无效窗口", "统计「补血无效」的时间窗口。",
+                                min=0, max=120, step=0.5, unit="秒"),
+    "LOW_HP_FAIL_MAX_TRIGGERS": S("窗口内触发上限", "窗口内补血仍低血达到该次数就兜底。",
+                                  min=1, max=20, step=1, unit="次"),
+    "LOW_HP_FALLBACK_ACTION": S("兜底动作", "town=走 TOWN_RETURN_STEPS 回城；stop=直接停机告警。",
+                                control="select", options=["town", "stop"]),
+})
+
+
 # ── 解析 src/config.py ──────────────────────────────────────────────────
 def _strip_emoji(text: str) -> str:
     return text.replace("⚠️", "注意：").replace("⚠", "注意：").strip()
@@ -364,7 +1069,7 @@ def parse_config():
 
     headers = []
     for idx, text in enumerate(lines, start=1):
-        m = re.match(r"^#\s*-{3,}\s*(.+?)\s*-{3,}\s*$", text)
+        m = SECTION_RE.match(text)
         if m:
             headers.append((idx, m.group(1).strip()))
 
@@ -390,7 +1095,7 @@ def parse_config():
                 continue
             if text.startswith("#"):
                 content = text.lstrip("#").strip()
-                if re.match(r"^-{3,}", content):
+                if re.match(r"^(?:-{3,}|={3,})", content):
                     break
                 block.insert(0, _strip_emoji(content))
                 idx -= 1
@@ -438,6 +1143,31 @@ def _jsonable(value):
 
 
 # ── 扫描引用：判断生效方式 ──────────────────────────────────────────────
+def _step_table_refs(config_names):
+    """步骤表里的 keys 写的是配置键名，运行时才 getattr(cfg, key_name)。
+
+    这类间接引用在 AST 里看不到 `cfg.KEY_*`，不补进来会把 KEY_MENU /
+    KEY_CONFIRM / KEY_CHANNEL_SELECT / KEY_TOWN_SCROLL 误判成“代码未引用”。
+    """
+    tree = ast.parse(CONFIG_PATH.read_text(encoding="utf-8"))
+    found = []
+    for node in tree.body:
+        if not (isinstance(node, ast.Assign)
+                and isinstance(node.targets[0], ast.Name)):
+            continue
+        if node.targets[0].id not in ("CHANNEL_SWITCH_STEPS", "TOWN_RETURN_STEPS"):
+            continue
+        try:
+            steps = ast.literal_eval(node.value)
+        except Exception:                                        # noqa: BLE001
+            continue
+        for step in steps or []:
+            for key_name in (step.get("keys") if isinstance(step, dict) else None) or []:
+                if key_name in config_names:
+                    found.append((key_name, node.lineno))
+    return found
+
+
 def scan_refs(config_names):
     refs = {name: [] for name in config_names}
     for path in sorted(SRC_DIR.glob("*.py")):
@@ -477,7 +1207,30 @@ def scan_refs(config_names):
                         })
                 self.generic_visit(node)
 
+            def visit_Call(self, node):                           # noqa: N802
+                # getattr(cfg, "NAME", ...) 也是运行时读取，字面量同样要算引用。
+                if (isinstance(node.func, ast.Name) and node.func.id == "getattr"
+                        and len(node.args) >= 2
+                        and isinstance(node.args[0], ast.Name)
+                        and node.args[0].id in ("cfg", "config")
+                        and isinstance(node.args[1], ast.Constant)
+                        and isinstance(node.args[1].value, str)
+                        and node.args[1].value in refs
+                        and path.name != "config.py"):
+                    refs[node.args[1].value].append({
+                        "file": path.name, "line": node.lineno,
+                        "func": stack[-1] if stack else "", "kind": "attr",
+                    })
+                self.generic_visit(node)
+
         Visitor().visit(tree)
+
+    # 步骤表间接引用（配置键名写在 CHANNEL_SWITCH_STEPS / TOWN_RETURN_STEPS 里）。
+    for key_name, lineno in _step_table_refs(config_names):
+        refs[key_name].append({
+            "file": "config.py（步骤表）", "line": lineno,
+            "func": "line_switch._enter_step", "kind": "indirect",
+        })
     return refs
 
 
@@ -487,7 +1240,7 @@ def classify_apply(entry, refs, meta):
     items = refs.get(entry["key"], [])
     if not items:
         return "unused", "当前代码未引用该常量。"
-    attrs = [r for r in items if r["kind"] == "attr"]
+    attrs = [r for r in items if r["kind"] in ("attr", "indirect")]
     imports = [r for r in items if r["kind"] == "import"]
     if attrs and imports:
         return "restart", (
@@ -495,7 +1248,9 @@ def classify_apply(entry, refs, meta):
             "部分模块在导入时绑定；要完全生效仍需重启进程。")
     if attrs:
         if any(r["func"] and r["func"] not in INIT_FUNCS for r in attrs):
-            return "hot", "所有引用都通过 cfg.X 在调用时读取，更新配置值后可在运行中生效。"
+            # 调用时读取，但仓库没有热重载入口，所以仍然必须重启才生效。
+            return "hot", ("通过 cfg.X 在调用时读取；当前没有热重载入口，"
+                           "改后仍需重启进程。")
         return "restart", "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
     return "restart", "代码在模块导入时绑定该常量，修改后需重启进程。"
 
@@ -511,13 +1266,38 @@ def scan_key_options():
     raise RuntimeError("未找到 keyboard_backend._SCAN_CODES")
 
 
-def build_schema():
+CONTROL_WHITELIST = {
+    "switch", "number", "range", "size", "region",
+    "text", "path", "select", "key", "bufflist", "readonly",
+}
+
+
+def _auto_meta(entry):
+    """语义表没登记的键：降级展示，不再让生成器退出。
+
+    默认值仍来自 AST；控件按默认值类型推断，范围留空（不编造），
+    风险统一标 unknown，rangeNote 明确写“未登记，待补”。
+    """
+    control = {"bool": "switch", "int": "number", "float": "number",
+               "str": "text"}.get(entry["type"], "readonly")
+    return {
+        "label": entry["key"],
+        "desc": entry["inline"] or entry["block"] or "未登记的配置项，先按默认值使用。",
+        "control": control,
+        "source": "auto",
+        "min": None,
+        "max": None,
+        "step": None,
+        "allowEmpty": entry["default"] == "",
+        "risk": {"level": "unknown", "text": "语义未登记，改动前请先确认代码用途。"},
+        "rangeNote": "未登记，待补。",
+    }
+
+
+def build_schema(stamp=False):
     entries = parse_config()
     names = [e["key"] for e in entries]
-    missing = [n for n in names if n not in FIELDS]
     extra = [n for n in FIELDS if n not in names]
-    if missing:
-        raise SystemExit(f"字段语义表缺少以下配置项（请补充描述）：{missing}")
     if extra:
         raise SystemExit(f"字段语义表包含 config.py 中不存在的键：{extra}")
 
@@ -526,9 +1306,13 @@ def build_schema():
 
     fields = []
     for entry in entries:
-        meta = FIELDS[entry["key"]]
-        group = GROUP_MAP.get(entry["group"], {"title": entry["group"] or "未分组",
-                                               "feature": "model", "desc": ""})
+        meta = FIELDS.get(entry["key"])
+        meta = _auto_meta(entry) if meta is None else dict(meta)
+        group = GROUP_MAP.get(entry["group"])
+        if group is None:
+            # 新分节还没登记展示信息时退化成“未登记分组”，不阻断生成。
+            group = {"title": entry["group"] or "未分组", "feature": "model",
+                     "desc": "未登记分组，待补。"}
         apply_mode, apply_note = classify_apply(entry, refs, meta)
         locked = "lock" in meta
         control = meta.get("control")
@@ -543,16 +1327,30 @@ def build_schema():
                 control = "text"
             else:
                 control = "readonly"
+        if control not in CONTROL_WHITELIST:
+            raise SystemExit(f"{entry['key']} 使用了模板不支持的控件 {control!r}")
         if meta.get("options") and control not in ("select", "key"):
             control = "select"
-        if control in ("key", "select") and not meta.get("options"):
-            meta = dict(meta, options=key_options if control == "key" else [])
-        if control == "bufflist" and not meta.get("options"):
-            meta = dict(meta, options=key_options)
-        if control in ("number", "range", "size") and meta.get("min") is None:
-            raise SystemExit(f"{entry['key']} 是数值控件但缺少 min/max 范围标注")
-        if locked and control not in ("readonly",):
-            control = "readonly"
+
+        if control == "key":
+            options = list(key_options)
+            if meta.get("allowEmpty") and "" not in options:
+                options = [""] + options
+        elif control == "select":
+            options = list(meta.get("options") or [])
+            if meta.get("allowEmpty") and "" not in options:
+                options = [""] + options
+        elif control == "bufflist":
+            options = list(key_options)
+        else:
+            options = None
+
+        min_v, max_v = meta.get("min"), meta.get("max")
+        if control in ("range", "size") and min_v is None:
+            raise SystemExit(f"{entry['key']} 是 {control} 控件但缺少 min 范围标注")
+        if control in ("number", "range", "size") \
+                and meta.get("source") == "spec" and min_v is None:
+            raise SystemExit(f"{entry['key']} 标记为 spec 但缺少 min 范围标注")
 
         feature = meta.get("feature") or group["feature"]
         desc = meta.get("desc") or entry["inline"] or entry["block"]
@@ -568,9 +1366,9 @@ def build_schema():
             "feature": feature,
             "featureName": next((f["name"] for f in FEATURES if f["id"] == feature), feature),
             "control": control,
-            "options": meta.get("options"),
-            "min": meta.get("min"),
-            "max": meta.get("max"),
+            "options": options,
+            "min": min_v,
+            "max": max_v,
             "step": meta.get("step"),
             "unit": meta.get("unit", ""),
             "allowEmpty": bool(meta.get("allowEmpty")),
@@ -581,17 +1379,21 @@ def build_schema():
             "locked": locked,
             "lockReason": meta.get("lock", ""),
             "risk": meta.get("risk"),
+            "rangeNote": meta.get("rangeNote", ""),
+            "source": meta.get("source", "table"),
             "apply": {"mode": apply_mode, "note": apply_note},
             "refs": ref_short,
             "refCount": len(ref_list),
             "line": entry["line"],
         })
 
-    # 校验：键位默认值必须出现在可选项里，避免下拉框显示空白
+    # 下拉默认值必须在可选项里；空字符串键位（allowEmpty）是明确例外。
     for f in fields:
         if f["control"] in ("select", "key") and f["options"]:
-            if f["default"] not in f["options"]:
-                raise SystemExit(f'{f["key"]} 默认值 {f["default"]!r} 不在可选项 {f["options"]!r} 中')
+            if f["default"] not in f["options"] and not (
+                    f["allowEmpty"] and f["default"] == ""):
+                raise SystemExit(
+                    f'{f["key"]} 默认值 {f["default"]!r} 不在可选项 {f["options"]!r} 中')
 
     for group in GROUPS:
         raw, title, feature, desc, type_id = group
@@ -625,21 +1427,26 @@ def build_schema():
 
     schema = {
         "source": "src/config.py",
-        "generatedAt": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        # 只在显式 --stamp 时写时间，避免验收比对出现假 diff。
+        "generatedAt": datetime.now().strftime("%Y-%m-%d %H:%M:%S") if stamp else "",
         "fieldCount": len(fields),
         "lockedCount": len([f for f in fields if f["locked"]]),
         "hotCount": len([f for f in fields if f["apply"]["mode"] == "hot"]),
         "unusedCount": len([f for f in fields if f["apply"]["mode"] == "unused"]),
+        "sourceCounts": {name: len([f for f in fields if f["source"] == name])
+                         for name in ("spec", "table", "auto")},
+        "riskUnknownCount": len([f for f in fields
+                                 if (f.get("risk") or {}).get("level") == "unknown"]),
         "keyOptionSource": "keyboard_backend._SCAN_CODES",
         "keyOptions": key_options,
         "groups": groups,
         "features": features,
         "fields": fields,
         "constraints": [
+            "当前没有热重载入口：所有配置改动都需重启进程生效。",
             "不改 models/best.pt 与类别映射（CLASS_* 字段只读，不参与导出）。",
             "不动按键释放链路（controller.release_all / keyboard_backend atexit）。",
             "控制后端 tools/webui_control_server.py 只监听 127.0.0.1，只暴露 start/stop/status。",
-            "本轮只新增网页 UI 与本地控制后端，不修改 src/ 运行时。",
         ],
     }
     return schema
@@ -650,7 +1457,8 @@ def render_html(schema):
     payload = json.dumps(schema, ensure_ascii=False, indent=None, separators=(",", ":"))
     payload = payload.replace("</", "<\\/")
     html = template.replace("__SCHEMA_JSON__", payload)
-    html = html.replace("__BUILD_TIME__", schema["generatedAt"])
+    build_time = schema["generatedAt"] or "未标记（使用 --stamp 记录生成时间）"
+    html = html.replace("__BUILD_TIME__", build_time)
     if "__SCHEMA_JSON__" in html or "__BUILD_TIME__" in html:
         raise SystemExit("模板占位符替换失败")
     OUT_HTML.parent.mkdir(parents=True, exist_ok=True)
@@ -659,11 +1467,20 @@ def render_html(schema):
         json.dumps(schema, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def main():
-    schema = build_schema()
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="从 src/config.py 生成网页配置面板")
+    parser.add_argument("--stamp", action="store_true",
+                        help="把当前时间写入 generatedAt（默认不写，避免验收比对假 diff）")
+    args = parser.parse_args(argv)
+
+    schema = build_schema(stamp=args.stamp)
     render_html(schema)
     print(f"字段总数: {schema['fieldCount']}（只读 {schema['lockedCount']}，"
-          f"可热更新 {schema['hotCount']}，未引用 {schema['unusedCount']}）")
+          f"未引用 {schema['unusedCount']}，来源 "
+          f"spec={schema['sourceCounts']['spec']} "
+          f"table={schema['sourceCounts']['table']} "
+          f"auto={schema['sourceCounts']['auto']}，"
+          f"risk=unknown {schema['riskUnknownCount']}）")
     for g in schema["groups"]:
         print(f"  - {g['title']:<12} {g['fieldCount']:>2} 项"
               f"{'（含只读）' if g['lockedCount'] else ''}")

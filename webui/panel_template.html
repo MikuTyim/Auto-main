@@ -281,6 +281,7 @@ details.overview>summary span{font-weight:400;color:var(--muted);font-size:11px}
 .fbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:16px;margin-top:8px;align-items:start}
 .fdesc{margin:0;font-size:12px;color:#5f5041;line-height:1.65;max-width:76ch}
 .riskNote{margin:5px 0 0;font-size:11px;color:#9c3a2e;line-height:1.55}
+.rangeNote{margin:5px 0 0;font-size:11px;color:#7a5a12;line-height:1.55}
 .lockNote{margin:5px 0 0;font-size:11px;color:#5d4589;line-height:1.55}
 .fmeta{display:flex;flex-wrap:wrap;gap:5px 12px;margin-top:8px;font-size:10.5px;color:var(--muted);align-items:center}
 .fmeta b{font-family:var(--mono);font-weight:600;color:var(--ink2)}
@@ -591,7 +592,7 @@ const TYPES = {
   ice: { label: "冰", color: "#7cc7c7" },
   poison: { label: "毒", color: "#a76ab8" }
 };
-const TYPE_LABELS = { bool: "开关", int: "整数", float: "小数", str: "文本", tuple: "元组", list: "列表", dict: "字典" };
+const TYPE_LABELS = { bool: "开关", int: "整数", float: "小数", str: "文本", tuple: "元组", list: "列表", dict: "字典", NoneType: "空值" };
 const keyOptions = SCHEMA.keyOptions || [];
 const clone = v => JSON.parse(JSON.stringify(v));
 const defaults = {};
@@ -684,6 +685,8 @@ function coerce(f, v) {
 }
 
 function isDirty(key) { return !eq(state[key], defaults[key]); }
+function isEditable(f) { return !f.locked && f.control !== "readonly"; }
+function editableFields() { return fields.filter(isEditable); }
 function fieldCount(mode) {
   return fields.filter(f => f.apply.mode === mode).length;
 }
@@ -697,6 +700,9 @@ function fmt(f, v) {
     case "size": return v[0] + " × " + v[1];
     case "region": return "x " + v.x + ", y " + v.y + ", " + v.width + "×" + v.height;
     case "bufflist": return v.length ? v.map(x => x.key + " / " + x.cooldown + "s").join("，") : "（空）";
+    case "readonly":
+      if (v && typeof v === "object") return JSON.stringify(v);
+      return String(v);
     default:
       if (Array.isArray(v)) return v.join(", ");
       if (typeof v === "string") return v === "" ? '""（空）' : v;
@@ -733,7 +739,8 @@ function yamlBlock(f, v, indent) {
 }
 
 function changedFields() {
-  return fields.filter(f => !f.locked && isDirty(f.key));
+  // locked（CLASS_*）与 readonly（结构体/步骤表）都不参与导出：面板没有编辑入口。
+  return fields.filter(f => !f.locked && f.control !== "readonly" && isDirty(f.key));
 }
 
 function buildYaml() {
@@ -850,7 +857,8 @@ function controlHTML(f) {
 }
 
 function applyBadge(f) {
-  if (f.apply.mode === "hot") return '<span class="badge hot" title="' + esc(f.apply.note) + '">运行时生效</span>';
+  // 仓库没有热重载入口：hot 只表示“调用时读取”，仍然必须重启才生效。
+  if (f.apply.mode === "hot") return '<span class="badge hot" title="' + esc(f.apply.note) + '">启动时读取，需重启</span>';
   if (f.apply.mode === "unused") return '<span class="badge unused" title="' + esc(f.apply.note) + '">代码未引用</span>';
   return '<span class="badge restart" title="' + esc(f.apply.note) + '">需重启</span>';
 }
@@ -891,6 +899,7 @@ function fieldHTML(f) {
     '<div class="fbody"><div class="fleft">' +
       '<p class="fdesc">' + esc(f.desc) + "</p>" +
       (f.risk ? '<p class="riskNote">注意：' + esc(f.risk.text) + "</p>" : "") +
+      (f.rangeNote ? '<p class="rangeNote">范围说明：' + esc(f.rangeNote) + "</p>" : "") +
       (f.locked ? '<p class="lockNote">只读：' + esc(f.lockReason) + "</p>" : "") +
       '<div class="fmeta">' +
         '<span class="fdef' + (dirty ? " changed" : "") + '">默认 <b>' + esc(fmt(f, defaults[f.key])) + "</b></span>" +
@@ -921,7 +930,7 @@ function groupHTML(g, index) {
 
 /* ── 筛选与渲染 ───────────────────────────────────────── */
 function matchFilter(f) {
-  if (filter === "editable" && f.locked) return false;
+  if (filter === "editable" && !isEditable(f)) return false;
   if (filter === "modified" && (f.locked || !isDirty(f.key))) return false;
   if (filter === "hot" && f.apply.mode !== "hot") return false;
   if (filter === "restart" && f.apply.mode !== "restart") return false;
@@ -975,7 +984,7 @@ function refreshStats() {
   const total = $("#sbTotal");
   if (total) total.textContent = fields.length;
   const editable = $("#sbEditable");
-  if (editable) editable.textContent = fields.length - SCHEMA.lockedCount;
+  if (editable) editable.textContent = editableFields().length;
   $("#sbModified").textContent = modified;
   $("#sbErrors").textContent = invalid;
   const exportState = $("#sbExport");
@@ -1040,7 +1049,7 @@ function loadDraft() {
     if (!data || data.version !== 1 || !data.values) return;
     for (const [key, value] of Object.entries(data.values)) {
       const f = fieldMap.get(key);
-      if (!f || f.locked) continue;
+      if (!f || f.locked || f.control === "readonly") continue;
       const r = coerce(f, value);
       if (r.ok) state[key] = r.value;
     }
@@ -1215,12 +1224,12 @@ function helpHTML() {
     "<li><b>停止语义：</b>先发 <code>CTRL_BREAK_EVENT</code>，走 <code>main.py</code> 里 SIGBREAK → <code>controller.release_all()</code> 的抬键链路；等进程自行退出并从日志确认抬键，超时才强杀，并明确显示「强杀，可能未抬键」。重复点启动不会起第二个进程。</li>" +
     "<li><b>打开方式：</b>仓库根目录执行 <code>python tools/webui_control_server.py</code>，访问 <code>http://127.0.0.1:24910/</code>；直接双击 <code>webui/config_panel.html</code> 只能看配置，浏览器会拦截 file:// 页面调用本地接口。</li>" +
     "<li><b>字段来源：</b>由 <code>tools/gen_config_webui.py</code> 解析 <code>src/config.py</code> 生成；类型、默认值、分组、引用位置均为自动读取，说明/范围/风险为人工标注。</li>" +
-    "<li><b>生效方式：</b>标「运行时生效」的字段在代码中以 <code>cfg.X</code> 读取；标「需重启」的字段在模块导入时已绑定，改 <code>config.py</code> 后必须重启进程。</li>" +
+    "<li><b>生效方式：</b>当前没有热重载入口，所有字段都是启动时读取，改 <code>config.py</code> 后必须重启进程；标「启动时读取」只表示调用点用 <code>cfg.X</code> 读取，并不代表能热更新。</li>" +
     "<li><b>视觉素材：</b>精灵球、属性色卡、像素边框均为纯 CSS/SVG 自绘；仓库没有 <code>media/</code> 目录与宝可梦素材授权说明，因此未打包任何外部图片或 CDN 资源。</li>" +
     "</ol>" +
     '<div class="subHead">接线真实配置（下一阶段，需要改后端）</div>' +
     '<ol class="hintList">' +
-    "<li><b>方案 A（推荐，改动小）：</b>新增 <code>config_overrides.yaml</code> 并在 <code>config.py</code> 末尾覆盖读取；网页后端提供 <code>GET/POST /api/config</code> 读写该文件，保存前做备份与白名单校验。热更新字段在下一次读取时生效，init 字段提示重启。</li>" +
+    "<li><b>方案 A（推荐，改动小）：</b>新增 <code>config_overrides.yaml</code> 并在 <code>config.py</code> 末尾覆盖读取；网页后端提供 <code>GET/POST /api/config</code> 读写该文件，保存前做备份与白名单校验。保存后统一提示重启，本仓库暂不做热更新。</li>" +
     "<li><b>方案 B（直接改常量）：</b>后端用 AST 重写 <code>src/config.py</code> 中白名单常量的值，修改前备份原文件、拒绝 <code>CLASS_*</code>，保存后返回 <code>restart_required</code>。</li>" +
     "<li><b>不要做：</b>运行中动态 <code>importlib.reload(config)</code> 而不重启——已 <code>from .config import X</code> 的模块仍持有旧值，会出现「看起来改了但没生效」。</li>" +
     "<li><b>边界：</b>不改 <code>models/best.pt</code> 与类别映射；不动 <code>controller.release_all</code> / <code>keyboard_backend</code> 的 atexit 抬键链路与本轮停机逻辑。</li>" +
@@ -1546,13 +1555,13 @@ function renderFeatures() {
 }
 
 const CHIPS = [
-  ["all", "全部"], ["editable", "可编辑"], ["modified", "已修改"], ["hot", "运行时生效"],
+  ["all", "全部"], ["editable", "可编辑"], ["modified", "已修改"], ["hot", "启动时读取"],
   ["restart", "需重启"], ["risk", "有风险"], ["locked", "只读"],
 ];
 
 function chipCount(id) {
   if (id === "all") return fields.length;
-  if (id === "editable") return fields.length - SCHEMA.lockedCount;
+  if (id === "editable") return editableFields().length;
   if (id === "modified") return changedFields().length;
   if (id === "hot") return fieldCount("hot");
   if (id === "restart") return fieldCount("restart");
