@@ -104,6 +104,16 @@ _SPEC = {
     "LOW_HP_FAIL_WINDOW_SEC": ("float", 0.0, 600.0),
     "LOW_HP_FAIL_MAX_TRIGGERS": ("int", 1, 100),
     "LOW_HP_FALLBACK_ACTION": ("choice", ("town", "stop")),
+    # 第一步闭环：步骤执行器/走廊修正 + 姿态估计（默认全关，这里只补类型与
+    # 范围；真正的行为开关仍以 src/config.py 的默认值为准）。
+    # 布尔键显式登记是为了让外置配置里的 "true"/"1" 之类写错时能报键名。
+    "NAV_STEP_EXECUTOR_ENABLED": ("bool",),
+    "NAV_CORRIDOR_ENABLED": ("bool",),
+    "NAV_CORRIDOR_MARGIN_PX": ("int", 0, 400),
+    "POSE_ESTIMATOR_ENABLED": ("bool",),
+    "POSE_SNAP_ENABLED": ("bool",),
+    "POSE_IMPULSE_ENABLED": ("bool",),
+    "POSE_VISION_ENABLED": ("bool",),
 }
 
 
@@ -234,6 +244,12 @@ def _check_value(key, value, default):
             if not isinstance(value, str) or value.lower() not in allowed:
                 return False, None, f"{key} 只能是 {allowed}，收到 {value!r}"
             return True, value.lower(), ""
+        if kind == "bool":
+            # 布尔键不允许写成 0/1：外置配置里看错一个字符就会把安全开关
+            # 打开/关闭，必须与原值类型严格一致。
+            if not isinstance(value, bool):
+                return False, None, f"{key} 需要 true/false，收到 {value!r}"
+            return True, value, ""
         if kind == "int":
             if isinstance(value, bool) or not isinstance(value, int):
                 return False, None, f"{key} 需要整数，收到 {type(value).__name__}"
