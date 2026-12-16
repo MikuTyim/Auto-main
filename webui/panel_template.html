@@ -1504,6 +1504,19 @@ async function doStop() {
 }
 
 function initRunControl() {
+  // file:// 离线模式：不轮询、不 fetch 本地控制后端，保证页面零网络请求。
+  // 需要启停脚本时，用 python tools/webui_control_server.py 托管后访问 http://127.0.0.1:24910/。
+  if (location.protocol !== "http:") {
+    runConnected = false;
+    runEl("runDot").className = "runDot unknown";
+    runEl("runState").textContent = "离线模式";
+    runEl("runMeta").textContent = "file:// 离线打开：不连接控制后端，也不发起任何网络请求。";
+    runEl("runChip").textContent = "离线模式";
+    runEl("runLogHint").textContent = "离线模式：无控制后端";
+    runEl("btnStart").disabled = true;
+    runEl("btnStop").disabled = true;
+    return;
+  }
   runEl("btnStart").addEventListener("click", doStart);
   runEl("btnStop").addEventListener("click", doStop);
   runEl("runLogBox").addEventListener("toggle", () => {

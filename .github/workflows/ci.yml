@@ -21,6 +21,7 @@ env:
   # Windows 真机 / Interception 驱动 / 真机截图 / GPU 专属的脚本放这里，
   # 在 ubuntu runner 上计为 skip（不跑、也不算通过）。
   SKIP_SCRIPTS: ""
+  PLAYWRIGHT_VERSION: "1.61.0"
 
 jobs:
   offline-verify:
@@ -126,6 +127,11 @@ jobs:
 
           for script in tools/verify_*.py; do
             name="$(basename "$script" .py)"
+            if [ "$name" = "verify_webui_panel" ]; then
+              echo "HANDOFF $name：由 webui-panel 独立任务执行（Playwright/Chromium）"
+              echo "| $name | 独立任务 | - | - | - | - | - |" >> "$summary"
+              continue
+            fi
             if [ -n "${SKIP_SCRIPTS// /}" ] && [[ " ${SKIP_SCRIPTS} " == *" ${name} "* ]]; then
               echo "SKIP $name：Windows 真机 / 驱动 / GPU 专属，本 runner 不适用"
               echo "| $name | 跳过 | - | - | - | - | - |" >> "$summary"
@@ -176,5 +182,66 @@ jobs:
         with:
           name: verify-logs-py${{ env.PYTHON_VERSION }}
           path: ci-logs/
+          if-no-files-found: warn
+          retention-days: 14
+
+
+  webui-panel:
+    name: Web UI 面板交互自检（Playwright · Chromium）
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python 3.12（开启 pip 缓存）
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: 缓存 Playwright 浏览器
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ env.PLAYWRIGHT_VERSION }}-chromium
+          restore-keys: |
+            ${{ runner.os }}-playwright-${{ env.PLAYWRIGHT_VERSION }}-
+
+      - name: 安装 Playwright 与 Chromium
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "playwright==${PLAYWRIGHT_VERSION}"
+          python -m playwright install --with-deps chromium
+
+      - name: 运行 Web UI 面板交互自检
+        timeout-minutes: 2
+        run: |
+          mkdir -p ci-logs/webui-panel
+          python -m tools.verify_webui_panel \
+            --artifacts ci-logs/webui-panel \
+            --summary ci-logs/webui-panel-summary.md
+
+      - name: 写入 step summary
+        if: always()
+        run: |
+          if [ -f ci-logs/webui-panel-summary.md ]; then
+            cat ci-logs/webui-panel-summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo "## Web UI 面板交互自检"
+              echo
+              echo "未生成汇总：测试脚本未完成（请查看上一步日志）。"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: 上传失败截图
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webui-panel-failure-${{ github.run_attempt }}
+          path: ci-logs/webui-panel/
           if-no-files-found: warn
           retention-days: 14
