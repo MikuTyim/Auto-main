@@ -23,6 +23,7 @@ from dataclasses import dataclass
 
 from . import config as cfg
 from .controller import humanize_pm
+from .dash import DashSkill
 from .map_topology import load_topology
 from .monster_state import count_platform_alive, platform_band
 from .stuck_watchdog import StuckWatchdog
@@ -198,6 +199,8 @@ class CombatFSM:
         self.topology = load_topology()
         self.x_bounds = None          # 本平台安全 x 区间；None=不做边界保护
         self.watchdog = StuckWatchdog()
+        # 第八阶段：位移赶路技（默认关闭；关闭时 _dash_hint 恒返回空串）
+        self.dash = DashSkill(controller, clock=self.clock)
         self._path = []               # 当前换台路径（拓扑最短路的剩余步骤）
         self._path_goal = None
         self._step_until = 0.0        # 当前这一段路径的走位超时
@@ -378,6 +381,7 @@ class CombatFSM:
         self.state = "paused"
         self.target = None
         self.target_dist = None
+        self.dash.reset()             # 不让上次没补完的二段跳在恢复瞬间发出来
         return self._say(reason)
 
     # ── 外部高优接管（第六阶段）──────────────────────────────────────
@@ -403,6 +407,7 @@ class CombatFSM:
         self._micro_until = 0.0
         self._idle_since = now
         self.watchdog.reset()
+        self.dash.reset()             # 接管期间不许残留位移技节拍
         self.state = "override"
         self.target = None
         self.target_dist = None
@@ -455,6 +460,7 @@ class CombatFSM:
         self.controller.reset_transients(now)
         self._landing_until = now + humanize_pm(
             cfg.LADDER_LANDING_BUFFER_SEC)
+        self.dash.reset()             # 换图后重新起算“连续使用”
         self._idle_since = now
         self.state = "idle"
         self.target = None
@@ -826,8 +832,11 @@ class CombatFSM:
             self._step_until = now + float(cfg.TOPOLOGY_STEP_TIMEOUT)
         self._patrol_dir = "right" if target_x > px else "left"
         self.controller.set_direction(self._patrol_dir)
+        # 第八阶段：前往拓扑连接点（梯子 x / 下跳区 / 跳跃点）的长距离段可用位移技
+        hint = self._dash_hint(now, px, target_x, self._patrol_dir)
         return (f"换台：走向{action}点 x={target_x:.0f}"
-                f"（差 {abs(target_x - px):.0f}px）")
+                f"（差 {abs(target_x - px):.0f}px）"
+                + (f" | {hint}" if hint else ""))
 
     def _on_step_timeout(self, now, player):
         """单段路径走不到：清空重算，并短暂避开刚才的目标平台。"""
@@ -889,6 +898,51 @@ class CombatFSM:
         if direction == "left" and pc[0] <= left:
             return "right" if pc[0] < right else None
         return direction
+
+    # ── 位移赶路技（第八阶段；默认关闭，关闭时零行为差异）──────────────
+    def _dash_blocked(self, now):
+        """爬梯/换台执行/下跳/接管/暂停/脱困/落地缓冲期间一律不许按位移技。
+
+        注意不拦 state=="switch"：换台状态里“走向梯子/下跳点”正是位移技的
+        触发场景，真正爬梯/下跳由下面的抓梯、下跳时序、落地缓冲逐条挡住。
+        """
+        if self.state in ("paused", "stuck_pause", "stuck_escape", "override",
+                          "downjump", "downjump_wait", "landing"):
+            return "非赶路状态"
+        if self._micro_until > now:
+            return "脱困微移期间"
+        if self._grabbed_step or now < self._ladder_settle_until:
+            return "爬梯期间"
+        if self.controller.down_jump_active():
+            return "下跳时序中"
+        if now < self._landing_until:
+            return "落地缓冲中"
+        return ""
+
+    def _dash_hint(self, now, player_x, target_x, direction):
+        """纯赶路分支上的一次位移技判断；返回要拼到动作文本后的片段。
+
+        关闭时 _dash_hint 立刻返回空串，不读时钟、不改状态，动作文本与
+        改动前逐字一致（verify【45】对比这条）。
+        """
+        if not self.dash.enabled or player_x is None or target_x is None:
+            return ""
+        blocked = self._dash_blocked(now)
+        return self.dash.step(
+            float(now), abs(float(target_x) - float(player_x)),
+            direction=direction, player_x=float(player_x),
+            bounds=self.x_bounds, blocked=blocked)
+
+    def _dash_goal_x(self, player_x, frame_width):
+        """巡逻方向上的可走终点：有平台安全区间用边界，否则用画面边距。"""
+        if self.x_bounds is not None:
+            left, right = self.x_bounds
+        elif frame_width:
+            margin = float(cfg.PATROL_EDGE_MARGIN)
+            left, right = margin, float(frame_width) - margin
+        else:
+            return None
+        return right if self._patrol_dir == "right" else left
 
     def _on_stuck(self, now, info):
         """看门狗触发：先抬键，再轻量脱困；连续无效则安全暂停。"""
@@ -984,7 +1038,11 @@ class CombatFSM:
 
         controller.set_direction(self._patrol_dir)
         self.state = "patrol"
-        return f"巡逻（无怪 {idle:.1f}s，向{self._patrol_dir}）"
+        # 第八阶段：长距离巡逻才考虑位移技（关闭时 hint 恒为空串）
+        hint = self._dash_hint(now, px, self._dash_goal_x(px, frame_width),
+                               self._patrol_dir)
+        return (f"巡逻（无怪 {idle:.1f}s，向{self._patrol_dir}）"
+                + (f" | {hint}" if hint else ""))
 
     def _ladder_step(self, now, player, ladders):
         """无怪巡逻时按概率尝试爬梯换层；同一时间只追一个梯子。"""
@@ -1019,7 +1077,10 @@ class CombatFSM:
         self._patrol_dir = "right" if lc[0] > px else "left"
         self._patrol_until = now + float(cfg.PATROL_SWITCH_SEC[0])
         controller.set_direction(self._patrol_dir)
-        return f"走向梯子（{abs(lc[0] - px):.0f}px）"
+        # 第八阶段：走向梯子（连接点）这段允许位移技，到梯子附近由刹车距离挡掉
+        hint = self._dash_hint(now, px, lc[0], self._patrol_dir)
+        return (f"走向梯子（{abs(lc[0] - px):.0f}px）"
+                + (f" | {hint}" if hint else ""))
 
     def _reset_patrol(self):
         self._patrol_dir = None

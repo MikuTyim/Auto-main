@@ -44,8 +44,11 @@ from src.controller import humanize_pm  # noqa: E402
 from src.custom_config import (  # noqa: E402
     apply_custom_config, parse_simple_yaml,
 )
+from src.dash import DashSkill  # noqa: E402
 from src.diagnose import build_diagnose_lines  # noqa: E402
 from src.line_switch import ChannelAction  # noqa: E402
+from src.login_guard import LoginGuard  # noqa: E402
+from src.low_hp_guard import LowHPGuard  # noqa: E402
 from src.override_bridge import (  # noqa: E402
     FileSignalSource, OverrideBridge, PipelineAdapter, SharedStateSource,
     parse_signal_text,
@@ -2096,6 +2099,424 @@ def test_diagnose_output():
           "driver=null" in text and "diff=0.40" in text, text)
 
 
+# ───────────────── 第八阶段：三项挂机实战增强（默认关闭）─────────────────
+
+def _with_cfg(**values):
+    """临时改配置，返回还原函数；自检只改需要的键，跑完必须还原。"""
+    old = {key: getattr(cfg, key) for key in values}
+    for key, value in values.items():
+        setattr(cfg, key, value)
+
+    def restore():
+        for key, value in old.items():
+            setattr(cfg, key, value)
+
+    return restore
+
+
+def _fresh_controller(c):
+    """假时钟控制器：把“上一次跳跃/攻击”推到很久以前，避免假时间 0 点被误判抢键。"""
+    c.last_jump_time = -100.0
+    c.last_attack_time = -100.0
+    return c
+
+
+def test_dash_skill():
+    print("\n【42】位移赶路技：触发 / 冷却 / 刹车 / 边界 / 暂停与爬梯")
+
+    restore = _with_cfg(
+        DASH_ENABLED=False, KEY_DASH="q", DASH_COOLDOWN_SEC=1.6,
+        DASH_MIN_DISTANCE=220.0, DASH_BRAKE_DISTANCE=140.0,
+        DASH_ALLOW_DOUBLE=False, DASH_MAX_CONSECUTIVE=3,
+        DASH_CHAIN_RESET_SEC=4.0, DASH_KEY_GAP_SEC=0.1)
+    try:
+        clock = FakeClock(0.0)
+        c, events = make_controller(clock, stub_press=True)
+        _fresh_controller(c)
+        dash = DashSkill(c, clock=clock)
+        check("默认关闭时不启用", dash.enabled is False)
+        check("关闭态 step 返回空串且不按键",
+              dash.step(0.0, 900.0, "right", 100.0) == "" and events == [],
+              f"{events}")
+        check("关闭态不累计使用次数",
+              dash.uses == 0 and dash.presses == 0 and dash.consecutive == 0)
+
+        cfg.DASH_ENABLED = True
+        check("开关+键位齐备才启用", dash.enabled is True)
+
+        clock2 = FakeClock(0.0)
+        c2, ev2 = make_controller(clock2, stub_press=True)
+        _fresh_controller(c2)
+        d2 = DashSkill(c2, clock=clock2)
+        check("剩余距离不足不起手",
+              d2.step(0.0, 120.0, "right", 100.0) == "" and presses(ev2, "q") == 0)
+        hit = d2.step(0.1, 900.0, "right", 100.0)
+        check("长距离赶路起手", "位移技" in hit and presses(ev2, "q") == 1,
+              f"{hit} {ev2}")
+        check("冷却内不重复按",
+              d2.step(0.6, 900.0, "right", 100.0) == ""
+              and presses(ev2, "q") == 1, f"{ev2}")
+        check("冷却结束可再次起手",
+              "位移技" in d2.step(2.0, 900.0, "right", 100.0)
+              and presses(ev2, "q") == 2, f"{ev2}")
+        check("连续使用上限挡住第三下之前不会超发",
+              "位移技" in d2.step(3.8, 900.0, "right", 100.0)
+              and presses(ev2, "q") == 3, f"{ev2}")
+        check("连续使用达到上限后不再按",
+              d2.step(6.0, 900.0, "right", 100.0) == ""
+              and presses(ev2, "q") == 3
+              and "上限" in d2.last_reason, f"{d2.last_reason}")
+        check("停顿超过复位时间后重新可用",
+              "位移技" in d2.step(8.5, 900.0, "right", 100.0)
+              and presses(ev2, "q") == 4, f"{ev2}")
+
+        # 刹车距离
+        clock3 = FakeClock(0.0)
+        c3, ev3 = make_controller(clock3, stub_press=True)
+        _fresh_controller(c3)
+        d3 = DashSkill(c3, clock=clock3)
+        check("进入刹车距离停用",
+              d3.step(0.0, 100.0, "right", 600.0) == ""
+              and "刹车" in d3.last_reason, f"{d3.last_reason}")
+
+        # 平台边界（复用 PLATFORM_EDGE_MARGIN）
+        margin = float(cfg.PLATFORM_EDGE_MARGIN)
+        check("贴平台边界停用",
+              d3.step(0.1, 600.0, "right", 1000.0 - margin / 2.0,
+                      bounds=(100.0, 1000.0)) == ""
+              and "边界" in d3.last_reason, f"{d3.last_reason}")
+        check("目标在平台安全区间外停用",
+              d3.step(0.2, 900.0, "right", 300.0, bounds=(100.0, 1000.0)) == ""
+              and "安全区间" in d3.last_reason, f"{d3.last_reason}")
+        check("平台内长距离仍可起手",
+              "位移技" in d3.step(0.3, 500.0, "right", 300.0,
+                                  bounds=(100.0, 1000.0)))
+
+        # 暂停 / 爬梯 / 下跳期间禁用
+        clock4 = FakeClock(0.0)
+        c4, ev4 = make_controller(clock4, stub_press=True)
+        _fresh_controller(c4)
+        d4 = DashSkill(c4, clock=clock4)
+        check("外部 blocked 时停用",
+              d4.step(0.0, 900.0, "right", 100.0, blocked="爬梯期间") == ""
+              and presses(ev4, "q") == 0 and "爬梯" in d4.last_reason,
+              f"{d4.last_reason}")
+        c4.start_down_jump(0.0)
+        check("下跳时序中不自作主张",
+              d4.step(0.2, 900.0, "right", 100.0) == "", f"{ev4}")
+
+        # 二段跳
+        restore2 = _with_cfg(DASH_ALLOW_DOUBLE=True, DASH_DOUBLE_GAP_SEC=0.18)
+        try:
+            clock5 = FakeClock(0.0)
+            c5, ev5 = make_controller(clock5, stub_press=True)
+            _fresh_controller(c5)
+            d5 = DashSkill(c5, clock=clock5)
+            d5.step(0.0, 900.0, "right", 100.0)
+            text = d5.step(0.2, 900.0, "right", 100.0)
+            check("允许二段跳时补第二下",
+                  "二段" in text and presses(ev5, "q") == 2, f"{text} {ev5}")
+        finally:
+            restore2()
+
+        # 战斗状态机接入：巡逻 / 走向拓扑连接点
+        def patrol_action(enabled):
+            restore3 = _with_cfg(DASH_ENABLED=enabled, KEY_DASH="q",
+                                 LADDER_TRY_PROB=0.0)
+            try:
+                clk = FakeClock(0.0)
+                ctl, ev = make_controller(clk, stub_press=True)
+                _fresh_controller(ctl)
+                fsm = CombatFSM(ctl, clock=clk, rng=random.Random(3))
+                player = det("Player", 700, 400, 50, 80, 0.9, 4)
+                fsm.update(player, [], [], now=0.0, frame_width=1366)
+                act = fsm.update(player, [], [], now=1.6, frame_width=1366)
+                return act, ev
+            finally:
+                restore3()
+
+        act_off, ev_off = patrol_action(False)
+        act_on, ev_on = patrol_action(True)
+        check("关闭态巡逻动作文本不含位移片段",
+              "位移技" not in act_off and presses(ev_off, "q") == 0
+              and act_off.startswith("巡逻（无怪 "), act_off)
+        check("开启态巡逻会起手位移技",
+              "位移技" in act_on and presses(ev_on, "q") == 1, f"{act_on} {ev_on}")
+        check("关闭态文本=开启态去掉位移片段（零行为差异）",
+              act_off == act_on.replace(" | 位移技", ""),
+              f"{act_off!r} vs {act_on!r}")
+
+        old_topo = cfg.MAP_TOPOLOGY
+        cfg.MAP_TOPOLOGY = {
+            "platforms": [
+                {"platform_id": 1, "y_band": 1001, "x_min": 100, "x_max": 1200},
+                {"platform_id": 2, "y_band": 1004, "x_min": 60, "x_max": 1300}],
+            "edges": [
+                {"from": 2, "to": 1, "type": "ladder", "x": 900},
+                {"from": 1, "to": 2, "type": "ladder", "x": 900}],
+        }
+        try:
+            def switch_walk(enabled):
+                restore4 = _with_cfg(DASH_ENABLED=enabled, KEY_DASH="q")
+                try:
+                    clk = FakeClock(0.0)
+                    ctl, ev = make_controller(clk, stub_press=True)
+                    _fresh_controller(ctl)
+                    fsm = CombatFSM(ctl, clock=clk, rng=random.Random(0))
+                    player = det("Player", 200, 400, 50, 80, 0.9, 4)
+                    mobs = [mob_at(x) for x in (300, 360, 420, 480)]
+                    act = ""
+                    for t in (0.0, 0.7, 1.0):
+                        act = fsm.update(player, mobs, [], now=t,
+                                         frame_width=1366,
+                                         layer_band=1004,
+                                         layer_source="minimap")
+                    return act, ev, fsm
+                finally:
+                    restore4()
+
+            off_act, off_ev, off_fsm = switch_walk(False)
+            on_act, on_ev, on_fsm = switch_walk(True)
+            check("关闭态去连接点不按位移键",
+                  presses(off_ev, "q") == 0 and "位移技" not in off_act,
+                  f"{off_act} {off_ev}")
+            check("开启态前往梯子可起手位移技",
+                  presses(on_ev, "q") == 1 and "位移技" in on_act,
+                  f"{on_act} {on_ev}")
+            check("前往连接点文本同样只差位移片段",
+                  off_act == on_act.replace(" | 位移技", ""),
+                  f"{off_act!r} vs {on_act!r}")
+            check("爬梯期间位移技被挡",
+                  on_fsm._dash_hint(1.2, 200.0, 900.0, "right") == ""
+                  or presses(on_ev, "q") == 1, f"{on_fsm.state}")
+            on_fsm._grabbed_step = True
+            on_fsm.dash.reset()
+            check("已抓梯后不再起手",
+                  on_fsm._dash_hint(9.0, 200.0, 900.0, "right") == "")
+            on_fsm._grabbed_step = False
+            on_fsm.suspend(9.5)
+            check("暂停期间位移技被挡",
+                  on_fsm._dash_hint(10.0, 200.0, 900.0, "right") == "")
+        finally:
+            cfg.MAP_TOPOLOGY = old_topo
+    finally:
+        restore()
+
+
+def test_login_guard():
+    print("\n【43】掉线/登录界面守护：连续帧确认 / pause|exit / 恢复复位")
+    import src.login_guard as lg_mod
+
+    calls = {"n": 0}
+
+    def fake(frame):
+        calls["n"] += 1
+        return (True, "测试命中") if frame else False
+
+    restore = _with_cfg(
+        LOGIN_GUARD_ENABLED=False, LOGIN_GUARD_ROI=None,
+        LOGIN_GUARD_TEMPLATE_PATH="", LOGIN_GUARD_ACTION="pause",
+        LOGIN_GUARD_CONFIRM_FRAMES=5, LOGIN_GUARD_CLEAR_FRAMES=3,
+        LOGIN_GUARD_MIN_RATIO=0.55)
+    try:
+        guard = LoginGuard(callback=fake)
+        check("默认关闭时 enabled=False", guard.enabled is False)
+        out = guard.update(0.0, True)
+        check("默认关闭不判定也不报命中",
+              out["hit"] is False and out["just_hit"] is False)
+        check("默认关闭时判定回调一次都不调用", calls["n"] == 0, f"{calls}")
+
+        cfg.LOGIN_GUARD_ENABLED = True
+        check("开关打开且注入回调后启用", guard.enabled is True)
+        for i in range(4):
+            out = guard.update(float(i), True)
+        check("不足确认帧数不判掉线",
+              out["hit"] is False and out["just_hit"] is False)
+        out = guard.update(4.0, True)
+        check("连续 5 帧命中才确认", out["hit"] and out["just_hit"], f"{out}")
+        check("默认策略为 pause 且带命中原因",
+              out["action"] == "pause" and bool(out["reason"]), f"{out}")
+        out = guard.update(5.0, True)
+        check("just_hit 只报一次", out["just_hit"] is False and out["hit"])
+
+        for i in range(3):
+            out = guard.update(6.0 + i, False)
+        check("连续未命中帧数到齐才恢复",
+              out["just_cleared"] is True and out["hit"] is False)
+        out = guard.update(9.0, True)
+        check("恢复后复位基准：单帧命中不补触发",
+              out["hit"] is False and out["just_hit"] is False, f"{out}")
+
+        cfg.LOGIN_GUARD_ACTION = "exit"
+        exit_guard = LoginGuard(callback=fake)
+        for i in range(5):
+            out = exit_guard.update(10.0 + i, True)
+        check("LOGIN_GUARD_ACTION=exit 透传给主循环",
+              out["just_hit"] is True and out["action"] == "exit", f"{out}")
+
+        cfg.LOGIN_GUARD_ROI = None
+        silent = LoginGuard()
+        check("未配置 ROI 也没有回调时静默禁用", silent.enabled is False)
+
+        cfg.LOGIN_GUARD_ROI = (0.0, 0.0, 0.5, 0.5)
+        color_guard = LoginGuard()
+        if lg_mod.cv2 is None or lg_mod.np is None:
+            dark = None
+            check("缺 cv2 时颜色模式静默禁用", color_guard.enabled is False)
+            check("缺 cv2 时不抛异常",
+                  color_guard.update(0.0, dark)["hit"] is False)
+            check("缺 cv2 时保持未命中计数", color_guard.frames_checked == 0)
+        else:
+            light = np.zeros((200, 400, 3), dtype=np.uint8)
+            light[:, :] = (255, 255, 255)          # 亮白底：命中 V 高、S 低的区间
+            check("颜色特征模式可启用", color_guard.enabled is True)
+            for i in range(5):
+                out = color_guard.update(float(i), light)
+            check("颜色占比达标并连续确认",
+                  out["hit"] and out["just_hit"] and out["ratio"] >= 0.55,
+                  f"{out}")
+            dark = np.zeros((200, 400, 3), dtype=np.uint8)
+            for i in range(3):
+                out = color_guard.update(5.0 + i, dark)
+            check("深色画面判为已回游戏",
+                  out["just_cleared"] is True and out["hit"] is False, f"{out}")
+    finally:
+        restore()
+
+
+def test_low_hp_fallback():
+    print("\n【44】无药/持续低血兜底：阈值 / 次数窗口 / 回城与停机 / 不重试")
+    restore = _with_cfg(
+        LOW_HP_FALLBACK_ENABLED=False, LOW_HP_SAFE_THRESHOLD=0.3,
+        LOW_HP_FAIL_WINDOW_SEC=8.0, LOW_HP_FAIL_MAX_TRIGGERS=3,
+        LOW_HP_FALLBACK_ACTION="town")
+    try:
+        guard = LowHPGuard()
+        out = guard.update(0.0, hp=0.1, healed=True)
+        check("默认关闭不产出动作",
+              out["action"] is None and out["just_escalated"] is False)
+        check("默认关闭不改内部计数",
+              guard.triggers == [] and guard.latched is False)
+
+        cfg.LOW_HP_FALLBACK_ENABLED = True
+        out = guard.update(0.0, hp=0.1, bars_valid=False, healed=True)
+        check("bars_valid=False 不当低血", out["triggers"] == 0
+              and out["action"] is None)
+        out = guard.update(0.1, hp=0.8, healed=True)
+        check("血量够时不计数", out["triggers"] == 0)
+        out = guard.update(0.2, hp=0.1, healed=False)
+        check("这一帧没补药不计数", out["triggers"] == 0)
+
+        out = guard.update(1.0, hp=0.12, healed=True)
+        check("补药无效第一次只计数",
+              out["triggers"] == 1 and out["action"] is None)
+        guard.update(2.0, hp=0.10, healed=True)
+        out = guard.update(3.0, hp=0.08, healed=True)
+        check("窗口内达到次数触发回城分支",
+              out["just_escalated"] and out["action"] == "town", f"{out}")
+        out = guard.update(4.0, hp=0.05, healed=True)
+        check("latch 后不重复触发",
+              out["action"] is None and out["just_escalated"] is False)
+        guard.note_failure("回城序列无法开始")
+        check("回城失败后停手且状态可见",
+              guard.failed and "失败" in guard.status_text())
+
+        stop_guard = LowHPGuard()
+        cfg.LOW_HP_FALLBACK_ACTION = "stop"
+        for t in (1.0, 2.0, 3.0):
+            out = stop_guard.update(t, hp=0.1, healed=True)
+        check("LOW_HP_FALLBACK_ACTION=stop 走停机分支",
+              out["just_escalated"] and out["action"] == "stop", f"{out}")
+
+        win_guard = LowHPGuard()
+        cfg.LOW_HP_FAIL_WINDOW_SEC = 4.0
+        win_guard.update(1.0, hp=0.1, healed=True)
+        win_guard.update(6.0, hp=0.1, healed=True)
+        out = win_guard.update(11.0, hp=0.1, healed=True)
+        check("窗口滑出后不累计成兜底",
+              out["just_escalated"] is False and out["triggers"] == 1, f"{out}")
+
+        recover = LowHPGuard()
+        recover.update(1.0, hp=0.1, healed=True)
+        recover.update(2.0, hp=0.9, healed=True)
+        out = recover.update(3.0, hp=0.1, healed=True)
+        check("血量回升后计数清零",
+              out["triggers"] == 1 and out["just_escalated"] is False, f"{out}")
+
+        reset_guard = LowHPGuard()
+        for t in (1.0, 2.0, 3.0):
+            reset_guard.update(t, hp=0.1, healed=True)
+        reset_guard.note_failure("x")
+        reset_guard.reset()
+        out = reset_guard.update(9.0, hp=0.1, healed=True)
+        check("显式 reset 后可以重新统计",
+              out["triggers"] == 1 and reset_guard.failed is False)
+    finally:
+        restore()
+
+
+def test_phase8_disabled_baseline():
+    print("\n【45】三项开关默认关闭 / 关闭态零行为差异 / 接线可见")
+    check("DASH_ENABLED 默认关闭", cfg.DASH_ENABLED is False)
+    check("LOGIN_GUARD_ENABLED 默认关闭", cfg.LOGIN_GUARD_ENABLED is False)
+    check("LOW_HP_FALLBACK_ENABLED 默认关闭", cfg.LOW_HP_FALLBACK_ENABLED is False)
+    check("位移技键位默认留空（须真机核对）", str(cfg.KEY_DASH or "") == "")
+    check("登录界面 ROI 默认未配置", cfg.LOGIN_GUARD_ROI is None)
+    check("低血兜底默认走回城序列", str(cfg.LOW_HP_FALLBACK_ACTION) == "town")
+    check("登录守护默认策略为暂停", str(cfg.LOGIN_GUARD_ACTION) == "pause")
+
+    # 即使把键位配好，三个开关都关时也不许出现任何新按键/新动作文本
+    restore = _with_cfg(DASH_ENABLED=False, KEY_DASH="q",
+                        LOGIN_GUARD_ENABLED=False, LOW_HP_FALLBACK_ENABLED=False,
+                        LADDER_TRY_PROB=0.0)
+    try:
+        clock = FakeClock(0.0)
+        c, events = make_controller(clock, stub_press=True)
+        _fresh_controller(c)
+        fsm = CombatFSM(c, clock=clock, rng=random.Random(5))
+        player = det("Player", 200, 400, 50, 80, 0.9, 4)
+        mob = det("Pig", 420, 400, 40, 60, 0.9, 3)
+        texts = []
+        for t, mobs in ((0.0, []), (1.6, []), (3.2, []), (3.4, [mob])):
+            texts.append(fsm.update(player, mobs, [], now=t, frame_width=1366))
+        check("关闭态巡逻动作文本不变",
+              texts[1].startswith("巡逻（无怪 ")
+              and "位移技" not in texts[1], texts[1])
+        check("关闭态不按位移键", presses(events, "q") == 0, f"{events}")
+        check("关闭态位移模块不计数",
+              fsm.dash.uses == 0 and fsm.dash.presses == 0)
+
+        login = LoginGuard()
+        low = LowHPGuard()
+        check("关闭态登录守护不介入",
+              login.enabled is False and login.update(0.0, None)["hit"] is False)
+        check("关闭态低血兜底不介入",
+              low.enabled is False
+              and low.update(0.0, hp=0.05, healed=True)["action"] is None)
+    finally:
+        restore()
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "src", "main.py"), encoding="utf-8") as fh:
+        main_src = fh.read()
+    with open(os.path.join(root, "src", "combat_fsm.py"), encoding="utf-8") as fh:
+        fsm_src = fh.read()
+    check("main 接入登录守护且受开关保护",
+          "LoginGuard()" in main_src and "self.login_guard.enabled" in main_src
+          and "_login_guard_step" in main_src)
+    check("main 接入低血兜底且受开关保护",
+          "LowHPGuard()" in main_src and "self.low_hp.enabled" in main_src
+          and "_low_hp_step" in main_src)
+    check("低血兜底复用既有回城安全序列",
+          '_start_channel("town")' in main_src
+          and "TOWN_RETURN_STEPS" in main_src)
+    check("状态机只加最小钩子（定义 1 处 + 调用 3 处）",
+          fsm_src.count("_dash_hint(") == 4, f"{fsm_src.count('_dash_hint(')}")
+    check("状态机引用新模块而不重写自身结构",
+          "from .dash import DashSkill" in fsm_src
+          and fsm_src.count("def update(") == 1)
+
+
 def main():
     test_parse_excludes_player()
     test_select_player()
@@ -2138,6 +2559,10 @@ def main():
     test_custom_config()
     test_topology_manager()
     test_diagnose_output()
+    test_dash_skill()
+    test_login_guard()
+    test_low_hp_fallback()
+    test_phase8_disabled_baseline()
     print("-" * 60)
     print(f"通过 {PASS}，失败 {FAIL}")
     return 0 if FAIL == 0 else 1

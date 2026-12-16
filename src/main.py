@@ -50,6 +50,14 @@
   · config_custom.yaml 外置参数（缺 PyYAML 回退内置解析），类型/范围/未知键校验；
   · 拓扑目录按地图名索引，F5 重载 / F6 切换并重置寻路；
   · --diagnose 强制 dry-run，周期打印分层/梯子匹配/接管/录制热键状态。
+
+第八阶段：三项挂机实战增强（全部默认关闭，关闭时主循环整块跳过）
+  · 职业位移赶路技：CombatFSM 在巡逻/走向拓扑连接点分支调用 dash.DashSkill，
+    刹车距离/平台边界/爬梯/换台/下跳/暂停期间自动停用（见 src/dash.py）；
+  · 掉线/回登录界面守护：login_guard.LoginGuard 连续帧确认后抬键停手，按
+    LOGIN_GUARD_ACTION 暂停或退出，恢复时复位基准不补触发；
+  · 无药/持续低血兜底：low_hp_guard.LowHPGuard 统计窗口内补药仍低血的次数，
+    达到上限后走既有 TOWN_RETURN_STEPS 回城或直接停机告警，不裸发按键、不重试。
 """
 
 from __future__ import annotations
@@ -83,6 +91,8 @@ from .keyboard_backend import precheck_input
 from .custom_config import apply_custom_config, report_text
 from .diagnose import build_diagnose_lines
 from .line_switch import ChannelAction
+from .login_guard import LoginGuard
+from .low_hp_guard import LowHPGuard
 from .minimap_tracker import LayerResolver
 from .monitor import AnomalyMonitor, CrowdGuard
 from .monster_state import MonsterTracker
@@ -198,6 +208,11 @@ class AutoMapleStory:
         self.topology_manager = TopologyManager()
         self._last_diagnose_log = 0.0
 
+        # 第八阶段：掉线守护 + 低血兜底（默认关闭；关闭时主循环整块跳过）
+        self.login_guard = LoginGuard()
+        self.low_hp = LowHPGuard()
+        self._low_hp_logged = 0
+
         self._stop_listener = None
         self._fps_t0 = time.perf_counter()
         self._fps_frames = 0
@@ -289,6 +304,20 @@ class AutoMapleStory:
                                        cfg.TOWN_RETURN_STEPS))
         else:
             logger.info("🚪 换线/回城未启用（CHANNEL_ACTION_ENABLED=False）")
+        # 第八阶段：只在真正启用时才多打一行日志，关闭态保持与改动前一致
+        if self.fsm.dash.enabled:
+            logger.warning("🏃 位移赶路技已启用：%s（刹车/边界/爬梯/下跳期间自动停用）",
+                           self.fsm.dash.describe())
+        if self.login_guard.enabled:
+            logger.warning("🔒 登录界面/掉线守护已启用：%s 策略=%s",
+                           self.login_guard.describe(),
+                           str(cfg.LOGIN_GUARD_ACTION).lower())
+        if self.low_hp.enabled:
+            logger.warning("🩸 低血兜底已启用：阈值=%.0f%% 窗口=%.0fs 次数=%d 策略=%s",
+                           float(cfg.LOW_HP_SAFE_THRESHOLD) * 100,
+                           float(cfg.LOW_HP_FAIL_WINDOW_SEC),
+                           int(cfg.LOW_HP_FAIL_MAX_TRIGGERS),
+                           str(cfg.LOW_HP_FALLBACK_ACTION).lower())
         manager = self.topology_manager
         if manager.names:
             logger.info("🗂️ 拓扑目录 %s：%d 张图（%s）；F5 重载 / F6 下一张",
@@ -599,6 +628,55 @@ class AutoMapleStory:
                          self.channel_action.last_error
                          or self.channel_action.state)
         return started
+
+    # ── 第八阶段：掉线守护 / 低血兜底 ────────────────────────────────
+    def _login_guard_step(self, wall, info):
+        """登录界面/掉线命中：抬键停手，再按 LOGIN_GUARD_ACTION 暂停或退出。"""
+        if info.get("just_hit"):
+            logger.error("🔒 登录界面/掉线检测命中：%s", info.get("reason") or "?")
+            if self.channel_action.active:
+                self.channel_action.abort("登录界面/掉线打断换线/回城")
+            if not self.controller.release_all():
+                logger.error("❌ 登录界面守护抬键失败，请手动检查按键状态")
+            self._pause_keys_released = True
+            # 冻结决策：登录界面里继续巡逻/打怪毫无意义，还可能误按菜单键
+            self.fsm.suspend(wall, "登录界面/掉线暂停")
+        action = f"登录界面/掉线（{info.get('reason') or '?'}），已停手"
+        if str(info.get("action") or "").lower() == "exit":
+            logger.error("🔒 LOGIN_GUARD_ACTION=exit：安全退出（已抬键）")
+            self.running = False
+            return f"{action}；按策略退出"
+        return f"{action}；按 pause 策略等待恢复"
+
+    def _low_hp_step(self, wall, healed=False):
+        """低血兜底：判定交给 LowHPGuard，动作复用既有安全序列，不裸发按键。"""
+        info = self.low_hp.update(
+            wall, hp=self.hp_percent,
+            bars_valid=(not self.anomaly.bars_invalid), healed=healed)
+        if info.get("just_escalated"):
+            logger.error("🩸 低血兜底触发：%s", info.get("reason") or "")
+            if str(info.get("action")) == "town":
+                # 先抬键再走回城序列：TOWN_RETURN_STEPS 自己会按需发键
+                self.controller.release_all()
+                if self._start_channel("town"):
+                    self.low_hp.note_started(wall)
+                    return
+                logger.error("🩸 回城序列无法开始（%s）：停手告警，不循环重试",
+                             self.channel_action.last_error
+                             or self.channel_action.state)
+                self.low_hp.note_failure("回城序列无法开始")
+                self.fsm.suspend(wall, "低血兜底回城失败")
+                return
+            logger.error("🩸 LOW_HP_FALLBACK_ACTION=stop：安全停机告警")
+            self.low_hp.note_failure("按配置停机")
+            self.controller.release_all()
+            self.fsm.suspend(wall, "低血兜底停机")
+            self.running = False
+        elif info.get("triggers"):
+            # 限频：只在计数变化时提示，避免每帧刷屏
+            if info["triggers"] != self._low_hp_logged:
+                self._low_hp_logged = info["triggers"]
+                logger.warning("🩸 %s", info.get("reason") or "补药后仍低血")
 
     def _apply_topology(self, topo, message):
         now = time.time()
@@ -937,11 +1015,36 @@ class AutoMapleStory:
 
                     # 用户点过预览窗/系统抢焦点时，先把游戏拉回前台再发按键
                     ensure_foreground(self.window_hwnd)
+                    # 0.5) 掉线/回登录界面守护（第八阶段）：默认关闭时整块跳过，
+                    #      开启后命中即抬键停手，不再发任何挂机按键
+                    if self.login_guard.enabled:
+                        guard = self.login_guard.update(wall, img)
+                        if guard["hit"]:
+                            self.action_text = self._login_guard_step(wall, guard)
+                            # 冻结 HP/MP 与画面静止计时，避免在登录界面刷异常告警
+                            self.anomaly.update(wall, override=True)
+                            self.crowd_guard.update(wall, [], override=True)
+                            if not self.running:
+                                break
+                            time.sleep(0.05)
+                            continue
+                        if guard["just_cleared"]:
+                            logger.info("✅ 已回到游戏画面：复位检测基准，恢复挂机")
+                            self.anomaly.reset_baselines(wall)
+                            # 重新登录后地图可能已经变了：清路径与瞬态，重新规划
+                            self.fsm.reset_after_map_change(wall)
+                            self._pause_keys_released = False
+                            self._last_fsm_state = ""
                     self.hp_percent, self.mp_percent = self.ui_detector.detect_both(img)
                     # bars_valid=False（异常监控判定读数为 0/UI 失效）时不狂按补药
+                    prev_heal_time = self.last_heal_time
                     self.last_heal_time = self.controller.auto_heal(
                         self.hp_percent, self.mp_percent, self.last_heal_time,
                         bars_valid=(not self.anomaly.bars_invalid))
+                    # 3.5) 无药/持续低血兜底（第八阶段）：默认关闭时整块跳过
+                    if self.low_hp.enabled:
+                        self._low_hp_step(
+                            wall, healed=(self.last_heal_time != prev_heal_time))
                     signature = self.ui_detector.frame_signature(img)
                     self.last_signature = signature
 

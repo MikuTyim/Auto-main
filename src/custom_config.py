@@ -63,6 +63,23 @@ _SPEC = {
     "CROWD_ACTION": ("choice", ("pause", "avoid", "alert")),
     "CROWD_ESCALATE_ACTION": ("choice", ("pause", "exit")),
     "PLATFORM_LAYER_SOURCE": ("choice", ("auto", "screen", "minimap")),
+    # 第八阶段：三项挂机增强（默认关闭，这里只补范围/取值校验）
+    "DASH_COOLDOWN_SEC": ("float", 0.0, 60.0),
+    "DASH_MIN_DISTANCE": ("float", 0.0, 2000.0),
+    "DASH_BRAKE_DISTANCE": ("float", 0.0, 2000.0),
+    "DASH_DOUBLE_GAP_SEC": ("float", 0.0, 2.0),
+    "DASH_MAX_CONSECUTIVE": ("int", 1, 20),
+    "DASH_CHAIN_RESET_SEC": ("float", 0.0, 30.0),
+    "DASH_KEY_GAP_SEC": ("float", 0.0, 2.0),
+    "LOGIN_GUARD_MIN_RATIO": ("float", 0.0, 1.0),
+    "LOGIN_GUARD_TEMPLATE_THRESHOLD": ("float", 0.0, 1.0),
+    "LOGIN_GUARD_CONFIRM_FRAMES": ("int", 1, 120),
+    "LOGIN_GUARD_CLEAR_FRAMES": ("int", 1, 120),
+    "LOGIN_GUARD_ACTION": ("choice", ("pause", "exit")),
+    "LOW_HP_SAFE_THRESHOLD": ("float", 0.01, 1.0),
+    "LOW_HP_FAIL_WINDOW_SEC": ("float", 0.0, 600.0),
+    "LOW_HP_FAIL_MAX_TRIGGERS": ("int", 1, 100),
+    "LOW_HP_FALLBACK_ACTION": ("choice", ("town", "stop")),
 }
 
 
