@@ -10,10 +10,12 @@
 P0-3 修复（小地图 ROI 与选点）：
   · ROI 先取面板外框，再按 MINIMAP_ROI_INSET 内缩，剥掉标题栏。标题栏里的
     「★新地图」橙色徽标（约 102..122, 6..17）与地图名是高饱和色，不内缩就会
-    被当成角色点，六帧恒为同一个坐标；
+    被当成角色点，六帧恒为同一个坐标（已复现：MAX_AREA 收紧时锁的就是徽标）；
   · 连续 MINIMAP_STATIC_UI_FRAMES 帧几乎不动的候选点判为 UI，进黑名单；
   · MINIMAP_MATCH_RADIUS 收窄到 20px，上一帧位置（prefer）只在
     MINIMAP_PREFER_TTL_SEC 内有效，避免长期锁死在旧点上。
+  · 待验证：黄色 HSV 在仓库附带的六张真机调试图（含 HUD 叠加）上是否还能
+    命中真角色点，见 tools/verify_yolo_logic.py【23e】的 [PENDING] 说明。
 
 P0-4 修复（层基准可信度）：
   · LayerResolver.band() 只在 fresh 且非 stale 时才用 minimap 层；
@@ -263,7 +265,7 @@ class MinimapTracker:
         return {"valid": True, "point": point, "error": ""}
 
     def _mask(self, crop):
-        """主角标记掩码：主 HSV 区间 + 环绕区间（红色跨 H=0/179 两端）。"""
+        """主角标记掩码：主 HSV 区间 + 可选第二区间（用于 H 环绕，如红色）。"""
         hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
         mask = cv2.inRange(
             hsv, np.array(cfg.MINIMAP_SELF_HSV_LOW, dtype=np.uint8),

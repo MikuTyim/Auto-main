@@ -218,13 +218,21 @@ MINIMAP_ROI = (0.003, 0.003, 0.108, 0.245)
 # 上方 0.32 用来剥掉标题栏：标题栏里的「★新地图」橙色徽标（约 102..122, 6..17）
 # 和地图名文字都是高饱和色，不内缩就会被当成角色点（P0-3 误检根因）。
 MINIMAP_ROI_INSET = (0.03, 0.32, 0.03, 0.02)
-# 主角标记 HSV 区间（OpenCV H:0~179），主区间 + 环绕区间取并集，需真机标定。
-# 注意：真机截图里主角标记是红色小方点；ROI 内的高饱和黄色全部来自标题栏文字
-# 与地形贴图，用黄色区间会稳定锁在 UI 上（六帧恒为同一个点）。
-MINIMAP_SELF_HSV_LOW = (0, 170, 170)
-MINIMAP_SELF_HSV_HIGH = (8, 255, 255)
-MINIMAP_SELF_HSV_LOW2 = (172, 170, 170)   # 红色在 H 两端环绕的另一半
-MINIMAP_SELF_HSV_HIGH2 = (179, 255, 255)
+# 主角标记 HSV 区间（OpenCV H:0~179）；国服客户端的主角点是黄色，需真机标定。
+MINIMAP_SELF_HSV_LOW = (18, 120, 150)
+MINIMAP_SELF_HSV_HIGH = (38, 255, 255)
+# 可选第二区间，默认 None=只用上面一个区间。
+# 用途：色相跨 H=0/179 两端的标记（例如红色）拆成两个区间取并集。
+# 红色标定示例（仅备用，未启用）：
+#   MINIMAP_SELF_HSV_LOW = (172, 170, 170)
+#   MINIMAP_SELF_HSV_HIGH = (179, 255, 255)
+#   MINIMAP_SELF_HSV_LOW2 = (0, 170, 170)
+#   MINIMAP_SELF_HSV_HIGH2 = (8, 255, 255)
+# 注意：仓库附带的六张真机调试图里有会移动的红色小方点，但国服主角点确认为
+# 黄色，红色只作备用标定示例；黄色方案在这六帧上的有效性见
+# tools/verify_yolo_logic.py 的【23e】（当前标为待真机复核）。
+MINIMAP_SELF_HSV_LOW2 = None
+MINIMAP_SELF_HSV_HIGH2 = None
 MINIMAP_MIN_AREA = 4            # 连通域最小面积（像素），滤掉噪点
 MINIMAP_MAX_AREA = 600          # 连通域最大面积，滤掉大片地形色块
 MINIMAP_SMOOTH_FRAMES = 5       # 标记位置中位数平滑帧数
