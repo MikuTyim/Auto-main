@@ -8,6 +8,10 @@
   · 主循环非阻塞，移动/攻击/跳跃/补药分别冷却，响应更快；
   · 增加帧率、推理耗时、目标距离、忽略玩家数等日志；
   · 异常时统一释放按键，不把方向键留在按下状态。
+
+2026-12-16 第一阶段：主循环不再自己写 if/else 战斗分支，改由 CombatFSM
+统一决策（群攻/Buff/拾取/无怪巡逻/拉黑脱困/安全下跳），这里只负责
+截图、推理、玩家跟踪和绘制；每帧调用 controller.tick() 收尾按键保持。
 """
 
 from __future__ import annotations
@@ -27,9 +31,10 @@ from .config import (
     PLAYER_GRACE_SEC, POTION_MIN_VALID, SHOW_WINDOW, WINDOW_TITLE,
 )
 from .controller import GameController
+from .combat_fsm import CombatFSM
 from .detector import FrameDetections, YoloDetector
 from .ui_detector import UIDetector, UIVisualizer
-from .utils import is_on_same_platform, select_nearest_monster
+from .utils import is_on_same_platform
 from .window_manager import (
     ScreenCapture, ensure_foreground, find_game_window, get_window_rect,
 )
@@ -62,6 +67,8 @@ class AutoMapleStory:
         self.window_hwnd = None
         self.detector = None
         self.controller = GameController()
+        # 战斗/巡逻闭环：所有按键决策都交给状态机，主循环只喂检测结果
+        self.fsm = CombatFSM(self.controller)
         self.capturer = ScreenCapture()
         self.ui_detector = UIDetector()
         self.ui_visualizer = UIVisualizer()
@@ -89,6 +96,7 @@ class AutoMapleStory:
         self.mp_percent = 1.0
         self.last_heal_time = 0.0
         self.ignored_players = 0
+        self.blacklist_count = 0
 
         self._stop_listener = None
         self._fps_t0 = time.perf_counter()
@@ -178,18 +186,20 @@ class AutoMapleStory:
         self.ignored_players = 0
         return None
 
-    def _update_target(self, dets, player):
-        current = self.target_detection
-        target, dist = select_nearest_monster(dets.monsters, player, current)
-        if target is None:
-            self.target_detection = None
-            self.target_pos = None
-            self.target_dist = None
-            return None, None
-        self.target_detection = target
-        self.target_pos = target.center
-        self.target_dist = dist
-        return target, dist
+    # ── 目标状态（选目标在 CombatFSM 内完成）────────────────────────
+    def _sync_target_view(self):
+        """把状态机的目标同步给可视化和日志，避免两处各选一次。"""
+        self.target_detection = self.fsm.target
+        self.target_pos = (self.target_detection.center
+                           if self.target_detection is not None else None)
+        self.target_dist = self.fsm.target_dist
+
+    def _log_blacklist(self):
+        count = len(self.fsm.blacklist)
+        if count > self.blacklist_count:
+            logger.warning("🧱 临时拉黑目标（现有 %d 个，%.0fs 后自动过期）",
+                           count, float(self.fsm.blacklist.ttl))
+        self.blacklist_count = count
 
     # ── 可视化 ──────────────────────────────────────────────────────
     def draw_visualization(self, img, dets, player, target, dist, action_text):
@@ -209,6 +219,8 @@ class AutoMapleStory:
                 color, label, thick = (0, 255, 255), f"TARGET {d.name} {d.conf:.2f}", 3
             elif d in dets.monsters:
                 color, label, thick = (0, 255, 0), f"{d.name} {d.conf:.2f}", 2
+            elif d in dets.ladders:
+                color, label, thick = (255, 160, 0), f"LADDER {d.conf:.2f}", 1
             else:
                 color, label, thick = (150, 150, 150), d.name, 1
             p1 = (int(d.x1), int(d.y1))
@@ -234,6 +246,10 @@ class AutoMapleStory:
                     (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 0), 2)
         cv2.putText(annotated, f"Action: {action_text}",
                     (10, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
+        cv2.putText(annotated,
+                    f"state {self.fsm.state} | nearby {self.fsm.nearby_count} | "
+                    f"ladders {len(dets.ladders)} | blacklist {self.blacklist_count}",
+                    (10, 100), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 160, 0), 1)
         if target is not None and dist is not None:
             same = is_on_same_platform(player, target)
             cv2.putText(annotated,
@@ -242,7 +258,7 @@ class AutoMapleStory:
                         f"ignored players {self.ignored_players}",
                         (10, 76), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 200, 255), 1)
         cv2.putText(annotated, "q quit | s save",
-                    (10, 100), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (200, 200, 200), 1)
+                    (10, 124), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (200, 200, 200), 1)
         return self.ui_visualizer.draw_ui_info(
             annotated, self.hp_percent, self.mp_percent)
 
@@ -306,20 +322,17 @@ class AutoMapleStory:
                     self.last_inference_ms = dets.inference_ms
 
                     player = self._update_player(dets, now)
-                    target, dist = self._update_target(dets, player)
 
-                    # 2) 决策/执行（只对 monster 列表，Player 永不成为目标）
-                    if player is None:
-                        self.controller.set_direction(None)
-                        action = "未检测到玩家（已释放方向键）"
-                        self.target_detection = None
-                        self.target_pos = None
-                        self.target_dist = None
-                    elif target is None:
-                        self.controller.set_direction(None)
-                        action = f"待机（附近无怪，怪物{len(dets.monsters)}）"
-                    else:
-                        action = self.controller.update_combat(player, target, dist)
+                    # 2) 决策/执行：战斗/巡逻/Buff/拾取/脱困全部由状态机完成
+                    #    状态机吃 wall clock；loop 的 now 是 perf_counter，只用于帧率/推理间隔
+                    wall = time.time()
+                    self.controller.tick(wall)
+                    action = self.fsm.update(
+                        player, dets.monsters, dets.ladders,
+                        now=wall, frame_width=dets.width)
+                    self._sync_target_view()
+                    target, dist = self.target_detection, self.target_dist
+                    self._log_blacklist()
                     self.action_text = action
 
                     # 3) 可视化
@@ -357,10 +370,11 @@ class AutoMapleStory:
                               if target is not None and dist is not None
                               else (target.name if target is not None else "None"))
                         logger.info("[状态] fps=%.1f 推理=%.1fms 帧=%d 玩家=%s "
-                                    "目标=%s 路人=%d 操作=%s",
+                                    "目标=%s 路人=%d 状态=%s 周边怪=%d 操作=%s",
                                     self.fps, self.last_inference_ms,
                                     self.frame_count, pl, tg,
-                                    self.ignored_players, action)
+                                    self.ignored_players, self.fsm.state,
+                                    self.fsm.nearby_count, action)
                     self.error_count = 0
 
                     # 4) 限制主循环帧率，避免空转

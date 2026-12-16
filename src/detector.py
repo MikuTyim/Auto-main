@@ -4,6 +4,7 @@
 关键改动（2026-12-09）：
   · 类别按模型自带的 names 解析，不再盲目信任硬编码 ID；
   · Player 与 Monster 分开输出，怪物列表永远不含玩家；
+  · Ladder 单独输出到 frame.ladders（巡逻换层用），不混进 monsters；
   · 多 Player 时按“画面锚点 + 上一帧位置”选出自己的角色，避免把路人当本体；
   · 输出框底边（脚底）坐标，供同层判断使用；
   · 推理异常只记日志并返回空结果，不把主循环打崩。
@@ -20,11 +21,26 @@ import numpy as np
 from ultralytics import YOLO
 
 from .config import (
-    CLASS_MONSTER, CLASS_MONSTER_NAMES, CLASS_PLAYER, CLASS_PLAYER_NAME,
-    CONF_THRESHOLD, DEVICE, IMGSZ, IOU_THRESHOLD, MAX_DET,
-    MONSTER_CONF_THRESHOLD, PLAYER_ANCHOR_RADIUS, PLAYER_ANCHOR_X,
-    PLAYER_ANCHOR_Y, PLAYER_CONF_THRESHOLD, PLAYER_TRACK_MAX_DIST, USE_HALF,
+    CLASS_LADDER, CLASS_LADDER_NAME, CLASS_MONSTER, CLASS_MONSTER_NAMES,
+    CLASS_PLAYER, CLASS_PLAYER_NAME, CONF_THRESHOLD, DEVICE, IMGSZ,
+    IOU_THRESHOLD, MAX_DET, MONSTER_CONF_THRESHOLD, PLAYER_ANCHOR_RADIUS,
+    PLAYER_ANCHOR_X, PLAYER_ANCHOR_Y, PLAYER_CONF_THRESHOLD,
+    PLAYER_TRACK_MAX_DIST, USE_HALF,
 )
+
+
+def resolve_class_ids(names, wanted, fallback=()):
+    """按模型 names 解析类别 ID；names 里没有时才用兜底 ID。
+
+    抽成独立函数是为了能离线单测（不需要真的加载模型）。
+    """
+    wanted = {str(x).strip().lower() for x in wanted}
+    try:
+        ids = {int(k) for k, v in (names or {}).items()
+               if str(v).strip().lower() in wanted}
+    except Exception:                                            # noqa: BLE001
+        ids = set()
+    return ids or {int(x) for x in fallback}
 
 
 @dataclass
@@ -75,13 +91,15 @@ class FrameDetections:
     detections: list = field(default_factory=list)
     players: list = field(default_factory=list)
     monsters: list = field(default_factory=list)
+    ladders: list = field(default_factory=list)
     width: int = 0
     height: int = 0
     inference_ms: float = 0.0
     error: str = ""
 
     def __bool__(self):
-        return bool(self.detections or self.players or self.monsters)
+        return bool(self.detections or self.players or self.monsters
+                    or self.ladders)
 
     def player(self):
         return self.players[0] if self.players else None
@@ -96,16 +114,16 @@ class YoloDetector:
         self._name_by_id = {int(k): str(v) for k, v in self.names.items()}
         self._id_by_name = {str(v).strip().lower(): int(k)
                             for k, v in self.names.items()}
-        self.player_ids = {
-            int(k) for k, v in self.names.items()
-            if str(v).strip().lower() == CLASS_PLAYER_NAME.strip().lower()
-        } or {int(CLASS_PLAYER)}
-        self.monster_ids = {
-            int(k) for k, v in self.names.items()
-            if str(v).strip().lower() in {str(n).strip().lower()
-                                          for n in CLASS_MONSTER_NAMES}
-        } or set(int(x) for x in CLASS_MONSTER)
-        self.class_filter = sorted(self.player_ids | self.monster_ids)
+        self.player_ids = resolve_class_ids(
+            self.names, (CLASS_PLAYER_NAME,), (CLASS_PLAYER,))
+        self.monster_ids = resolve_class_ids(
+            self.names, CLASS_MONSTER_NAMES, CLASS_MONSTER)
+        # 梯子单独解析：玩家/怪物优先级更高，避免 names 缺失时兜底 ID 撞车
+        self.ladder_ids = resolve_class_ids(
+            self.names, (CLASS_LADDER_NAME,), (CLASS_LADDER,))
+        self.ladder_ids -= (self.player_ids | self.monster_ids)
+        self.class_filter = sorted(
+            self.player_ids | self.monster_ids | self.ladder_ids)
         self.last_frame = FrameDetections()
 
     # ── 预热 ────────────────────────────────────────────────────────
@@ -156,7 +174,7 @@ class YoloDetector:
         return frame
 
     def _parse(self, results, width, height):
-        dets, players, monsters = [], [], []
+        dets, players, monsters, ladders = [], [], [], []
         try:
             boxes = results[0].boxes if results else None
         except Exception:
@@ -179,8 +197,13 @@ class YoloDetector:
             elif cls_id in self.monster_ids:
                 if conf >= float(MONSTER_CONF_THRESHOLD):
                     monsters.append(det)
+            elif cls_id in self.ladder_ids:
+                # 梯子只是“可交互地形”，绝不进 monsters，否则会被当攻击目标
+                if conf >= float(CONF_THRESHOLD):
+                    ladders.append(det)
         return FrameDetections(detections=dets, players=players,
-                               monsters=monsters, width=width, height=height)
+                               monsters=monsters, ladders=ladders,
+                               width=width, height=height)
 
     # ── 玩家选择（自己的角色）──────────────────────────────────────
     def select_player(self, frame, last_player=None):
