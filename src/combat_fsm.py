@@ -8,7 +8,8 @@
   · 所有时限都吃外部传入的 now（默认 time.time），方便离线自检用假时钟测边界。
 
 本模块解决的问题：
-  · 视野内长时间无怪时左右巡逻，并按概率尝试爬梯换层（Ladder 由 detector 单独暴露）；
+  · 视野内长时间无怪时左右巡逻；换层入口只走拓扑 ladder 边的 x 坐标 + 抓梯键，
+    frame.ladders（YOLO 梯子框）只用于可视化，不再参与决策；
   · 同一只怪打太久 / 想走却走不动 → 临时拉黑该坐标 + 跳跃脱困，黑名单到期自动恢复；
   · ALLOW_BELOW_LAYER_TARGET=True 时，对下方目标走“按住下 + 点跳”的安全下跳时序；
   · Buff 按各自冷却补放、拾取只在无目标或攻击间隙触发、群攻阈值按周边半径统计。
@@ -233,6 +234,9 @@ class CombatFSM:
                minimap_point=None, minimap_valid=False, stuck_enabled=True):
         now = self.clock() if now is None else float(now)
         monsters = list(monsters or ())
+        # ladders 仍按原签名接收（main 直接透传 frame.ladders），但第二步起不参与
+        # 任何决策：换层只认拓扑 ladder 边的 x。模型没有梯子类时这里恒为空，
+        # 属于正常状态，不能因此少走巡逻/换台分支。
         ladders = list(ladders or ())
         self.layer_band = None if layer_band is None else int(layer_band)
         self.layer_source = str(layer_source or "screen")
@@ -950,12 +954,13 @@ class CombatFSM:
                 f"（累计失败 {self._ladder_fail_count} 次）")
 
     def _switch_fallback(self, now, player, ladders, frame_width):
-        """没有拓扑数据时的老行为：追最近的梯子，没有梯子就随机巡逻。"""
-        if ladders and self._ladder_target is None \
-                and now >= self._ladder_retry_at:
-            self._ladder_target = min(
-                ladders, key=lambda l: _dist(_center(l), _center(player)))
-            self._ladder_until = now + float(cfg.LADDER_APPROACH_TIMEOUT)
+        """没有拓扑/不可达时的降级：只在本层来回巡逻，不按画面梯子框猜位置。
+
+        旧实现会从 frame.ladders 里挑最近的梯子走过去抓：模型没有梯子类时永远
+        挑不到，有梯子类时又可能挑到画面另一侧被遮挡的那把，把换台变成绕圈。
+        现在换层入口统一由拓扑 ladder 边驱动（见 _plan_path / _execute_step），
+        这里退化成纯巡逻，等下一次规划重试。
+        """
         return self._patrol(now, player, ladders, frame_width)
 
     def _reset_path(self):
@@ -1186,43 +1191,70 @@ class CombatFSM:
         return (f"巡逻（无怪 {idle:.1f}s，向{self._patrol_dir}）"
                 + (f" | {hint}" if hint else ""))
 
-    def _ladder_step(self, now, player, ladders):
-        """无怪巡逻时按概率尝试爬梯换层；同一时间只追一个梯子。"""
+    def _ladder_step(self, now, player, _ladders=()):
+        """无怪巡逻时按概率尝试爬梯换层：只认拓扑 ladder 边的 x 坐标。
+
+        _ladders 形参只为兼容旧调用（自检里直接调 _patrol 会传），内容一律不看：
+        画面里的梯子框会漏检（模型没梯子类/被怪挡住/出屏），按它找“最近的梯子”
+        只会在看不到梯子时把角色带到墙边。无拓扑即纯巡逻，不猜梯子位置。
+        """
         controller = self.controller
 
-        # 正在接近某把梯子：继续走，超时才放弃（梯子短暂漏检也仍按记忆位置走）
+        # 正在接近某把梯子：继续走，超时才放弃（梯子边是拓扑静态数据，不依赖检测）
         if self._ladder_target is not None:
             if now > self._ladder_until:
                 self._ladder_target = None
                 self._ladder_fail_count += 1   # 看门狗的“爬梯失败”来源之一
+                self._ladder_retry_at = now + float(cfg.LADDER_COOLDOWN)
                 return ""
 
         if self._ladder_target is None:
-            if not ladders or now < self._ladder_retry_at:
+            if now < self._ladder_retry_at:
+                return ""
+            edge = self._pick_ladder_exit(player)
+            if edge is None:
                 return ""
             if self.rng.random() > float(cfg.LADDER_TRY_PROB):
                 return ""
-            px, py = _center(player)
-            self._ladder_target = min(
-                ladders, key=lambda l: _dist(_center(l), (px, py)))
+            self._ladder_target = edge
             self._ladder_until = now + float(cfg.LADDER_APPROACH_TIMEOUT)
 
-        lc = _center(self._ladder_target)
+        lx = float(self._ladder_target.walk_x)
         px = _center(player)[0]
-        if abs(lc[0] - px) <= float(cfg.LADDER_APPROACH_TOLERANCE):
+        if abs(lx - px) <= float(cfg.LADDER_APPROACH_TOLERANCE):
             self._ladder_retry_at = now + float(cfg.LADDER_COOLDOWN)
             self._ladder_settle_until = now + float(
                 cfg.PLATFORM_LADDER_SETTLE_SEC)
             self._ladder_target = None
             controller.press_ladder()
             return "抓梯尝试换层"
-        self._patrol_dir = "right" if lc[0] > px else "left"
+        self._patrol_dir = "right" if lx > px else "left"
         self._patrol_until = now + float(cfg.PATROL_SWITCH_SEC[0])
         controller.set_direction(self._patrol_dir)
         # 第八阶段：走向梯子（连接点）这段允许位移技，到梯子附近由刹车距离挡掉
-        hint = self._dash_hint(now, px, lc[0], self._patrol_dir)
-        return (f"走向梯子（{abs(lc[0] - px):.0f}px）"
+        hint = self._dash_hint(now, px, lx, self._patrol_dir)
+        return (f"走向梯子（{abs(lx - px):.0f}px）"
                 + (f" | {hint}" if hint else ""))
+
+    def _pick_ladder_exit(self, player):
+        """当前平台上最近的拓扑梯子出口；无拓扑/本平台没有梯子边返回 None。"""
+        if not self.topology.active:
+            return None
+        feet = _feet(player)
+        center = _center(player)
+        px = center[0] if center is not None else None
+        node = self.topology.node_for(
+            self.layer_band, feet[1] if feet is not None else None, x=px)
+        if node is None:
+            self._warn_node_miss(px, during="巡逻爬梯")
+            return None
+        exits = [edge for edge in self.topology.neighbors(node.platform_id)
+                 if edge.action == "ladder"]
+        if not exits:
+            return None
+        if px is None:
+            return exits[0]
+        return min(exits, key=lambda edge: abs(float(edge.walk_x) - float(px)))
 
     def _reset_patrol(self):
         self._patrol_dir = None

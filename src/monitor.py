@@ -10,11 +10,18 @@
 对外：
   CrowdGuard.update(now, others)            → 是否处于路人保护
   CrowdGuard.avoid_direction(own, others, width) → 避让方向
+  other_player_list(frame, own)             → 路人数量的唯一取数口径
   AnomalyMonitor.update(...)                → 本次新产生的告警文本列表
   AnomalyMonitor.paused / reason_text()     → 是否需要抬键暂停
+
+第二步（2026-12-16）：路人取数不再依赖“players 里除自己之外还有几个”。
+模型把路人单独成类（OTHER_PLAYER_CLASS_NAMES）时 players 里只有主角，旧口径
+永远是 0、路人保护形同虚设；现在优先用 frame.other_players，为空才退回旧口径。
 """
 
 from __future__ import annotations
+
+import math
 
 from . import config as cfg
 
@@ -22,6 +29,38 @@ try:                                                             # Windows 声�
     import winsound
 except Exception:                                                # noqa: BLE001
     winsound = None
+
+# 自己和“同一个框的另一份检测”判定半径：与 tools/verify 里的同目标去重一致
+SELF_DEDUPE_PX = 45.0
+
+
+def other_player_list(frame, own=None):
+    """从一帧检测里取“其他玩家”列表（CrowdGuard 的唯一入口）。
+
+    优先 frame.other_players：detector 已按类名把路人分出，里面不可能有自己。
+    为空时退回旧语义“players 里去掉自己”，保证只训练了单一 Player 类的模型
+    仍然能挡住抢图；自己漏检时按位置排除，避免把自己当路人。
+    """
+    if frame is None:
+        return []
+    others = list(getattr(frame, "other_players", ()) or ())
+    if others:
+        return others
+    players = list(getattr(frame, "players", ()) or ())
+    if not players:
+        return []
+    own_center = getattr(own, "center", None)
+    result = []
+    for player in players:
+        if player is own:
+            continue
+        center = getattr(player, "center", None)
+        if (own_center is not None and center is not None
+                and math.hypot(center[0] - own_center[0],
+                               center[1] - own_center[1]) <= SELF_DEDUPE_PX):
+            continue
+        result.append(player)
+    return result
 
 
 def beep(times=1, freq=880, duration_ms=180):

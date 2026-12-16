@@ -79,7 +79,7 @@ from src.minimap_tracker import (  # noqa: E402
     minimap_roi_points, minimap_roi_report, select_self_dot,
 )
 from src.map_topology import load_topology, parse_topology  # noqa: E402
-from src.monitor import AnomalyMonitor, CrowdGuard  # noqa: E402
+from src.monitor import AnomalyMonitor, CrowdGuard, other_player_list  # noqa: E402
 from src.monster_state import (  # noqa: E402
     MonsterTracker, count_platform_alive, platform_band,
 )
@@ -456,46 +456,75 @@ def test_patrol():
           any(kind == "down" and k in ("left", "right")
               for kind, k in events), f"{events}")
 
-    # 梯子：概率拉满，玩家与梯子同 x → 按抓梯键，且冷却内不连按
+    # 梯子（第二步）：换层入口只认拓扑 ladder 边的 x，画面梯子框不参与决策
     old_prob = cfg.LADDER_TRY_PROB
+    old_topo = cfg.MAP_TOPOLOGY
     cfg.LADDER_TRY_PROB = 1.0
     try:
+        cfg.MAP_TOPOLOGY = {
+            "platforms": [
+                {"platform_id": 1, "y_band": 1004, "x_min": 100, "x_max": 1200},
+                {"platform_id": 2, "y_band": 1001, "x_min": 100, "x_max": 1200},
+            ],
+            "edges": [{"from": 1, "to": 2, "type": "ladder", "x": 505}],
+        }
         clock = FakeClock(0.0)
         c2, events2 = make_controller(clock, stub_press=True)
         fsm2 = CombatFSM(c2, clock=clock, rng=random.Random(0))
-        ladder = det("Ladder", 505, 300, 30, 120, 0.8, 1)
-        fsm2.update(player, [], [ladder], now=0.0, frame_width=1366)
+        # 不传任何梯子框：模型没有梯子类 / 梯子被遮挡都等价于 ladders 为空
+        fsm2.update(player, [], [], now=0.0, frame_width=1366,
+                    layer_band=1004, layer_source="minimap")
         clock.set(float(cfg.IDLE_PATROL_SEC) + 0.01)
-        fsm2.update(player, [], [ladder],
-                   now=float(cfg.IDLE_PATROL_SEC) + 0.01, frame_width=1366)
-        check("巡逻时按抓梯键", presses(events2, cfg.KEY_LADDER_GRAB) == 1,
-              f"{events2}")
+        fsm2.update(player, [], [],
+                    now=float(cfg.IDLE_PATROL_SEC) + 0.01, frame_width=1366,
+                    layer_band=1004, layer_source="minimap")
+        check("巡逻时按拓扑梯子 x 抓梯",
+              presses(events2, cfg.KEY_LADDER_GRAB) == 1, f"{events2}")
         clock.set(float(cfg.IDLE_PATROL_SEC) + 1.0)
-        fsm2.update(player, [], [ladder],
-                   now=float(cfg.IDLE_PATROL_SEC) + 1.0, frame_width=1366)
+        fsm2.update(player, [], [],
+                    now=float(cfg.IDLE_PATROL_SEC) + 1.0, frame_width=1366,
+                    layer_band=1004, layer_source="minimap")
         check("抓梯冷却内不连按",
               presses(events2, cfg.KEY_LADDER_GRAB) == 1, f"{events2}")
-    finally:
-        cfg.LADDER_TRY_PROB = old_prob
 
-    # 梯子在远处：先朝梯子走，不直接按抓梯
-    clock = FakeClock(0.0)
-    c3, events3 = make_controller(clock, stub_press=False)
-    fsm3 = CombatFSM(c3, clock=clock, rng=random.Random(0))
-    far_ladder = det("Ladder", 900, 300, 30, 120, 0.8, 1)
-    old_prob = cfg.LADDER_TRY_PROB
-    cfg.LADDER_TRY_PROB = 1.0
-    try:
-        fsm3.update(player, [], [far_ladder], now=0.0, frame_width=1366)
+        # 拓扑梯子在远处：先朝梯子走，不直接按抓梯
+        cfg.MAP_TOPOLOGY = {
+            "platforms": [
+                {"platform_id": 1, "y_band": 1004, "x_min": 100, "x_max": 1200},
+                {"platform_id": 2, "y_band": 1001, "x_min": 100, "x_max": 1200},
+            ],
+            "edges": [{"from": 1, "to": 2, "type": "ladder", "x": 900}],
+        }
+        clock = FakeClock(0.0)
+        c3, events3 = make_controller(clock, stub_press=False)
+        fsm3 = CombatFSM(c3, clock=clock, rng=random.Random(0))
+        fsm3.update(player, [], [], now=0.0, frame_width=1366,
+                    layer_band=1004, layer_source="minimap")
         clock.set(float(cfg.IDLE_PATROL_SEC) + 0.01)
-        fsm3.update(player, [], [far_ladder],
-                   now=float(cfg.IDLE_PATROL_SEC) + 0.01, frame_width=1366)
+        fsm3.update(player, [], [],
+                    now=float(cfg.IDLE_PATROL_SEC) + 0.01, frame_width=1366,
+                    layer_band=1004, layer_source="minimap")
+        check("远处拓扑梯子先走向它", c3.held_dir == "right", f"{c3.held_dir}")
+        check("没到梯子不抓梯",
+              not any(kind == "down" and k == cfg.KEY_LADDER_GRAB
+                      for kind, k in events3), f"{events3}")
+
+        # 没有拓扑时只传画面梯子框：既不走过去也不抓梯（不猜梯子位置）
+        cfg.MAP_TOPOLOGY = {}
+        clock = FakeClock(0.0)
+        c5, events5 = make_controller(clock, stub_press=True)
+        fsm5 = CombatFSM(c5, clock=clock, rng=random.Random(0))
+        box_ladder = det("Ladder", 900, 300, 30, 120, 0.8, 1)
+        fsm5.update(player, [], [box_ladder], now=0.0, frame_width=1366)
+        clock.set(float(cfg.IDLE_PATROL_SEC) + 0.01)
+        fsm5.update(player, [], [box_ladder],
+                    now=float(cfg.IDLE_PATROL_SEC) + 0.01, frame_width=1366)
+        check("无拓扑时画面梯子框不触发抓梯",
+              presses(events5, cfg.KEY_LADDER_GRAB) == 0
+              and fsm5._ladder_target is None, f"{events5}")
     finally:
         cfg.LADDER_TRY_PROB = old_prob
-    check("远处梯子先走向它", c3.held_dir == "right", f"{c3.held_dir}")
-    check("没到梯子不抓梯",
-          not any(kind == "down" and k == cfg.KEY_LADDER_GRAB
-                  for kind, k in events3), f"{events3}")
+        cfg.MAP_TOPOLOGY = old_topo
 
     # 贴左边缘巡逻要折返向右，避免一直撞墙
     clock = FakeClock(0.0)
@@ -2241,12 +2270,20 @@ def test_items_blocked_while_busy():
         fsm.update(player, [], [], now=0.0, frame_width=1366)
         check("踩稳平台时会补 Buff", presses(events, "7") == 1, f"{events}")
 
-        ladder = det("Ladder", 900, 400, 20, 200, 0.9, 1)
+        # 第二步：爬梯接近只由拓扑 ladder 边驱动，画面里传不传梯子框都一样
+        fsm.topology = parse_topology({
+            "platforms": [
+                {"platform_id": 1, "y_band": 1004, "x_min": 100, "x_max": 1200},
+                {"platform_id": 2, "y_band": 1001, "x_min": 100, "x_max": 1200},
+            ],
+            "edges": [{"from": 1, "to": 2, "type": "ladder", "x": 900}],
+        })
         fsm._ladder_retry_at = 0.0
         fsm._idle_since = 0.0
         buffs_before = presses(events, "7")
         picks_before = presses(events, cfg.KEY_PICKUP)
-        fsm.update(player, [], [ladder], now=2.0, frame_width=1366)
+        fsm.update(player, [], [], now=2.0, frame_width=1366,
+                   layer_band=1004, layer_source="minimap")
         check("爬梯接近中不补 Buff", presses(events, "7") == buffs_before,
               f"{events}")
         check("爬梯接近中不拾取",
@@ -5371,6 +5408,323 @@ def test_detector_single_backend_path():
           resolve_name_table({}, "models/best.pt"))
 
 
+# ─────────── 第二步：拆掉 Ground / Ladder 的 YOLO 依赖（2026-12-16）───────────
+
+def _chinese_three_class_boxes():
+    """640×480 画面：主角色在锚点附近，两只怪同层并排在右侧。"""
+    return [Box(0, 0.92, [290, 380, 340, 460]),
+            Box(1, 0.85, [420, 380, 460, 440]),
+            Box(2, 0.84, [520, 380, 560, 440])]
+
+
+def test_end_to_end_chinese_model():
+    print("\n【69】端到端：中文三类模型（无 Ground/Ladder）识别→血条→本层计数→换台→巡逻")
+    restore = _with_cfg(PLAYER_CLASS_NAMES=["主角色"],
+                        OTHER_PLAYER_CLASS_NAMES=[],
+                        IGNORED_CLASS_NAMES=[], MONSTER_CLASS_NAMES="*",
+                        MONSTER_HP_ENABLED=True)
+    try:
+        with _DetectorLogSink() as sink:
+            d = _fake_detector({0: "主角色", 1: "绿水灵", 2: "蓝蘑菇"},
+                               _chinese_three_class_boxes())
+            frame = d.detect(_blank_frame())
+            errors = sink.errors()
+        check("模型没有 Ground/Ladder 类也能正常加载",
+              d.class_name_source == "model" and d.ladder_ids == set(),
+              f"{d.class_name_source}/{sorted(d.ladder_ids)}")
+        check("识别出 1 主角 + 2 怪、frame.ladders 为空",
+              len(frame.players) == 1 and len(frame.monsters) == 2
+              and frame.ladders == [],
+              f"{len(frame.players)}/{len(frame.monsters)}/"
+              f"{len(frame.ladders)}")
+        player = d.select_player(frame)
+        check("仍能选出本体", player is not None, f"{player}")
+
+        samples = MonsterHPBarDetector().detect_batch(
+            _blank_frame(), frame.monsters)
+        check("血条检测按 monster_ids 的结果逐个出样本（不看类名）",
+              len(samples) == 2 and all("has_hp_bar" in s for s in samples),
+              samples)
+        targets = MonsterTracker().update(frame.monsters, player,
+                                          frame.width, 0.0, samples)
+        check("本层计数=2（脚底 Y + x 区间，无需地面框）",
+              count_platform_alive(targets, player, frame.width) == 2,
+              count_platform_alive(targets, player, frame.width))
+        check("整条链路没有 ERROR 日志", not errors, errors[:2])
+
+        clock = FakeClock(0.0)
+        c, events = make_controller(clock, stub_press=True)
+        _fresh_controller(c)
+        fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+        fsm.topology = parse_topology({
+            "platforms": [
+                {"platform_id": 1, "y_band": 1004, "x_min": 100, "x_max": 1200},
+                {"platform_id": 2, "y_band": 1001, "x_min": 100, "x_max": 1200},
+            ],
+            "edges": [{"from": 1, "to": 2, "type": "drop",
+                       "x_min": 700, "x_max": 800}],
+        })
+        mobs = [mob_at(x, feet=430) for x in (380, 440, 500, 560)]
+        for t in (0.0, 0.7, 1.0):
+            clock.set(t)
+            fsm.update(player, mobs, frame.ladders, now=t,
+                       frame_width=frame.width, layer_band=1004,
+                       layer_source="minimap")
+        check("满怪按拓扑 drop 边规划换台（模型无梯子类也成立）",
+              fsm.state == "switch" and bool(fsm._path)
+              and fsm._path[0]["action"] == "drop", f"{fsm._path}")
+        clock.set(1.2)
+        fsm.update(player, mobs, frame.ladders, now=1.2,
+                   frame_width=frame.width, layer_band=1004,
+                   layer_source="minimap")
+        check("换台过程中不会去按抓梯键",
+              presses(events, cfg.KEY_LADDER_GRAB) == 0, f"{events}")
+
+        clock2 = FakeClock(0.0)
+        c2, _events2 = make_controller(clock2, stub_press=True)
+        _fresh_controller(c2)
+        fsm2 = CombatFSM(c2, clock=clock2, rng=random.Random(2))
+        fsm2.topology = parse_topology({})
+        fsm2.update(player, [], frame.ladders, now=0.0,
+                    frame_width=frame.width)
+        clock2.set(float(cfg.IDLE_PATROL_SEC) + 0.01)
+        fsm2.update(player, [], frame.ladders,
+                    now=float(cfg.IDLE_PATROL_SEC) + 0.01,
+                    frame_width=frame.width)
+        check("无怪后照常巡逻，frame.ladders 为空不报错",
+              fsm2.state in ("patrol", "patrol_turn")
+              and c2.held_dir in ("left", "right"),
+              f"{fsm2.state}/{c2.held_dir}")
+    finally:
+        restore()
+
+
+def test_switch_without_topology_pure_patrol():
+    print("\n【70】无拓扑 + 无梯子类：换台请求降级纯巡逻，不抛异常、不猜梯子位置")
+    restore = _with_cfg(PLAYER_CLASS_NAMES=["主角色"],
+                        OTHER_PLAYER_CLASS_NAMES=[],
+                        IGNORED_CLASS_NAMES=[], MONSTER_CLASS_NAMES="*",
+                        MAP_TOPOLOGY={})
+    try:
+        with _DetectorLogSink():
+            d = _fake_detector({0: "主角色", 1: "绿水灵"})
+        check("模型里没有梯子类", d.ladder_ids == set(), sorted(d.ladder_ids))
+
+        player = det("Player", 500, 400, 50, 80, 0.9, 4)
+        mobs = [mob_at(x) for x in (420, 480, 540, 600)]
+        clock = FakeClock(0.0)
+        c, events = make_controller(clock, stub_press=True)
+        _fresh_controller(c)
+        fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+        fsm.topology = parse_topology({})
+        error = ""
+        try:
+            for t in (0.0, 0.7, 1.0, 1.2, 1.5):
+                clock.set(t)
+                fsm.update(player, mobs, [], now=t, frame_width=1366,
+                           layer_band=1004, layer_source="minimap")
+        except Exception as e:                                   # noqa: BLE001
+            error = f"{type(e).__name__}: {e}"
+        check("无拓扑时换台不抛异常", error == "", error)
+        check("降级成纯巡逻（仍在换台状态，但已在走位）",
+              fsm.state == "switch" and c.held_dir in ("left", "right"),
+              f"{fsm.state}/{c.held_dir}")
+        check("不抓梯、不记忆梯子目标",
+              presses(events, cfg.KEY_LADDER_GRAB) == 0
+              and fsm._ladder_target is None, f"{events}")
+        check("路径缓存保持空（没猜出假路径）", fsm._path == [], f"{fsm._path}")
+    finally:
+        restore()
+
+
+def test_legacy_wildcard_excludes_ground():
+    print("\n【71】legacy 8 类 + 通配：id 0（旧 Ground）不进怪物，提示只打一次")
+    import tempfile
+
+    boxes = [Box(0, 0.95, [0, 400, 639, 479]),      # 旧 Ground 地面框
+             Box(4, 0.90, [290, 380, 340, 460]),    # 旧 Player
+             Box(2, 0.85, [420, 380, 460, 440])]    # 旧 Mushroom
+    restore = _with_cfg(PLAYER_CLASS_NAMES=["Player"],
+                        OTHER_PLAYER_CLASS_NAMES=[],
+                        IGNORED_CLASS_NAMES=[], MONSTER_CLASS_NAMES="*",
+                        CLASS_PLAYER=4, CLASS_MONSTER=[2, 3, 5, 6, 7],
+                        CLASS_LADDER=1)
+    try:
+        with _DetectorLogSink() as sink:
+            d = _fake_detector({}, model_path=os.path.join(
+                tempfile.gettempdir(), "auto-main-legacy-ground", "best.pt"),
+                boxes=boxes)
+            frame = d.detect(_blank_frame())
+            texts = sink.texts()
+        check("来源=legacy 且怪物通配",
+              d.class_name_source == "legacy" and d.wildcard_monsters is True,
+              f"{d.class_name_source}/{d.wildcard_monsters}")
+        check("id 0 被排除出怪物集合",
+              0 not in d.monster_ids and d.excluded_monster_ids == {0},
+              f"{sorted(d.monster_ids)}/{sorted(d.excluded_monster_ids)}")
+        check("推理过滤里也没有地面类",
+              d.class_filter is not None and 0 not in d.class_filter,
+              d.class_filter)
+        check("地面框既不进 monsters 也不进 detections",
+              all(m.cls_id != 0 for m in frame.monsters)
+              and all(x.cls_id != 0 for x in frame.detections),
+              [x.cls_id for x in frame.detections])
+        check("真实怪照常进 monsters",
+              [m.cls_id for m in frame.monsters] == [2],
+              [m.cls_id for m in frame.monsters])
+        check("自保提示只打一次",
+              sum(1 for text in texts if "旧 Ground" in text) == 1, texts)
+    finally:
+        restore()
+
+
+def test_ground_boxes_ignored_everywhere():
+    print("\n【74】地面框不参与选怪/本层计数/平台边界（无 Ground 类也照跑）")
+    import tempfile
+
+    boxes = [Box(0, 0.95, [0, 400, 639, 479]),      # 旧 Ground 地面框
+             Box(4, 0.90, [290, 380, 340, 460]),
+             Box(2, 0.85, [420, 380, 460, 440])]
+    restore = _with_cfg(PLAYER_CLASS_NAMES=["Player"],
+                        OTHER_PLAYER_CLASS_NAMES=[],
+                        IGNORED_CLASS_NAMES=[], MONSTER_CLASS_NAMES="*")
+    try:
+        with _DetectorLogSink():
+            d = _fake_detector({}, model_path=os.path.join(
+                tempfile.gettempdir(), "auto-main-ground-ignore",
+                "best.pt"), boxes=boxes)
+            frame = d.detect(_blank_frame())
+        player = d.select_player(frame)
+        check("本体仍能选出", player is not None, f"{player}")
+        targets = MonsterTracker().update(frame.monsters, player,
+                                          frame.width, 0.0)
+        check("候选目标里没有地面框",
+              len(targets) == 1 and getattr(targets[0], "cls_id", -1) == 2,
+              [getattr(m, "cls_id", -1) for m in targets])
+        check("选怪结果就是那只真怪",
+              select_nearest_monster(targets, player)[0] is targets[0],
+              f"{select_nearest_monster(targets, player)[0]}")
+        check("本层计数只算真怪",
+              count_platform_alive(targets, player, frame.width) == 1,
+              count_platform_alive(targets, player, frame.width))
+
+        # 平台边界只来自拓扑 x_min/x_max + 边距（小地图层驱动），与地面框无关
+        clock = FakeClock(0.0)
+        c, _events = make_controller(clock, stub_press=True)
+        _fresh_controller(c)
+        fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+        fsm.topology = parse_topology({
+            "platforms": [{"platform_id": 1, "y_band": 1004,
+                           "x_min": 300, "x_max": 1000}],
+            "edges": [],
+        })
+        fsm.update(player, targets, frame.ladders, now=0.0,
+                   frame_width=frame.width, layer_band=1004,
+                   layer_source="minimap")
+        check("平台安全区间按拓扑收缩（与地面框无关）",
+              fsm.x_bounds == (340.0, 960.0), f"{fsm.x_bounds}")
+        check("状态机的本层怪数=1", fsm.platform_alive == 1,
+              f"{fsm.platform_alive}")
+    finally:
+        restore()
+
+
+def test_crowd_guard_other_players_paths():
+    print("\n【72】CrowdGuard：other_players 有值/无值两条路径")
+    own = det("Player", 300, 400, 50, 80, 0.9, 4)
+    guest = det("Guest", 500, 400, 50, 80, 0.9, 1)
+    other = det("Player", 800, 400, 50, 80, 0.9, 4)
+    near_dup = det("Player", 310, 405, 50, 80, 0.6, 4)
+
+    frame_new = FrameDetections(players=[own], other_players=[guest])
+    frame_old = FrameDetections(players=[own, other])
+    check("路人组非空时直接用 other_players",
+          other_player_list(frame_new, own) == [guest],
+          f"{other_player_list(frame_new, own)}")
+    check("路人组为空时退回 players 减自己",
+          other_player_list(frame_old, own) == [other],
+          f"{other_player_list(frame_old, own)}")
+    check("只有自己时退回 0 个",
+          other_player_list(FrameDetections(players=[own]), own) == [])
+    check("同一位置的第二份自己框不算路人",
+          other_player_list(FrameDetections(players=[own, near_dup, other]),
+                            own) == [other],
+          f"{other_player_list(FrameDetections(players=[own, near_dup, other]), own)}")
+    check("空帧/空列表安全",
+          other_player_list(None, own) == []
+          and other_player_list(FrameDetections(), None) == [])
+
+    restore = _with_cfg(CROWD_GUARD_ENABLED=True, CROWD_MIN_PLAYERS=1,
+                        CROWD_TRIGGER_SEC=1.0, CROWD_PRESENCE_GRACE_SEC=0.6,
+                        CROWD_CLEAR_SEC=3.0, CROWD_BEEP_ENABLED=False)
+    try:
+        g1 = CrowdGuard(notifier=lambda n=1: None)
+        active = False
+        for t in (0.0, 0.5, 1.1):
+            active = g1.update(t, other_player_list(frame_new, own))
+        check("路人组路径能触发保护", active is True and g1.active is True)
+
+        g2 = CrowdGuard(notifier=lambda n=1: None)
+        for t in (0.0, 0.5, 1.1):
+            g2.update(t, other_player_list(frame_old, own))
+        check("旧语义路径同样能触发保护", g2.active is True)
+
+        g3 = CrowdGuard(notifier=lambda n=1: None)
+        for t in (0.0, 0.5, 1.1):
+            g3.update(t, other_player_list(FrameDetections(players=[own]), own))
+        check("只有自己时永远不触发", g3.active is False)
+    finally:
+        restore()
+
+
+def test_topology_ladder_without_ladder_class():
+    print("\n【73】有拓扑 + 梯子类缺失：仍按拓扑 x 走到位并抓梯")
+    with _DetectorLogSink():
+        d = _fake_detector({0: "主角色", 1: "绿水灵", 2: "蓝蘑菇"},
+                           [Box(0, 0.92, [290, 380, 340, 460])])
+    frame = d.detect(_blank_frame())
+    check("梯子类缺失且 frame.ladders 为空",
+          d.ladder_ids == set() and frame.ladders == [],
+          f"{sorted(d.ladder_ids)}/{frame.ladders}")
+
+    restore = _with_cfg(MAP_TOPOLOGY={})
+    old_prob = cfg.LADDER_TRY_PROB
+    cfg.LADDER_TRY_PROB = 1.0
+    try:
+        clock = FakeClock(0.0)
+        c, events = make_controller(clock, stub_press=True)
+        _fresh_controller(c)
+        fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+        fsm.topology = parse_topology({
+            "platforms": [
+                {"platform_id": 1, "y_band": 1004, "x_min": 100, "x_max": 1200},
+                {"platform_id": 2, "y_band": 1001, "x_min": 100, "x_max": 1200},
+            ],
+            "edges": [{"from": 1, "to": 2, "type": "ladder", "x": 800}],
+        })
+        player = det("Player", 500, 400, 50, 80, 0.9, 4)
+        fsm.update(player, [], frame.ladders, now=0.0, frame_width=1366,
+                   layer_band=1004, layer_source="minimap")
+        clock.set(float(cfg.IDLE_PATROL_SEC) + 0.01)
+        fsm.update(player, [], frame.ladders,
+                   now=float(cfg.IDLE_PATROL_SEC) + 0.01, frame_width=1366,
+                   layer_band=1004, layer_source="minimap")
+        check("朝拓扑梯子 x=800 走", c.held_dir == "right", f"{c.held_dir}")
+
+        near = det("Player", 795, 400, 50, 80, 0.9, 4)
+        clock.set(float(cfg.IDLE_PATROL_SEC) + 1.5)
+        fsm.update(near, [], frame.ladders,
+                   now=float(cfg.IDLE_PATROL_SEC) + 1.5, frame_width=1366,
+                   layer_band=1004, layer_source="minimap")
+        check("走到 x 附近按抓梯键",
+              presses(events, cfg.KEY_LADDER_GRAB) == 1, f"{events}")
+        check("抓梯期间不报错且状态正常",
+              fsm.state in ("patrol", "idle", "patrol_turn"), fsm.state)
+    finally:
+        cfg.LADDER_TRY_PROB = old_prob
+        restore()
+
+
 def main():
     test_parse_excludes_player()
     test_select_player()
@@ -5454,6 +5808,12 @@ def main():
     test_class_mapping_preflight()
     test_detector_single_backend_path()
     test_custom_config_class_names()
+    test_end_to_end_chinese_model()
+    test_switch_without_topology_pure_patrol()
+    test_legacy_wildcard_excludes_ground()
+    test_crowd_guard_other_players_paths()
+    test_topology_ladder_without_ladder_class()
+    test_ground_boxes_ignored_everywhere()
     print("-" * 60)
     print(f"通过 {PASS}，失败 {FAIL}，跳过 {SKIP}，待验证 {PENDING}")
     return 0 if FAIL == 0 else 1

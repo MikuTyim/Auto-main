@@ -20,6 +20,14 @@
     怪物支持 "*" 通配（除主角/路人/忽略/梯子外全部算怪）；
   · 模型里没有 Ladder 类是正常状态：ladder_ids 为空，不抛异常也不打 ERROR；
   · Detection 增加 class_name，FrameDetections 增加 other_players。
+
+第二步（2026-12-16）：
+  · Ground 依赖彻底拆掉：地面不再参与任何决策——平台边界/站立高度/巡逻折返/
+    本层判定全部由 MinimapTracker + map_topology 驱动，模型没有 Ground 类正常；
+  · Ladder 帧结果只保留给可视化与诊断：换层入口只走拓扑 ladder 边的 x 坐标，
+    frame.ladders 为空不会让爬梯/换台报错；
+  · legacy 兜底（模型无可用类名）同时又开了怪物通配时，把 id 0（旧 Ground）
+    自动排除出 monster_ids 并只提示一次——通配分支认不出地面框，必须兜底。
 """
 
 from __future__ import annotations
@@ -59,6 +67,11 @@ PLAYER_NAME_ALIASES = ("player", "self", "主角", "主角色", "玩家", "自�
 LADDER_NAME_ALIASES = ("ladder", "rope", "梯子", "绳梯", "绳子", "绳", "梯")
 # onnx 丢 metadata 时 ultralytics 会造 class0/class1… 这类占位名，视为“没名字”。
 _PLACEHOLDER_RE = re.compile(r"^class\d+$", re.IGNORECASE)
+# 旧 8 类兜底表里 id 0 是 Ground（地面/平台框）。第二步起地面、平台边界与站立
+# 高度全部由小地图 + 拓扑决定，地面框对下游没有任何用途；但“legacy 兜底 + 怪物
+# 通配”的组合下 _parse 的通配分支认不出它是地面，会把它当怪去追、还会算进本层
+# 怪数与群攻阈值。这个 ID 只用于兜底自保，不是重新引入类别硬编码。
+LEGACY_GROUND_ID = 0
 
 
 def normalize_names(names):
@@ -431,9 +444,17 @@ class YoloDetector:
         self.ladder_ids = set(roles["ladder_ids"])
         self.wildcard_monsters = bool(roles["wildcard"])
         self.player_name_source = roles["player_source"]
+        # legacy 兜底 + 通配的自保：此时模型没有任何类名，通配分支无法判断
+        # “这个框其实是地面”，只能靠旧 8 类的约定把 id 0 挡在怪物集合之外。
+        # 正常模型（有类名）永远走不到这里，这条自保不会误伤真实怪物类。
+        self.excluded_monster_ids = set()
+        if self.class_name_source == "legacy" and self.wildcard_monsters:
+            self.monster_ids.discard(LEGACY_GROUND_ID)
+            self.excluded_monster_ids = {LEGACY_GROUND_ID}
 
         # classes= 过滤只放行会参与下游决策的类别：忽略类与未定义类不送。
-        # 梯子必须留在过滤里：第二步换层要读 frame.ladders，否则永远为空。
+        # 梯子留在过滤里只为了可视化/诊断还能画出梯子框；换层决策从第二步起
+        # 只走拓扑 ladder 边的 x，frame.ladders 为空不会让爬梯/换台失效。
         allowed = (self.player_ids | self.other_player_ids
                    | self.monster_ids | self.ladder_ids)
         self.class_filter = sorted(allowed) if allowed else None
@@ -464,6 +485,13 @@ class YoloDetector:
             # 只是提示级别：模型没有梯子类不是错误，不能因此降级或拒绝启动
             logger.info("模型里没有梯子类（ladder_ids 为空，属正常状态）："
                         "爬梯/换台不可用，巡逻会自动只用同层目标")
+        if (self.class_name_source == "legacy"
+                and getattr(self, "wildcard_monsters", False)):
+            # 只在构造时打一次：这是兜底路径的自保，不是每帧告警
+            logger.info(
+                "旧 8 类兜底 + 通配：已把 id %d（旧 Ground 地面）排除出怪物集合；"
+                "地面/平台边界由小地图 + 拓扑决定，地面框不参与选怪与本层计数",
+                LEGACY_GROUND_ID)
 
     # ── 预热 ────────────────────────────────────────────────────────
     def warmup(self):
@@ -569,6 +597,8 @@ class YoloDetector:
         ladder_ids = getattr(self, "ladder_ids", set())
         other_ids = getattr(self, "other_player_ids", set())
         ignored_ids = getattr(self, "ignored_ids", set())
+        # legacy 兜底 + 通配时的自保集合（正常模型为空）：旧 Ground 框不进任何分组
+        excluded_ids = getattr(self, "excluded_monster_ids", set()) or set()
         name_by_id = getattr(self, "_name_by_id", {})
         wildcard = bool(getattr(self, "wildcard_monsters", False))
         player_raw = 0
@@ -587,6 +617,9 @@ class YoloDetector:
                 continue
             if cls_id in ignored_ids:
                 # 宠物/掉落物等负样本：连 detections 都不进，避免下游误用
+                continue
+            if cls_id in excluded_ids:
+                # 兜底态的通配会把地面框当怪：这里直接丢掉，连 detections 也不进
                 continue
             name = name_by_id.get(cls_id, str(cls_id))
             det = Detection(x1, y1, x2, y2, conf, cls_id, name,

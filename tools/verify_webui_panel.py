@@ -4,7 +4,7 @@
 
 覆盖：
   · file:// 离线加载，断言不发起任何非 file:// 请求（含控制后端轮询）；
-  · 271 张字段卡 / 36 个分组 / 6 个只读字段 / 36 个属性色卡；
+  · 275 张字段卡 / 36 个分组 / 6 个只读字段 / 36 个属性色卡；
   · 开关、数字、区间、区域、Buff 列表等控件；
   · 可编辑 / 已修改 / 启动时读取 / 需重启 / 有风险 / 只读筛选与搜索；
   · 默认值与当前值、单项/全部重置、越界校验禁止导出；
@@ -37,10 +37,13 @@ DEFAULT_HTML = ROOT / "webui" / "config_panel.html"
 DEFAULT_ARTIFACTS = ROOT / "ci-logs" / "webui-panel"
 VIEWPORT = {"width": 1600, "height": 1000}
 # 与 tools/gen_config_webui.py 生成物保持同步：字段总数 / 可编辑数（非 locked 且非 readonly）
-# / 启动时读取数（apply.mode=hot）。
-EXPECTED_FIELDS = 271
+# / 启动时读取数（apply.mode=hot）/ 需重启数（apply.mode=restart）。
+# 通用类别映射新增的 4 个类名键（PLAYER/OTHER_PLAYER/IGNORED/MONSTER_CLASS_NAMES）
+# 是只读列表展示，字段数 271→275、hot 188→196、restart 79→74。
+EXPECTED_FIELDS = 275
 EXPECTED_EDITABLE = 247
-EXPECTED_HOT = 188
+EXPECTED_HOT = 196
+EXPECTED_RESTART = 74
 
 
 def _safe_name(name: str, limit: int = 60) -> str:
@@ -404,7 +407,9 @@ def run(args) -> int:
                 checker.check("只读筛选 6 项", locked_shown == 6, locked_shown, 6)
                 checker.check(f"启动时读取筛选 {EXPECTED_HOT} 项",
                               hot_shown == EXPECTED_HOT, hot_shown, EXPECTED_HOT)
-                checker.check("需重启筛选 79 项", restart_shown == 79, restart_shown, 79)
+                checker.check(f"需重启筛选 {EXPECTED_RESTART} 项",
+                              restart_shown == EXPECTED_RESTART,
+                              restart_shown, EXPECTED_RESTART)
                 checker.check("有风险筛选大于 0 项", risk_shown > 0, risk_shown, ">0")
 
                 # ── 导出弹窗 / Diff ─────────────────────────────────
