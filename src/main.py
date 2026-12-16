@@ -77,10 +77,11 @@ import cv2
 import pywintypes
 
 from . import config as cfg
+from . import preflight
 from .calib_image import build_arg_parser, calib_image, parse_calib_box
 from .config import (
     INFERENCE_INTERVAL, LOG_DIR, LOG_LEVEL,
-    MAX_FPS, MODEL_PATH, PLAYER_ANCHOR_X, PLAYER_ANCHOR_Y,
+    MAX_FPS, PLAYER_ANCHOR_X, PLAYER_ANCHOR_Y,
     SHOW_WINDOW, WINDOW_TITLE,
 )
 from .controller import GameController
@@ -100,6 +101,10 @@ from .monitor import AnomalyMonitor, CrowdGuard
 from .monster_state import MonsterTracker
 from .override_bridge import OverrideBridge, build_source
 from .player_lost import PlayerLostTracker
+from .run_logging import (
+    elapsed_ms as event_elapsed, event as log_event, heartbeat,
+    mark as event_mark, setup_logging, shutdown_logging,
+)
 from .topology_manager import MapRecognition, MapSwitchWatcher, TopologyManager
 from .topology_recorder import TopologyRecorder
 from .ui_detector import UIDetector, UIVisualizer
@@ -112,31 +117,25 @@ logger = logging.getLogger("auto-maple")
 
 
 def _setup_logging():
-    if logger.handlers:
-        return
-    os.makedirs(LOG_DIR, exist_ok=True)
-    logger.setLevel(getattr(logging, str(LOG_LEVEL).upper(), logging.INFO))
-    fmt = logging.Formatter(
-        "%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
-    fh = logging.FileHandler(
-        os.path.join(LOG_DIR, f"auto_maple_{time.strftime('%Y%m%d_%H%M%S')}.log"),
-        encoding="utf-8")
-    fh.setFormatter(fmt)
-    sh = logging.StreamHandler()
-    sh.setFormatter(fmt)
-    logger.addHandler(fh)
-    logger.addHandler(sh)
-    logger.propagate = False
+    """统一日志（双通道 + 异步写盘 + 心跳分流），main() 第一行调用。
+
+    以前放在 init() 里，外置配置摘要那几行还没进文件就丢了；现在提前到
+    main() 第一行，配置/预检/模型加载的所有行都能落盘。
+    """
+    return setup_logging(LOG_DIR, LOG_LEVEL)
 
 
 class AutoMapleStory:
     """自动冒险岛主类。"""
 
-    def __init__(self, dry_run=False, record_path="", diagnose=False):
+    def __init__(self, dry_run=False, record_path="", diagnose=False,
+                 skip_preflight=False):
         self.window_hwnd = None
         self.detector = None
         self.diag_mode = bool(diagnose)
         self.dry_run = bool(dry_run) or self.diag_mode   # 诊断模式绝不按真实键
+        # --skip-preflight：逐条打印 FAIL 原文后继续启动（排障用，不静默）
+        self.skip_preflight = bool(skip_preflight)
         self.record_path = str(record_path or "")
         if self.record_path:
             self.dry_run = True       # 录制期间绝不抢键
@@ -164,7 +163,18 @@ class AutoMapleStory:
         self.running = False
         self.frame_count = 0
         self.error_count = 0
+        self.error_total = 0
         self.action_text = "等待中"
+        # 事件日志：sid 每次运行随机、seq 单调；dur_ms 用 monotonic
+        self._session_started = event_mark()
+        self.topology_source = "manual"
+        self.topology_score = None
+        self._map_blocked_reason = ""
+        self._map_blocked_at = 0.0
+        self._override_event_at = 0.0
+        self._channel_event_key = None
+        self._channel_step_at = 0.0
+        self._channel_started_at = 0.0
 
         self.last_frame_dets = FrameDetections()
         self.last_inference_time = 0.0
@@ -233,7 +243,7 @@ class AutoMapleStory:
 
     # ── 初始化 ──────────────────────────────────────────────────────
     def init(self):
-        _setup_logging()
+        # 日志已在 main() 第一行建立；这里不再重复 setup
         logger.info("=" * 58)
         logger.info("🚀 Auto-MapleStory 启动（YOLO 玩家/怪物分离 + 最近目标）")
         logger.info("=" * 58)
@@ -247,13 +257,8 @@ class AutoMapleStory:
         logger.info("⌨️ 本次实际后端: %s（%s）",
                     self.controller.backend, self.controller.backend_reason or "正常")
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        model_path = MODEL_PATH if os.path.isabs(MODEL_PATH) else os.path.join(root, MODEL_PATH)
-        # 打包后优先用 exe 同目录的 models/best.pt（方便替换模型），否则用内置资源
-        if getattr(sys, "frozen", False):
-            external = MODEL_PATH if os.path.isabs(MODEL_PATH) else os.path.join(
-                os.path.dirname(sys.executable), MODEL_PATH)
-            if os.path.exists(external):
-                model_path = external
+        # 与 preflight 用同一个解析入口：自检查的文件就是运行时真正加载的文件
+        model_path = preflight.resolve_model_path(root)
         logger.info("📦 加载模型: %s", model_path)
         try:
             self.detector = YoloDetector(model_path)
@@ -261,8 +266,17 @@ class AutoMapleStory:
                         sorted(self.detector.player_ids),
                         sorted(self.detector.monster_ids))
             logger.info("   classes=%s", self.detector.names)
-            warm_ms = self.detector.warmup()
-            logger.info("🔥 YOLO 预热完成: %.0fms（之后每帧应约 30~80ms）", warm_ms)
+            # 模型加载后自检：类别解析/兜底 ID/预热耗时（预热也在这里完成）
+            check = preflight.after_model(self.detector)
+            self._log_preflight(check, "after_model")
+            if check.has_fail and not self.skip_preflight:
+                logger.error("⛔ 模型加载后自检未通过：%s",
+                             "; ".join(check.fail_lines()))
+                return False
+            warm_ms = (check.warm_ms if check.warm_ms is not None
+                       else self.detector.warmup())
+            logger.info("🔥 YOLO 预热完成: %.0fms（之后每帧应约 30~80ms）",
+                        warm_ms)
             # P0-1：丢失跟踪复用同一套 select_player，选点口径与正常帧一致
             self.player_lost.select_player = self.detector.select_player
         except Exception as e:                                   # noqa: BLE001
@@ -402,8 +416,11 @@ class AutoMapleStory:
                     if next_key is not None and key == next_key:
                         self._cycle_topology()
                         return None
-                except Exception:                                # noqa: BLE001
-                    pass
+                except Exception as e:                           # noqa: BLE001
+                    # F5/F6 曾经被这里静默吞掉：热键按了没反应，日志也查不到。
+                    # 热键回调不能抛（会把 pynput 监听线程打断），但必须留痕。
+                    logger.error("🗂️ 热键处理失败（F5/F6 不能静默失效）: %s\n%s",
+                                 e, traceback.format_exc(limit=3))
                 return None
 
             self._stop_listener = keyboard.Listener(on_press=_on_press)
@@ -437,6 +454,61 @@ class AutoMapleStory:
         logger.warning("收到信号 %s，安全抬键后退出", signum)
         self._emergency_release()
         raise SystemExit(1)
+
+    # ── 启动自检 / 事件埋点 ─────────────────────────────────────────
+    def _log_preflight(self, report, phase):
+        """逐条打印自检结果，并写一条 preflight 事件（FAIL/WARN/OK 都要留痕）。"""
+        for line in report.lines():
+            if line.startswith(preflight.LEVEL_FAIL):
+                logger.error("🧪 启动自检[%s] %s", phase, line)
+            elif line.startswith(preflight.LEVEL_WARN):
+                logger.warning("🧪 启动自检[%s] %s", phase, line)
+            else:
+                logger.info("🧪 启动自检[%s] %s", phase, line)
+        log_event(
+            "preflight", phase=phase, result=report.status.lower(),
+            err="; ".join(report.fail_lines()) or None,
+            msg=f"checks={len(report.checks)} warn={len(report.warn_lines())}")
+
+    def _emit_map_block_events(self, wall):
+        """map_switch.blocked 只在“进入/解除”各写一次，不逐帧刷。"""
+        blocked = self._map_switch_block()
+        previous = self._map_blocked_reason
+        if blocked and blocked != previous:
+            self._map_blocked_at = float(wall)
+            log_event("map_switch", phase="blocked", result="blocked",
+                      err=None, blocked_ms=0.0, msg=blocked)
+        elif not blocked and previous:
+            blocked_ms = max(
+                0.0, (float(wall) - float(self._map_blocked_at)) * 1000.0)
+            log_event(
+                "map_switch", phase="unblock", result="ok",
+                dur_ms=blocked_ms, blocked_ms=blocked_ms,
+                msg=previous)
+        self._map_blocked_reason = blocked
+
+    def _emit_channel_step(self, wall, status):
+        """换线/回城的步骤序号与耗时：状态变化才写，不逐帧写。"""
+        action = self.channel_action
+        step = int(getattr(action, "step_index", 0) or 0)
+        key = (action.state, step)
+        if status == "running" and key != self._channel_event_key:
+            log_event(
+                "channel_action", phase="step", result="running",
+                kind=action.name, step=step,
+                dur_ms=max(0.0, (float(wall) - float(
+                    self._channel_step_at or wall)) * 1000.0),
+                msg=action.action_text)
+            self._channel_event_key = key
+            self._channel_step_at = float(wall)
+        if status in ("done", "timeout", "aborted"):
+            log_event(
+                "channel_action", phase="end",
+                result="ok" if status == "done" else status,
+                kind=action.name, step=step,
+                dur_ms=max(0.0, (float(wall) - float(
+                    self._channel_started_at or wall)) * 1000.0),
+                err=action.last_error or None, msg=action.action_text)
 
     # ── 玩家/目标状态 ───────────────────────────────────────────────
     def _update_player(self, img, dets, now):
@@ -532,6 +604,18 @@ class AutoMapleStory:
                            float(cfg.TARGET_NO_DAMAGE_BLACKLIST_SEC))
         elif state == "escape":
             logger.warning("🪜 同目标超时/卡死脱困（来自 %s）", previous or "?")
+        elif state in ("stuck_escape", "stuck_pause"):
+            info = getattr(self.fsm, "last_stuck", None) or {}
+            log_event(
+                "stuck_escape",
+                phase="pause" if state == "stuck_pause" else "escape",
+                result="ok", fsm=state,
+                no_move_s=info.get("no_move_s"),
+                move_px=info.get("move_px"),
+                climb_fails=info.get("climb_fails"),
+                escape_count=info.get("escape_count"),
+                action=info.get("action") or self.action_text,
+                msg=info.get("reason") or "")
 
     def _log_calibration(self):
         """周期性打印实机标定指标：帧差、HP/MP 读数、小地图与分层来源。"""
@@ -705,11 +789,24 @@ class AutoMapleStory:
         self.channel_action.configure(steps, kind)
         started = self.channel_action.start(time.time(), self.last_signature)
         if started:
+            self._channel_started_at = float(time.time())
+            self._channel_step_at = self._channel_started_at
+            self._channel_event_key = (self.channel_action.state, 1)
+            log_event("channel_action", phase="start", result="ok",
+                      kind=kind, step=1,
+                      msg=self.channel_action.describe())
             logger.warning("🚪 开始%s：%s", label,
                            self.channel_action.describe())
         elif self.channel_action.state == "disabled":
+            log_event("channel_action", phase="start", result="disabled",
+                      kind=kind, err="CHANNEL_ACTION_ENABLED=False",
+                      msg=label)
             logger.info("🚪 忽略%s请求：CHANNEL_ACTION_ENABLED=False", label)
         else:
+            log_event("channel_action", phase="start", result="fail",
+                      kind=kind,
+                      err=(self.channel_action.last_error
+                           or self.channel_action.state), msg=label)
             logger.error("🚪 %s无法开始: %s", label,
                          self.channel_action.last_error
                          or self.channel_action.state)
@@ -720,6 +817,9 @@ class AutoMapleStory:
         """登录界面/掉线命中：抬键停手，再按 LOGIN_GUARD_ACTION 暂停或退出。"""
         if info.get("just_hit"):
             logger.error("🔒 登录界面/掉线检测命中：%s", info.get("reason") or "?")
+            log_event("login_guard", phase="hit", result="ok",
+                      action=str(info.get("action") or "pause"),
+                      err=None, msg=info.get("reason") or "")
             if self.channel_action.active:
                 self.channel_action.abort("登录界面/掉线打断换线/回城")
             if not self.controller.release_all():
@@ -741,12 +841,21 @@ class AutoMapleStory:
             bars_valid=(not self.anomaly.bars_invalid), healed=healed)
         if info.get("just_escalated"):
             logger.error("🩸 低血兜底触发：%s", info.get("reason") or "")
+            log_event("low_hp", phase="escalate", result="ok",
+                      hp=round(float(self.hp_percent) * 100.0, 1),
+                      action=str(info.get("action") or ""),
+                      err=None, msg=info.get("reason") or "")
             if str(info.get("action")) == "town":
                 # 先抬键再走回城序列：TOWN_RETURN_STEPS 自己会按需发键
                 self.controller.release_all()
                 if self._start_channel("town"):
                     self.low_hp.note_started(wall)
                     return
+                log_event("low_hp", phase="town_fail", result="fail",
+                          hp=round(float(self.hp_percent) * 100.0, 1),
+                          err=(self.channel_action.last_error
+                               or self.channel_action.state),
+                          msg="回城序列无法开始")
                 logger.error("🩸 回城序列无法开始（%s）：停手告警，不循环重试",
                              self.channel_action.last_error
                              or self.channel_action.state)
@@ -764,19 +873,25 @@ class AutoMapleStory:
                 self._low_hp_logged = info["triggers"]
                 logger.warning("🩸 %s", info.get("reason") or "补药后仍低血")
 
-    def _apply_topology(self, topo, message):
+    def _apply_topology(self, topo, message, source="manual", score=None):
+        """热切拓扑的唯一入口：三个调用点必须共用这一套签名。
+
+        source/score 保留给自动识图（手动 F5/F6 传 manual/None），message 只进
+        日志；以前定义里少了这两个参数，自动切图一触发就 TypeError。
+        """
         now = time.time()
         self.controller.release_all()
         self.fsm.reset_after_map_change(now, topo)
         self._crowd_escalated = False
         self.anomaly.reset_baselines(now)
-        if source:
-            self.topology_source = str(source)
+        self.topology_source = str(source or "manual")
+        self.topology_score = None if score is None else float(score)
         self._map_watcher().reset(self.last_signature)
         logger.info("🗂️ %s：节点=%d 边=%d，已重置寻路与状态（来源=%s%s）",
                     message, len(topo.platforms), len(topo.edges),
                     self.topology_source,
-                    "" if score is None else f" 分数={float(score):.2f}")
+                    "" if self.topology_score is None
+                    else f" 分数={self.topology_score:.2f}")
 
     def _reload_topology(self):
         topo, message = self.topology_manager.reload()
@@ -842,13 +957,18 @@ class AutoMapleStory:
         manager = getattr(self, "topology_manager", None)
         if manager is None or not manager.names:
             return None
+        self._emit_map_block_events(wall)
         event = self._map_watcher().update(
             wall, signature, blocked=self._map_switch_block())
         if event.get("just_changed"):
+            log_event("map_switch", phase="changed", result="ok",
+                      diff=event.get("diff"), msg="检测到画面突变")
             logger.info("🛰️ 检测到画面突变（帧差≥%.1f），等画面稳定 %.1fs 后识图",
                         float(cfg.MAP_CHANGE_MIN_DIFF),
                         float(cfg.MAP_STABLE_SEC))
         if event.get("abandoned"):
+            log_event("map_switch", phase="abandoned", result="timeout",
+                      err="画面未稳定", msg="放弃本次自动识图")
             logger.warning("🛰️ 过图后 %.0fs 画面仍未稳定，放弃本次自动识图",
                            float(cfg.MAP_CHANGE_SETTLE_MAX_SEC))
         if not event.get("trigger"):
@@ -863,7 +983,11 @@ class AutoMapleStory:
         if (wall - float(getattr(self, "_last_map_switch_at",
                                  float("-inf")))) < float(
                 cfg.MAP_SWITCH_COOLDOWN_SEC):
+            log_event("map_switch", phase="recognize", result="skip",
+                      err=None, msg="自动切图冷却中")
             return False
+        started = event_mark()
+        stable_ms = round(float(self._map_watcher().stable_for) * 1000.0, 1)
         manager = self.topology_manager
         manager.scan_fingerprints()      # 采集中/新增指纹无需重启即可生效
         result = manager.recognize(img, ocr=getattr(self, "map_ocr", None))
@@ -871,6 +995,11 @@ class AutoMapleStory:
         if not result.name:
             self._map_switch_note = (
                 f"识图未命中({result.reason}) {result.candidate_text(2)}")
+            log_event("map_switch", phase="recognize", result="miss",
+                      src=result.source, err=result.reason or "无指纹库",
+                      stable_ms=stable_ms,
+                      dur_ms=event_elapsed(started),
+                      msg=result.candidate_text(3) or "[]")
             logger.warning("🛰️ 过图后识图未命中：%s；候选=%s；保持拓扑 %s，"
                            "F5/F6 仍可手动切换",
                            result.reason or "无指纹库",
@@ -879,12 +1008,22 @@ class AutoMapleStory:
             return False
         if result.name == manager.current:
             self._map_switch_note = f"仍是 {result.name}"
+            log_event("map_switch", phase="recognize", result="same",
+                      to=result.name, src=result.source, score=result.score,
+                      stable_ms=stable_ms, dur_ms=event_elapsed(started),
+                      msg="与当前拓扑相同")
             logger.info("🛰️ 识图命中 %s（%.2f，来源=%s），与当前拓扑相同，跳过重载",
                         result.name, result.score, result.source)
             return False
+        previous = manager.current
         topo = manager.load(result.name)
         if topo is None:
             self._map_switch_note = f"{result.name} 加载失败"
+            log_event("map_switch", phase="recognize", result="fail",
+                      to=result.name, src=result.source, score=result.score,
+                      err=(manager.errors[-1] if manager.errors else "未知原因"),
+                      stable_ms=stable_ms, dur_ms=event_elapsed(started),
+                      msg="拓扑加载失败")
             logger.error("🛰️ 识图命中 %s（%.2f）但拓扑加载失败: %s",
                          result.name, result.score,
                          manager.errors[-1] if manager.errors else "未知原因")
@@ -894,6 +1033,11 @@ class AutoMapleStory:
         self._apply_topology(
             topo, f"自动识图切图 -> {result.name}",
             source=result.source, score=result.score)
+        log_event("map_switch", phase="enter", from_=previous,
+                  to=result.name, src=result.source, score=result.score,
+                  fp=len(manager.fingerprints), diff=self._map_watcher().last_diff,
+                  stable_ms=stable_ms, dur_ms=event_elapsed(started),
+                  result="ok", msg=result.candidate_text(3) or "")
         logger.warning("🛰️ 过图自动切图：%s（来源=%s 分数=%.2f 候选=%s）",
                        result.name, result.source, result.score,
                        result.candidate_text(3) or "[]")
@@ -1182,7 +1326,7 @@ class AutoMapleStory:
     # ── 主循环 ──────────────────────────────────────────────────────
     def run(self):
         if not self.init():
-            return
+            return False
         window_name = "YOLO-MS"
         if self.show_window:
             cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
@@ -1209,9 +1353,25 @@ class AutoMapleStory:
                         self.action_text = self.fsm.enter_override(wall)
                         self._override_release_done = True
                         self._pause_keys_released = True
+                        self._override_event_at = event_mark()
+                        log_event(
+                            "override", phase="enter", result="ok",
+                            src=(self.override.source.name
+                                 if self.override.source is not None else "none"),
+                            stale_s=float(cfg.OVERRIDE_TIMEOUT_SEC),
+                            stale_action=str(cfg.OVERRIDE_STALE_ACTION),
+                            msg="外部高优接管")
                         logger.warning("🎮 外部高优接管：已抬键，"
                                        "打怪/巡逻/Buff/拾取全部暂停")
                     if ov["just_stale"]:
+                        log_event(
+                            "override", phase="stale", result="stale",
+                            src=(self.override.source.name
+                                 if self.override.source is not None else "none"),
+                            stale_s=float(cfg.OVERRIDE_TIMEOUT_SEC),
+                            stale_action=str(cfg.OVERRIDE_STALE_ACTION),
+                            err=str(cfg.OVERRIDE_STALE_ACTION),
+                            msg="接管信号失联")
                         logger.error("⚠️ 接管信号失联超过 %.0fs，按 %s 处理",
                                      float(cfg.OVERRIDE_TIMEOUT_SEC),
                                      cfg.OVERRIDE_STALE_ACTION)
@@ -1224,6 +1384,14 @@ class AutoMapleStory:
                         self._override_release_done = False
                         self._pause_keys_released = False
                         self._last_fsm_state = ""
+                        log_event(
+                            "override", phase="exit", result="ok",
+                            src=(self.override.source.name
+                                 if self.override.source is not None else "none"),
+                            stale_s=float(cfg.OVERRIDE_TIMEOUT_SEC),
+                            stale_action=str(cfg.OVERRIDE_STALE_ACTION),
+                            dur_ms=event_elapsed(self._override_event_at),
+                            msg="外部接管结束")
                         logger.info("✅ 外部接管结束：已清路径与瞬态计时，"
                                     "重新规划后恢复挂机")
                     if self.override.active:
@@ -1239,6 +1407,7 @@ class AutoMapleStory:
                     img = self.capturer.capture(rect)
                     if img is None:
                         self.error_count += 1
+                        self.error_total += 1
                         wall = time.time()
                         if not self._pause_keys_released:
                             if not self.controller.release_all():
@@ -1271,6 +1440,9 @@ class AutoMapleStory:
                             time.sleep(0.05)
                             continue
                         if guard["just_cleared"]:
+                            log_event("login_guard", phase="cleared",
+                                      result="ok", err=None,
+                                      msg="已回到游戏画面")
                             logger.info("✅ 已回到游戏画面：复位检测基准，恢复挂机")
                             self.anomaly.reset_baselines(wall)
                             # 重新登录后地图可能已经变了：清路径与瞬态，重新规划
@@ -1356,6 +1528,7 @@ class AutoMapleStory:
                             diff=self.anomaly.last_signature_diff)
                         action = self.channel_action.action_text
                         self._pause_keys_released = True
+                        self._emit_channel_step(wall, status)
                         if status == "done":
                             logger.info("🚪 换线/回城完成：重置拓扑/寻路并恢复巡逻")
                             self._crowd_escalated = False
@@ -1423,7 +1596,7 @@ class AutoMapleStory:
                         self._fps_t0 = now
                         self._fps_frames = 0
 
-                    if now - self.last_status_log >= 2.0:
+                    if now - self.last_status_log >= 5.0:
                         self.last_status_log = now
                         pl = (f"({player.center[0]:.0f},{player.center[1]:.0f})"
                               if player else "None")
@@ -1435,21 +1608,22 @@ class AutoMapleStory:
                             else "%s/%.1fs" % (
                                 self.player_lost.state,
                                 self.player_lost.lost_age(wall)))
-                        logger.info("[状态] fps=%.1f 推理=%.1fms 帧=%d 玩家=%s "
-                                    "%s 目标=%s 路人=%d 状态=%s 丢失=%s "
-                                    "周边怪=%d 平台怪=%d "
-                                    "保护=%s 异常=%s 操作=%s",
-                                    self.fps, self.last_inference_ms,
-                                    self.frame_count, pl,
-                                    player_detect_text(dets, self.player_pick),
-                                    tg,
-                                    self.ignored_players, self.fsm.state,
-                                    lost_text,
-                                    self.fsm.nearby_count,
-                                    self.fsm.platform_alive,
-                                    self.crowd_guard.status_text(),
-                                    "paused" if self.anomaly.paused else "ok",
-                                    action)
+                        # 心跳单独进 logs/heartbeat.log：事件日志只留状态变化与动作
+                        heartbeat("[状态] fps=%.1f 推理=%.1fms 帧=%d 玩家=%s "
+                                  "%s 目标=%s 路人=%d 状态=%s 丢失=%s "
+                                  "周边怪=%d 平台怪=%d "
+                                  "保护=%s 异常=%s 操作=%s",
+                                  self.fps, self.last_inference_ms,
+                                  self.frame_count, pl,
+                                  player_detect_text(dets, self.player_pick),
+                                  tg,
+                                  self.ignored_players, self.fsm.state,
+                                  lost_text,
+                                  self.fsm.nearby_count,
+                                  self.fsm.platform_alive,
+                                  self.crowd_guard.status_text(),
+                                  "paused" if self.anomaly.paused else "ok",
+                                  action)
                     self._save_debug_frame(annotated, now)
                     if (now - self._last_calib_log) >= float(
                             cfg.CALIB_LOG_INTERVAL_SEC):
@@ -1512,9 +1686,29 @@ class AutoMapleStory:
             else:
                 logger.error("⚠️ 已退出，但抬键失败：请手动确认角色没有继续移动/"
                              "没有按着下键（共 %d 帧）", self.frame_count)
+            # 退出汇总一行：把本次运行的帧数/耗时/错误/抬键结果固化下来
+            log_event(
+                "session", result="ok" if released else "fail",
+                release_ok=released, backend=self.controller.backend,
+                dry=self.dry_run, fsm=self.fsm.state,
+                fps=round(float(self.fps), 2),
+                infer_ms=round(float(self.last_inference_ms), 2),
+                err_cnt=int(self.error_total),
+                dur_ms=event_elapsed(self._session_started),
+                msg=f"frames={self.frame_count}")
+        return True
 
 
 def main(argv=None):
+    # 日志必须是第一行：外置配置摘要、自检、模型加载都要进文件
+    _setup_logging()
+    try:
+        return _main(argv)
+    finally:
+        shutdown_logging()
+
+
+def _main(argv=None):
     args = build_arg_parser().parse_args(argv)
     if args.debug_save is not None:
         cfg.DEBUG_SAVE_INTERVAL_SEC = max(0.0, float(args.debug_save))
@@ -1526,6 +1720,8 @@ def main(argv=None):
             logger.error("⚙️ 配置错误: %s", line)
         if cfg.CUSTOM_CONFIG_STRICT:
             logger.error("⚙️ CUSTOM_CONFIG_STRICT=True，拒绝启动")
+            log_event("preflight", phase="config", result="fail",
+                      err="; ".join(report["errors"]))
             return 2
     if args.calib_image:
         # 离线标定：只跑小地图黄点 + 怪物血条检测并导图，不启动游戏循环
@@ -1536,13 +1732,44 @@ def main(argv=None):
             return 2
         print(f"✅ {result['message']}")
         return 0
+
+    # 启动前静态自检：日志已就绪、app 还没构造，此时拦住最省事
+    # --diagnose/--record-topology 在 app 内强制 dry-run，按同一口径检查后端
+    preflight_dry = bool(args.dry_run or args.diagnose or args.record_topology)
+    static_report = preflight.static(
+        config_report=report, dry_run=preflight_dry)
+    for line in static_report.lines():
+        if line.startswith(preflight.LEVEL_FAIL):
+            logger.error("🧪 启动自检 %s", line)
+        elif line.startswith(preflight.LEVEL_WARN):
+            logger.warning("🧪 启动自检 %s", line)
+        else:
+            logger.info("🧪 启动自检 %s", line)
+    log_event("preflight", phase="static", result=static_report.status.lower(),
+              err="; ".join(static_report.fail_lines()) or None,
+              msg=f"checks={len(static_report.checks)} "
+                  f"skip={bool(args.skip_preflight)}")
+    gate = preflight.outcome(static_report, skip=args.skip_preflight)
+    if gate["blocked"]:
+        logger.error("⛔ 启动自检未通过（%d 项 FAIL）：按上面的修复建议改完再启动；"
+                     "排障时可显式加 --skip-preflight",
+                     len(gate["fail_lines"]))
+        return 3
+    if args.skip_preflight:
+        # 跳过不等于通过：逐条把 FAIL 原文再打一遍，不能静默
+        for line in gate["fail_lines"]:
+            logger.error("⛔ 已跳过自检，但这条 FAIL 仍然存在：%s", line)
+        log_event("preflight_skipped", result="skip",
+                  err="; ".join(gate["fail_lines"]) or None,
+                  msg="--skip-preflight")
+
     app = AutoMapleStory(dry_run=args.dry_run,
                          record_path=args.record_topology,
-                         diagnose=args.diagnose)
+                         diagnose=args.diagnose,
+                         skip_preflight=bool(args.skip_preflight))
     if args.no_window:
         app.show_window = False
-    app.run()
-    return 0
+    return 0 if app.run() else 3
 
 
 if __name__ == "__main__":

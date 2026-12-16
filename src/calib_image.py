@@ -64,6 +64,9 @@ def build_arg_parser():
     parser.add_argument(
         "--custom-config", default="", metavar="YAML",
         help="外置参数文件（默认 config_custom.yaml；不存在则用 config.py）")
+    parser.add_argument(
+        "--skip-preflight", action="store_true",
+        help="跳过启动前自检（仍会逐条打印 FAIL 原文并写 preflight_skipped 事件）")
     return parser
 
 
