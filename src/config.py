@@ -388,6 +388,16 @@ PLAYER_ANCHOR_RADIUS = 420    # 距离锚点超过此值的 Player 不作为本�
 PLAYER_TRACK_MAX_DIST = 260   # 与上一帧本体位置超过此值则丢弃跟踪
 PLAYER_GRACE_SEC = 0.45       # 短时间漏检时沿用上一帧玩家位置
 
+# ----- 玩家丢失状态机（P0-1）-----
+# 0.45s 内沿用上一帧；0.45~2s 低阈值局部重试；超过 2s 判 lost（抬键+暂停+恢复钩子）
+PLAYER_LOST_SEC = 2.0             # 判 lost 的阈值（秒）
+PLAYER_RETRY_CONF = 0.12          # 局部重试使用的玩家置信度（必须 ≤0.12）
+PLAYER_RETRY_INTERVAL_SEC = 0.5   # 局部重试节流间隔（秒），不能每帧都跑
+PLAYER_RETRY_ROI_W = 0.25         # 局部重试 ROI 宽度占画面比例（以最后位置为中心）
+PLAYER_RETRY_ROI_H = 0.25         # 局部重试 ROI 高度占画面比例
+PLAYER_LOST_WARN_INTERVAL_SEC = 5.0   # 未配置恢复钩子时的 WARNING 间隔（秒）
+PLAYER_LOST_RECOVER_HOOK = ""     # 恢复钩子：空/"none"=未配置；目前支持 "refocus"
+
 # ----- 推理/显示 -----
 INFERENCE_INTERVAL = 0.08  # 推理最小间隔（秒）；目标响应约 12.5Hz
 MAX_FPS = 60               # 主循环上限，避免空转吃满 CPU

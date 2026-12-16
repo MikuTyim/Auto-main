@@ -12,7 +12,9 @@
   · P0-3：小地图 ROI 内缩（剥标题栏）、静态 UI 拉黑、匹配半径与 prefer 有效期；
     tools/fixtures/minimap 六张真机调试图只校验“不锁徽标/点不恒定”这类结构性质，
     黄色 HSV 能否命中真角色点标明为 [PENDING] 待真机复核（不计通过）；
-  · P0-4：层基准只在 fresh 且非 stale 时用小地图，日志带 fresh/stale/age。
+  · P0-4：层基准只在 fresh 且非 stale 时用小地图，日志带 fresh/stale/age；
+  · P0-1：玩家丢失状态机（0.45s 沿用 / 低阈值 ROI 节流重试 / 2s 判 lost 后
+    release_all + FSM suspend + 恢复钩子 / 未配置钩子周期 WARNING / 恢复回 combat）。
 
 跑法：python -m tools.verify_yolo_logic
 """
@@ -73,6 +75,7 @@ from src.monitor import AnomalyMonitor, CrowdGuard  # noqa: E402
 from src.monster_state import (  # noqa: E402
     MonsterTracker, count_platform_alive, platform_band,
 )
+from src.player_lost import PlayerLostTracker  # noqa: E402
 from src.stuck_watchdog import StuckWatchdog  # noqa: E402
 from src.utils import is_on_same_platform, select_nearest_monster  # noqa: E402
 
@@ -1279,6 +1282,206 @@ def test_percept_grading():
           f"raw={far.player_raw} kept={far.player_kept}")
     check("选点丢弃时日志能区分过滤问题",
           "sel=drop" in player_detect_text(far, "drop"))
+
+
+class _FakeLog:
+    """收集日志的假 logger，用来断言“未配置钩子不能静默”。"""
+
+    def __init__(self):
+        self.warnings = []
+        self.infos = []
+        self.errors = []
+
+    def warning(self, msg, *args):
+        self.warnings.append(msg % args if args else msg)
+
+    def info(self, msg, *args):
+        self.infos.append(msg % args if args else msg)
+
+    def error(self, msg, *args):
+        self.errors.append(msg % args if args else msg)
+
+    def exception(self, msg, *args):
+        self.errors.append(msg % args if args else msg)
+
+
+def test_player_lost_state_machine():
+    print("\n【23f】P0-1 玩家丢失状态机：grace / 局部重试 / lost / 恢复")
+    clock = FakeClock(0.0)
+    c, _ = make_controller(clock)
+    fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
+    player = det("Player", 500, 400, 50, 80, 0.9, 4)
+    mob = det("Mushroom", 600, 400, 40, 60, 0.9, 2)
+
+    releases = []
+    hooks = []
+    retries = []
+    flags = {"released": False}
+
+    def on_lost(now):
+        # 与 main 一致：release_all（不是单发 keyUp）+ FSM suspend
+        c.release_all = lambda: (releases.append(now), True)[1]
+        c.release_all()
+        fsm.suspend(now, "玩家丢失暂停")
+        flags["released"] = True
+
+    def retry_detect(roi, conf):
+        retries.append((roi, conf))
+        return FrameDetections(width=1366, height=768)
+
+    tracker = PlayerLostTracker(
+        clock=clock, on_lost=on_lost,
+        recover_hook=lambda now: hooks.append(now),
+        select_player=lambda frame, last: (frame.players[0]
+                                           if frame.players else None))
+
+    def step(t, has_player):
+        clock.set(t)
+        dets = FrameDetections(
+            players=[player] if has_player else [],
+            width=1366, height=768,
+            player_raw=1 if has_player else 0,
+            player_kept=1 if has_player else 0)
+        p, pick = tracker.update(dets, t, retry_detect=retry_detect)
+        if tracker.state == "lost":
+            if not flags["released"]:
+                c.release_all()
+                flags["released"] = True
+            fsm.suspend(t, "玩家丢失暂停")
+        else:
+            flags["released"] = False
+            fsm.update(p, [mob], [], now=t, frame_width=1366)
+        return p, pick
+
+    p, pick = step(0.0, True)
+    check("t=0 正常选到玩家并进入 combat",
+          pick == "ok" and p is player and fsm.state == "combat",
+          f"{pick} {fsm.state}")
+
+    p, pick = step(0.4, False)
+    check("t=0.4s 仍沿用上一帧位置（carry）",
+          p is not None and p.center == player.center and pick == "carry",
+          f"{pick} {None if p is None else p.center}")
+    check("t=0.4s 状态不是 no_player",
+          tracker.state == "grace" and fsm.state != "no_player",
+          f"{tracker.state} {fsm.state}")
+    check("grace 内不发起局部重试", len(retries) == 0, f"{len(retries)}")
+
+    p, pick = step(0.5, False)
+    check("t=0.5s 恰好触发 1 次低阈值重试",
+          len(retries) == 1 and pick == "retry", f"{len(retries)} {pick}")
+    roi, conf = retries[0]
+    check("重试阈值 conf ≤ 0.12", conf <= 0.12, f"{conf}")
+    cx, cy = roi[0] + roi[2] / 2.0, roi[1] + roi[3] / 2.0
+    check("重试 ROI 以最后位置为中心",
+          abs(cx - player.center[0]) <= 2 and abs(cy - player.center[1]) <= 2,
+          f"roi={roi} center=({cx:.0f},{cy:.0f})")
+
+    step(0.6, False)
+    check("同一 0.5s 窗口内不重复重试（节流生效）",
+          len(retries) == 1, f"{len(retries)}")
+    step(1.0, False)
+    check("跨过节流间隔后再次重试", len(retries) == 2, f"{len(retries)}")
+
+    p, pick = step(2.5, False)
+    check("t=2.5s 判 lost 且不再返回玩家位置",
+          pick == "lost" and p is None and tracker.state == "lost",
+          f"{pick} {tracker.state}")
+    check("lost 时 controller.release_all 恰好 1 次",
+          len(releases) == 1, f"{len(releases)}")
+    check("lost 时恢复钩子恰好 1 次", len(hooks) == 1, f"{len(hooks)}")
+    check("lost 时 FSM 进入 suspend", fsm.state == "paused", fsm.state)
+
+    step(2.6, False)
+    check("持续丢失不重复触发 release_all / 钩子",
+          len(releases) == 1 and len(hooks) == 1,
+          f"{len(releases)}/{len(hooks)}")
+
+    p, pick = step(3.0, True)
+    check("玩家恢复后状态回到 combat",
+          pick == "ok" and p is player and fsm.state == "combat",
+          f"{pick} {fsm.state}")
+    check("恢复后不重复触发 release_all",
+          len(releases) == 1 and len(hooks) == 1,
+          f"{len(releases)}/{len(hooks)}")
+
+    p, pick = step(3.2, False)
+    check("恢复后再次短暂漏检只回退到 grace，不立刻 lost",
+          pick == "carry" and tracker.state == "grace"
+          and fsm.state != "paused",
+          f"{pick} {tracker.state} {fsm.state}")
+
+
+def test_player_lost_warning_without_hook():
+    print("\n【23g】P0-1 未配置恢复钩子：周期 WARNING，不能静默")
+    log = _FakeLog()
+    player = det("Player", 500, 400, 50, 80, 0.9, 4)
+
+    tracker = PlayerLostTracker(
+        clock=FakeClock(0.0), log=log, on_lost=None, recover_hook=None,
+        select_player=lambda frame, last: (frame.players[0]
+                                           if frame.players else None))
+
+    def step(t, has_player):
+        dets = FrameDetections(
+            players=[player] if has_player else [],
+            width=1366, height=768)
+        return tracker.update(dets, t)
+
+    step(0.0, True)
+    step(2.5, False)
+    check("判 lost 时立刻有 WARNING（不静默）",
+          len(log.warnings) >= 1, f"{log.warnings}")
+    first = len(log.warnings)
+    step(3.0, False)
+    check("未到 5s 间隔不重复刷 WARNING",
+          len(log.warnings) == first, f"{len(log.warnings)}")
+    step(7.5, False)
+    check("超过 5s 后再次 WARNING",
+          len(log.warnings) > first, f"{len(log.warnings)}")
+
+
+def test_player_lost_detector_roi():
+    print("\n【23h】P0-1 局部重试推理：ROI 裁剪 + 坐标回映射 + 低阈值")
+    d = YoloDetector.__new__(YoloDetector)
+    d._name_by_id = {4: "Player"}
+    d.player_ids = {4}
+    d.monster_ids = set()
+    d.ladder_ids = set()
+    d.class_filter = [4]
+    d.last_frame = FrameDetections()
+    calls = []
+
+    class FakeModel:
+        def __call__(self, img, **kwargs):
+            calls.append((img.shape, kwargs))
+            return [types.SimpleNamespace(
+                boxes=[Box(4, 0.12, [10, 10, 30, 50])])]
+
+    d.model = FakeModel()
+    img = np.zeros((768, 1366, 3), dtype=np.uint8)
+    frame = d.detect(img, roi=(329, 304, 342, 192), conf=0.12,
+                     player_conf=0.12)
+    check("ROI 只送裁剪后的子图", calls and calls[0][0] == (192, 342, 3),
+          f"{calls[0][0] if calls else None}")
+    check("低阈值 0.12 传给模型", calls and calls[0][1]["conf"] <= 0.12,
+          f"{calls[0][1].get('conf') if calls else None}")
+    check("Player@0.12 在局部重试里被保留", len(frame.players) == 1,
+          f"{len(frame.players)}")
+    check("框坐标映射回整帧",
+          len(frame.players) == 1
+          and abs(frame.players[0].center[0] - 349) <= 0.01
+          and abs(frame.players[0].center[1] - 334) <= 0.01,
+          f"{frame.players[0].center if frame.players else None}")
+    check("整帧宽高恢复（下游无需感知 ROI）",
+          frame.width == 1366 and frame.height == 768,
+          f"{frame.width}x{frame.height}")
+
+    calls.clear()
+    normal = d.detect(img)
+    check("常规帧仍按 0.30 过滤 Player",
+          normal.player_raw == 1 and normal.player_kept == 0,
+          f"raw={normal.player_raw} kept={normal.player_kept}")
 
 
 def test_minimap_static_ui():
@@ -2827,6 +3030,9 @@ def main():
     test_minimap_layer_resolver()
     test_layer_freshness()
     test_percept_grading()
+    test_player_lost_state_machine()
+    test_player_lost_warning_without_hook()
+    test_player_lost_detector_roi()
     test_minimap_static_ui()
     test_minimap_fixtures()
     test_minimap_switch_layer()
