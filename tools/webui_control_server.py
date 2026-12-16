@@ -1,0 +1,715 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""webui 启停控制后端（只用 Python 标准库）。
+
+页面（webui/config_panel.html）原来只是离线原型：启停按钮没有后端可调。
+这里补一个只监听 127.0.0.1 的本地 HTTP 服务，暴露三个固定动作：
+
+    GET  /api/status   运行状态 + 最近 N 行日志
+    POST /api/start    拉起 `python -m src.main`（可选 --dry-run / --no-window / --debug-save）
+    POST /api/stop     先发 CTRL_BREAK_EVENT 走 main.py 的 SIGBREAK 抬键链路，
+                       超时才强杀，并在日志里写明「强杀，可能未抬键」
+
+为什么不用 Flask/FastAPI：页面只需要三个接口，标准库 http.server 足够，
+不新增第三方依赖（requirements.txt 不需要改），也不会把 Web 框架带进 Windows 打包。
+
+安全边界：
+  · 只绑定 127.0.0.1，不监听 0.0.0.0，外网/局域网不可达；
+  · 请求体是参数白名单（dry_run / no_window / debug_save），不接受命令、路径、
+    环境变量或任意 argv，客户端无法让它执行别的程序；
+  · POST 校验 Origin：只接受同源（http://127.0.0.1:端口 / http://localhost:端口）。
+    浏览器跨站请求会带别的 Origin，直接 403，避免任意网页偷偷拉起脚本；
+  · 静态文件只服务 webui/ 目录下的白名单后缀，路径先 resolve 再校验父目录。
+
+停止语义（对齐项目红线：方向键卡住会让角色暴走）：
+  · 鼠标点「停止」→ 先 CTRL_BREAK_EVENT，让 main.py 的 _on_exit_signal 执行
+    controller.release_all()；
+  · 等进程自己退出（默认 15s），再从运行日志里找抬键成功/失败的标记，
+    结果写进 /api/stop 响应，页面上直接显示；
+  · 只有超时才强杀，并且同时写控制日志与运行日志「强杀，可能未抬键」，
+    页面用红色提示，不允许静默。
+
+平台差异：Windows 用 CTRL_BREAK_EVENT（需要 CREATE_NEW_PROCESS_GROUP）；
+Linux/macOS 沙箱没有该信号，改用 SIGTERM（main.py 同样注册了 SIGTERM 抬键），
+仅用于离线自检，真机行为以 Windows 为准。
+
+用法：
+    python tools/webui_control_server.py
+    浏览器打开 http://127.0.0.1:24910/
+
+关闭控制后端不会停止已拉起的脚本进程（避免在不可控时机杀进程），
+要停脚本请用页面「停止」按钮或游戏内的 F12。
+"""
+
+from __future__ import annotations
+
+import argparse
+import errno
+import json
+import os
+import signal
+import subprocess
+import sys
+import threading
+import time
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parents[1]
+WEBUI_DIR = ROOT / "webui"
+DEFAULT_LOG_DIR = ROOT / "logs" / "webui"
+
+HOST = "127.0.0.1"
+DEFAULT_PORT = 24910
+
+# 页面与后端约定的日志尾部行数；多读一些给「抬键是否成功」判定用
+TAIL_LINES = 200
+TAIL_MAX_BYTES = 64 * 1024
+
+DEFAULT_STOP_TIMEOUT = 15.0     # 优雅停止等待上限（秒）
+HARD_KILL_WAIT = 5.0            # 强杀后等回收的上限（秒）
+POLL_INTERVAL = 0.2             # 轮询子进程是否退出的间隔
+
+MAX_BODY_BYTES = 4096           # 请求体上限：参数就三个，不需要更大
+
+# 允许的启动参数：新增参数必须同时改这里、build_argv 与页面
+ALLOWED_OPTIONS = ("dry_run", "no_window", "debug_save")
+DEBUG_SAVE_MAX = 3600.0
+
+# 判定「抬键是否成功」的日志标记，来自 src/main.py 与 src/controller.py
+RELEASED_OK_MARKERS = (
+    "已退出；左右/下键已兜底抬起",
+    "已停止（按键已释放）",
+)
+RELEASED_BAD_MARKERS = (
+    "已退出，但抬键失败",
+    "抬键失败",
+    "释放按键失败",
+    "强杀，可能未抬键",
+)
+
+STATIC_SUFFIXES = (".html", ".json", ".css", ".js", ".svg", ".png", ".ico")
+CONTENT_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".ico": "image/x-icon",
+}
+
+
+class ActionError(Exception):
+    """带 HTTP 状态与机器可读 code 的动作错误，交给 Handler 直接回 JSON。"""
+
+    def __init__(self, message, code="bad_request", http_status=400):
+        super().__init__(message)
+        self.message = message
+        self.code = code
+        self.http_status = http_status
+
+
+def _format_number(value):
+    """把 3.0 这类整数形式的浮点写成 3，避免命令行参数出现无意义的 .0。"""
+    if float(value).is_integer():
+        return str(int(value))
+    return f"{float(value):g}"
+
+
+def normalize_options(payload):
+    """校验并归一化启动参数；只接受固定键，非法输入一律 400。
+
+    返回 {"dry_run": bool, "no_window": bool, "debug_save": float|None}。
+    """
+    if payload is None:
+        payload = {}
+    if not isinstance(payload, dict):
+        raise ActionError("请求体必须是 JSON 对象")
+
+    unknown = sorted(set(payload) - set(ALLOWED_OPTIONS))
+    if unknown:
+        raise ActionError(
+            "不支持的启动参数：%s（只接受 %s）" %
+            (", ".join(unknown), " / ".join(ALLOWED_OPTIONS)))
+
+    options = {"dry_run": False, "no_window": False, "debug_save": None}
+    for name in ("dry_run", "no_window"):
+        value = payload.get(name, False)
+        if not isinstance(value, bool):
+            raise ActionError(f"{name} 必须是布尔值")
+        options[name] = value
+
+    if "debug_save" in payload and payload["debug_save"] is not None:
+        value = payload["debug_save"]
+        # bool 是 int 的子类，必须显式挡掉，避免 true 被当成 1 秒
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ActionError("debug_save 必须是数字（秒）")
+        value = float(value)
+        if value != value or value in (float("inf"), float("-inf")):
+            raise ActionError("debug_save 必须是有限数字")
+        if value < 0 or value > DEBUG_SAVE_MAX:
+            raise ActionError(f"debug_save 必须在 0~{DEBUG_SAVE_MAX:g} 秒之间")
+        options["debug_save"] = value
+    return options
+
+
+def build_argv(options):
+    """拼出固定模块入口；命令行只由白名单参数组成。"""
+    argv = [sys.executable, "-m", "src.main"]
+    if options.get("dry_run"):
+        argv.append("--dry-run")
+    if options.get("no_window"):
+        argv.append("--no-window")
+    if options.get("debug_save") is not None:
+        argv.extend(["--debug-save", _format_number(options["debug_save"])])
+    return argv
+
+
+def classify_release(lines):
+    """从日志尾部判定抬键结果：True=有成功证据，False=有失败证据，None=看不出来。"""
+    text = "\n".join(lines or [])
+    for marker in RELEASED_BAD_MARKERS:
+        if marker in text:
+            return False
+    for marker in RELEASED_OK_MARKERS:
+        if marker in text:
+            return True
+    return None
+
+
+def read_tail(path, limit=TAIL_LINES, max_bytes=TAIL_MAX_BYTES):
+    """读文件尾部若干行；只读最后 max_bytes，日志再长也不会把内存吃满。"""
+    if path is None:
+        return []
+    path = Path(path)
+    if not path.is_file():
+        return []
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            size = fh.tell()
+            fh.seek(max(0, size - max_bytes))
+            data = fh.read()
+    except OSError:
+        return []
+    text = data.decode("utf-8", errors="replace")
+    lines = text.splitlines()
+    if size > max_bytes and lines:
+        lines = lines[1:]      # 首行大概率被截断，丢掉避免误导
+    return lines[-limit:]
+
+
+def _default_spawn(argv, log_path):
+    """默认拉进程：独立进程组 + 输出重定向到日志文件。
+
+    CREATE_NEW_PROCESS_GROUP 是 CTRL_BREAK_EVENT 的前提：只有属于独立进程组，
+    os.kill(pid, CTRL_BREAK_EVENT) 才会把 SIGBREAK 送到这个子进程，而不是
+    把控制后端自己也一起打断。Linux 沙箱没有该标志，直接忽略。
+    """
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ)
+    env["PYTHONUNBUFFERED"] = "1"        # 日志即时落盘，页面轮询才看得到
+    env["PYTHONIOENCODING"] = "utf-8"    # 中文日志在 Windows 控制台/文件里不乱码
+    kwargs = {
+        "cwd": str(ROOT),
+        "stdin": subprocess.DEVNULL,
+        "stdout": None,
+        "stderr": subprocess.STDOUT,
+        "env": env,
+        "close_fds": True,
+    }
+    if os.name == "nt":
+        kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+    with open(log_path, "ab") as log:
+        kwargs["stdout"] = log
+        return subprocess.Popen(argv, **kwargs)
+
+
+def _default_graceful(pid):
+    """优先走 main.py 注册过的抬键信号；返回实际使用的信号名。"""
+    if os.name == "nt":
+        os.kill(pid, signal.CTRL_BREAK_EVENT)
+        return "CTRL_BREAK_EVENT"
+    os.kill(pid, signal.SIGTERM)
+    return "SIGTERM"
+
+
+def _default_hard_kill(proc):
+    proc.kill()
+
+
+def _port_in_use(exc):
+    """Windows 的 WSAEADDRINUSE 在 errno 上可能是 10048，两个字段都看。"""
+    return (getattr(exc, "errno", None) in (errno.EADDRINUSE, 10048)
+            or getattr(exc, "winerror", None) == 10048)
+
+
+class ProcessSupervisor:
+    """管理唯一一个 `python -m src.main` 子进程，可注入假实现做离线自检。"""
+
+    def __init__(self, root=ROOT, log_dir=DEFAULT_LOG_DIR, spawn=None,
+                 graceful=None, hard_kill=None, clock=time.monotonic,
+                 sleep=time.sleep, stop_timeout=DEFAULT_STOP_TIMEOUT,
+                 hard_kill_wait=HARD_KILL_WAIT):
+        self.root = Path(root)
+        self.log_dir = Path(log_dir)
+        self._spawn = spawn or _default_spawn
+        self._graceful = graceful or _default_graceful
+        self._hard_kill = hard_kill or _default_hard_kill
+        self._clock = clock
+        self._sleep = sleep
+        self._stop_timeout = float(stop_timeout)
+        self._hard_kill_wait = float(hard_kill_wait)
+
+        self._lock = threading.RLock()
+        self._stop_lock = threading.Lock()
+        self._log_lock = threading.Lock()
+        self._proc = None
+        self._pid = None
+        self._argv = []
+        self._run_log = None
+        self._started_wall = None
+        self._started_mono = None
+        self._exit_code = None
+        self._release_state = None
+        self._last_stop = None
+        self._stop_in_progress = False
+        self.control_log = self.log_dir / "control.log"
+
+    # ── 对外状态 ────────────────────────────────────────────────────
+    @property
+    def graceful_name(self):
+        """优雅停止实际用的信号名，写进日志方便真机核对。"""
+        return "CTRL_BREAK_EVENT" if os.name == "nt" else "SIGTERM"
+
+    def status(self):
+        with self._lock:
+            self._reap_locked()
+            running = self._is_running_locked()
+            now_mono = self._clock()
+            uptime = (round(now_mono - self._started_mono, 1)
+                      if running and self._started_mono is not None else None)
+            return {
+                "ok": True,
+                "running": running,
+                "pid": self._pid if running else None,
+                "started_at": self._started_wall,
+                "uptime_sec": uptime,
+                "exit_code": self._exit_code,
+                "released": self._release_state,
+                "stop_in_progress": self._stop_in_progress,
+                "argv": list(self._argv) if self._argv else [],
+                "log_path": self._rel(self._run_log),
+                "control_log_path": self._rel(self.control_log),
+                "log_tail": read_tail(self._run_log),
+                "last_stop": self._last_stop,
+                "graceful_signal": self.graceful_name,
+                "platform": os.name,
+            }
+
+    # ── 启动 ────────────────────────────────────────────────────────
+    def start(self, payload=None):
+        options = normalize_options(payload)
+        with self._lock:
+            self._reap_locked()
+            if self._is_running_locked():
+                raise ActionError(
+                    f"脚本已在运行（pid={self._pid}），不会重复启动",
+                    "already_running", 409)
+            if self._stop_in_progress:
+                raise ActionError("停止流程还没结束，请稍后再启动", "busy", 409)
+
+            argv = build_argv(options)
+            log_path = self._new_log_path()
+            try:
+                proc = self._spawn(argv, log_path)
+            except OSError as exc:
+                self._note(f"启动失败：{exc}")
+                raise ActionError(f"启动失败：{exc}", "spawn_failed", 500)
+
+            self._proc = proc
+            self._pid = int(getattr(proc, "pid", 0) or 0)
+            self._argv = argv
+            self._run_log = log_path
+            self._started_wall = time.strftime("%Y-%m-%d %H:%M:%S")
+            self._started_mono = self._clock()
+            self._exit_code = None
+            self._release_state = None
+            self._last_stop = None
+            self._note(f"启动 pid={self._pid} argv={' '.join(argv)}")
+            return {
+                "ok": True,
+                "started": True,
+                "pid": self._pid,
+                "argv": argv,
+                "started_at": self._started_wall,
+                "log_path": self._rel(log_path),
+                "message": f"已启动（pid={self._pid}）",
+            }
+
+    # ── 停止 ────────────────────────────────────────────────────────
+    def stop(self):
+        if not self._stop_lock.acquire(blocking=False):
+            raise ActionError("停止流程正在进行，请稍候", "busy", 409)
+        try:
+            with self._lock:
+                self._reap_locked()
+                if not self._is_running_locked():
+                    result = {
+                        "ok": True,
+                        "was_running": False,
+                        "method": None,
+                        "exit_code": self._exit_code,
+                        "released": self._release_state,
+                        "message": "脚本未在运行，无需停止",
+                        "log_tail": read_tail(self._run_log),
+                    }
+                    self._note("停止请求：脚本未在运行")
+                    return result
+                proc = self._proc
+                pid = self._pid
+                self._stop_in_progress = True
+
+            method = None
+            sent = False
+            try:
+                method = self._graceful(pid) or self.graceful_name
+                sent = True
+            except ProcessLookupError:
+                # 进程刚好自己退了，按已结束处理，直接进入回收
+                sent = True
+                method = "already_exited"
+            except OSError as exc:
+                self._note(f"发送优雅停止信号失败（pid={pid}）：{exc}")
+                method = None
+
+            code = None
+            if sent:
+                code = self._wait_exit(proc, self._stop_timeout)
+
+            if code is None:
+                reason = ("优雅停止信号发送失败" if not sent
+                          else f"优雅停止超时（{self._stop_timeout:g}s）")
+                self._note(f"{reason}，强杀 pid={pid}：可能未抬键")
+                self._append_run_log(
+                    f"!!! 强杀，可能未抬键：{reason}，pid={pid}。"
+                    "请立即确认角色没有继续移动/按着下键。")
+                try:
+                    self._hard_kill(proc)
+                except OSError as exc:
+                    self._note(f"强杀失败：{exc}")
+                code = self._wait_exit(proc, self._hard_kill_wait)
+                method = "hard_kill"
+
+            with self._lock:
+                if code is None:
+                    # 极端情况：强杀后仍拿不到退出码，如实报告，不假装成功
+                    tail = read_tail(self._run_log)
+                    released = False
+                    message = "已发出强杀，但进程仍未退出；请手动检查任务管理器与游戏内按键"
+                    self._note(message)
+                else:
+                    self._finish_run_locked(code)
+                    # 状态轮询可能已经先回收并算过一次抬键结果；以停止完成时的
+                    # 日志尾部为准重新判定，避免最后一行还没落盘导致误报「未确认」
+                    self._release_state = classify_release(read_tail(self._run_log))
+                    tail = read_tail(self._run_log)
+                    released = self._release_state
+                    message = self._stop_message(method, released, code)
+                    self._note(
+                        f"停止完成 pid={pid} method={method} code={code} "
+                        f"抬键={'成功' if released is True else ('失败' if released is False else '未确认')}")
+                result = {
+                    "ok": True,
+                    "was_running": True,
+                    "method": method,
+                    "exit_code": code,
+                    "released": released,
+                    "message": message,
+                    "log_tail": tail,
+                    "log_path": self._rel(self._run_log),
+                }
+                if method == "hard_kill" or released is not True:
+                    result["warning"] = message
+                self._last_stop = {
+                    "method": method,
+                    "exit_code": code,
+                    "released": released,
+                    "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "message": message,
+                }
+                self._stop_in_progress = False
+                return result
+        finally:
+            with self._lock:
+                self._stop_in_progress = False
+            self._stop_lock.release()
+
+    # ── 内部工具 ────────────────────────────────────────────────────
+    def _stop_message(self, method, released, code):
+        if method == "hard_kill":
+            return ("优雅停止超时，已强杀（exit=%s）：可能未抬键，"
+                    "请立刻确认角色没有继续移动/按着下键" % code)
+        if released is True:
+            return f"已优雅停止（{method}，exit={code}），日志确认按键已抬起"
+        if released is False:
+            return (f"进程已退出（{method}，exit={code}），但日志显示抬键失败："
+                    "请手动确认角色没有继续移动/按着下键")
+        return (f"进程已退出（{method}，exit={code}），日志里没有抬键成功标记："
+                "请人工确认角色没有继续移动/按着下键")
+
+    def _new_log_path(self):
+        self.log_dir.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        path = self.log_dir / f"run_{stamp}.log"
+        seq = 1
+        while path.exists():
+            seq += 1
+            path = self.log_dir / f"run_{stamp}_{seq}.log"
+        return path
+
+    def _append_run_log(self, text):
+        path = self._run_log
+        if path is None:
+            return
+        try:
+            with self._log_lock:
+                with open(path, "a", encoding="utf-8") as fh:
+                    fh.write(f"\n[{time.strftime('%Y-%m-%d %H:%M:%S')}] "
+                             f"[webui-control] {text}\n")
+        except OSError:
+            pass
+
+    def _note(self, text):
+        """控制后端自己的流水账；启动失败、强杀等都必须留下痕迹。"""
+        try:
+            self.log_dir.mkdir(parents=True, exist_ok=True)
+            with self._log_lock:
+                with open(self.control_log, "a", encoding="utf-8") as fh:
+                    fh.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {text}\n")
+        except OSError:
+            pass
+
+    def _rel(self, path):
+        if path is None:
+            return None
+        path = Path(path)
+        try:
+            return str(path.relative_to(self.root))
+        except ValueError:
+            return str(path)
+
+    def _is_running_locked(self):
+        return self._proc is not None and self._exit_code is None
+
+    def _reap_locked(self):
+        """子进程自己退出（崩溃/正常结束/F12）时也要把状态与抬键结果记下来。"""
+        if self._proc is None or self._exit_code is not None:
+            return
+        code = self._proc.poll()
+        if code is None:
+            return
+        self._finish_run_locked(code)
+        self._note(
+            f"脚本自行退出 pid={self._pid} code={code} 抬键标记={self._release_state}")
+
+    def _finish_run_locked(self, code):
+        if self._exit_code is not None:
+            return
+        self._exit_code = int(code) if code is not None else None
+        self._release_state = classify_release(read_tail(self._run_log))
+
+    def _wait_exit(self, proc, timeout):
+        """轮询等待退出；假时钟注入时不需要真的睡满 timeout。"""
+        deadline = self._clock() + max(0.0, float(timeout))
+        while True:
+            code = proc.poll()
+            if code is not None:
+                return int(code)
+            if self._clock() >= deadline:
+                return None
+            self._sleep(POLL_INTERVAL)
+
+
+class ControlServer(ThreadingHTTPServer):
+    daemon_threads = True
+    # Windows：不开 SO_REUSEADDR，第二个实例会明确 bind 失败，不会悄悄抢端口；
+    # POSIX：必须开，否则重启时旧连接处于 TIME_WAIT 会误报「端口占用」。
+    allow_reuse_address = os.name != "nt"
+
+    def __init__(self, address, supervisor):
+        self.supervisor = supervisor
+        super().__init__(address, ControlHandler)
+
+
+class ControlHandler(BaseHTTPRequestHandler):
+    server_version = "AutoMainControl/1.0"
+    sys_version = ""
+    protocol_version = "HTTP/1.1"
+
+    # ── 路由 ────────────────────────────────────────────────────────
+    def do_GET(self):
+        path = urlparse(self.path).path
+        try:
+            if path == "/api/status":
+                self._send_json(200, self.server.supervisor.status())
+                return
+            if path == "/favicon.ico":
+                self._send_bytes(204, b"", "image/x-icon")
+                return
+            if path == "/":
+                self._serve_static("/config_panel.html")
+                return
+            self._serve_static(path)
+        except ActionError as exc:
+            self._send_json(exc.http_status,
+                            {"ok": False, "error": exc.code, "message": exc.message})
+        except Exception as exc:                                  # noqa: BLE001
+            self._server_error(exc)
+
+    def do_POST(self):
+        path = urlparse(self.path).path
+        try:
+            if path not in ("/api/start", "/api/stop"):
+                raise ActionError("未知接口：只提供 /api/start 与 /api/stop",
+                                  "not_found", 404)
+            if not self._origin_allowed():
+                raise ActionError("拒绝跨站请求（Origin 不是本机控制页）",
+                                  "forbidden_origin", 403)
+            payload = self._read_json_body()
+            if path == "/api/start":
+                result = self.server.supervisor.start(payload)
+            else:
+                result = self.server.supervisor.stop()
+            self._send_json(200, result)
+        except ActionError as exc:
+            self._send_json(exc.http_status,
+                            {"ok": False, "error": exc.code, "message": exc.message})
+        except Exception as exc:                                  # noqa: BLE001
+            self._server_error(exc)
+
+    # ── 请求处理 ────────────────────────────────────────────────────
+    def _read_json_body(self):
+        raw_len = self.headers.get("Content-Length")
+        if raw_len is None:
+            return {}
+        try:
+            length = int(raw_len)
+        except ValueError:
+            raise ActionError("Content-Length 非法")
+        if length < 0 or length > MAX_BODY_BYTES:
+            # 不读超大请求体，直接断开，避免 keep-alive 把剩余字节当成下一个请求
+            self.close_connection = True
+            raise ActionError("请求体过大")
+        if length == 0:
+            return {}
+        raw = self.rfile.read(length)
+        try:
+            return json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            raise ActionError("请求体不是合法 JSON")
+
+    def _origin_allowed(self):
+        origin = self.headers.get("Origin")
+        if not origin:
+            return True        # curl / 本地脚本；浏览器跨站请求一定带 Origin
+        # 只认本机控制页。不要按 Host 兜底：DNS rebinding 会让恶意域名解析到
+        # 127.0.0.1 并伪造 Host，从而绕过同源判断。
+        return origin in {
+            f"http://127.0.0.1:{self.server.server_port}",
+            f"http://localhost:{self.server.server_port}",
+        }
+
+    def _serve_static(self, url_path):
+        target = self._resolve_static(url_path)
+        if target is None:
+            raise ActionError("文件不存在", "not_found", 404)
+        try:
+            data = target.read_bytes()
+        except OSError as exc:
+            raise ActionError(f"读取文件失败：{exc}", "read_failed", 500)
+        self._send_bytes(200, data, CONTENT_TYPES.get(target.suffix,
+                                                      "application/octet-stream"))
+
+    def _resolve_static(self, url_path):
+        rel = url_path.lstrip("/")
+        if rel.startswith("webui/"):
+            rel = rel[len("webui/"):]
+        if not rel:
+            rel = "config_panel.html"
+        candidate = (WEBUI_DIR / rel).resolve()
+        if WEBUI_DIR.resolve() not in candidate.parents:
+            return None
+        if candidate.suffix.lower() not in STATIC_SUFFIXES:
+            return None
+        return candidate if candidate.is_file() else None
+
+    def _send_json(self, status, payload):
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self._send_bytes(status, body, "application/json; charset=utf-8")
+
+    def _send_bytes(self, status, body, content_type):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        if body:
+            self.wfile.write(body)
+
+    def _server_error(self, exc):
+        self.server.supervisor._note(f"接口异常 {self.path}: {exc}\n"
+                                     f"{traceback.format_exc(limit=3)}")
+        try:
+            self._send_json(500, {"ok": False, "error": "internal_error",
+                                  "message": f"控制后端内部错误：{exc}"})
+        except Exception:                                         # noqa: BLE001
+            pass
+
+    def log_message(self, fmt, *args):
+        self.server.supervisor._note(f"HTTP {self.address_string()} {fmt % args}")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="webui_control_server",
+        description="Auto-main webui 本地控制后端（只监听 127.0.0.1）")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT,
+                        help=f"监听端口，默认 {DEFAULT_PORT}")
+    parser.add_argument("--stop-timeout", type=float,
+                        default=DEFAULT_STOP_TIMEOUT,
+                        help="优雅停止等待秒数，超时才强杀")
+    args = parser.parse_args(argv)
+
+    supervisor = ProcessSupervisor(stop_timeout=args.stop_timeout)
+    try:
+        server = ControlServer((HOST, args.port), supervisor)
+    except OSError as exc:
+        if _port_in_use(exc):
+            print(f"端口 {args.port} 已被占用：可能已经有一个控制后端在运行。\n"
+                  f"  · 先打开 http://{HOST}:{args.port}/ 看是否已可用；\n"
+                  f"  · 或结束占用该端口的进程后重试。", file=sys.stderr)
+        else:
+            print(f"控制后端启动失败：{exc}", file=sys.stderr)
+        return 2
+
+    # 只打印一眼能看懂的入口；不自动打开浏览器，避免服务器环境弹窗
+    print(f"Auto-main 控制后端已启动：http://{HOST}:{args.port}/")
+    print(f"  · 运行日志目录：{supervisor.log_dir}")
+    print(f"  · 优雅停止上限：{args.stop_timeout:g}s，超时才强杀")
+    print("  · Ctrl+C 只关闭控制后端，不会停止已拉起的脚本进程")
+    try:
+        server.serve_forever(poll_interval=0.5)
+    except KeyboardInterrupt:
+        print("\n收到 Ctrl+C，关闭控制后端（脚本进程保持不变，请用页面停止或 F12）")
+    finally:
+        server.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
