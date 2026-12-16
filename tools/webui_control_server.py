@@ -36,23 +36,31 @@ Linux/macOS 沙箱没有该信号，改用 SIGTERM（main.py 同样注册了 SIG
 用法：
     python tools/webui_control_server.py
     浏览器打开 http://127.0.0.1:24910/
+    python tools/webui_control_server.py --open        # bind 成功后自动开浏览器
 
-关闭控制后端不会停止已拉起的脚本进程（避免在不可控时机杀进程），
-要停脚本请用页面「停止」按钮或游戏内的 F12。
+端口被占用时按 /api/status 的 service 字段分三档提示：已有一个本后端在跑
+（直接给 URL）、端口被别的程序占用（提示 --port 换端口）、以及正常启动。
+
+关窗语义：直接关控制台时，本进程会把 CTRL_BREAK_EVENT 转给已拉起的子进程
+并最多等 4 秒让它抬键退出；超时就不再阻塞关窗。所以「关窗」不是可靠的停止
+手段——真要停脚本请用页面「停止」按钮或游戏内的 F12，并确认日志里有抬键标记。
 """
 
 from __future__ import annotations
 
 import argparse
 import errno
+import http.client
 import json
 import os
 import signal
+import socket
 import subprocess
 import sys
 import threading
 import time
 import traceback
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -63,6 +71,21 @@ DEFAULT_LOG_DIR = ROOT / "logs" / "webui"
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 24910
+
+# 端口认领标记：/api/status 带这个字段，探测方才能区分「自己的旧实例」和
+# 「别的程序占了同一端口」。改这个字符串等于换了身份，别随手动。
+SERVICE_NAME = "auto-main-webui-control"
+
+# 探测已有实例的超时；双击启动时不能在这里卡住，1.5s 足够本地回环应答
+PROBE_TIMEOUT = 1.5
+PROBE_NONE = "none"
+PROBE_OURS = "ours"
+PROBE_OTHER = "other"
+
+# Windows 控制台关闭事件（CTRL_CLOSE_EVENT）与预算：系统只给约 5 秒，
+# 留 1 秒给日志落盘与进程回收
+CTRL_CLOSE_EVENT = 2
+CONSOLE_CLOSE_BUDGET = 4.0
 
 # 页面与后端约定的日志尾部行数；多读一些给「抬键是否成功」判定用
 TAIL_LINES = 200
@@ -247,6 +270,41 @@ def _port_in_use(exc):
             or getattr(exc, "winerror", None) == 10048)
 
 
+def probe_existing(host, port, timeout=PROBE_TIMEOUT):
+    """探测端口上是谁：none=没人监听 / ours=本控制后端 / other=别的程序。
+
+    只判断「连得上」是不够的：24910 这类端口可能被别的本地服务先占了，
+    连得上不等于就是我们的后端。所以用 /api/status 里的 service 字段认领，
+    三种结论分别决定「提示已有实例」「提示换端口」「正常启动」。
+    """
+    conn = http.client.HTTPConnection(host, int(port), timeout=timeout)
+    try:
+        conn.request("GET", "/api/status")
+        resp = conn.getresponse()
+        raw = resp.read(64 * 1024)
+        if resp.status != 200:
+            return PROBE_OTHER
+        try:
+            data = json.loads(raw.decode("utf-8", errors="replace"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return PROBE_OTHER
+        if isinstance(data, dict) and data.get("service") == SERVICE_NAME:
+            return PROBE_OURS
+        return PROBE_OTHER
+    except ConnectionRefusedError:
+        return PROBE_NONE
+    except socket.gaierror:
+        # 地址解析失败说明本机回环都不通，按「没人监听」处理，
+        # 后面 bind 会给出真正的错误
+        return PROBE_NONE
+    except OSError:
+        # 连得上但读不到 /api/status（超时、对端不是 HTTP）→ 端口上有别的东西。
+        # 这里不能返回 none：否则会继续 bind，再报一个误导性的「占用」信息。
+        return PROBE_OTHER
+    finally:
+        conn.close()
+
+
 class ProcessSupervisor:
     """管理唯一一个 `python -m src.main` 子进程，可注入假实现做离线自检。"""
 
@@ -277,6 +335,8 @@ class ProcessSupervisor:
         self._release_state = None
         self._last_stop = None
         self._stop_in_progress = False
+        # 控制台关闭回调对象：必须由本对象持引用，否则注册完就被 GC
+        self._console_handler = None
         self.control_log = self.log_dir / "control.log"
 
     # ── 对外状态 ────────────────────────────────────────────────────
@@ -294,6 +354,7 @@ class ProcessSupervisor:
                       if running and self._started_mono is not None else None)
             return {
                 "ok": True,
+                "service": SERVICE_NAME,
                 "running": running,
                 "pid": self._pid if running else None,
                 "started_at": self._started_wall,
@@ -447,6 +508,43 @@ class ProcessSupervisor:
             with self._lock:
                 self._stop_in_progress = False
             self._stop_lock.release()
+
+    def stop_for_console_close(self, budget=CONSOLE_CLOSE_BUDGET):
+        """控制台被关掉时的最快停机：只发一次优雅信号 + 限时等待。
+
+        与 stop() 的区别：不抢 _stop_lock、不强杀、不等 15s。关控制台时系统
+        只给约 5 秒，超时会 TerminateProcess 整棵进程树；把 4 秒留给子进程
+        抬键，超时也必须立刻返回——阻塞关窗只会让抬键更没机会。
+        返回退出码；没在运行/发不出信号/超时都返回 None（调用方不阻塞）。
+        """
+        with self._lock:
+            self._reap_locked()
+            if not self._is_running_locked():
+                return None
+            proc = self._proc
+            pid = self._pid
+        try:
+            method = self._graceful(pid) or self.graceful_name
+        except ProcessLookupError:
+            self._note(f"控制台关闭：pid={pid} 已经自行退出")
+            return None
+        except Exception as exc:                                  # noqa: BLE001
+            self._note(f"控制台关闭：发送停止信号失败（pid={pid}）：{exc}")
+            return None
+
+        self._note(f"控制台关闭：已向 pid={pid} 发送 {method}，等待抬键退出")
+        code = self._wait_exit(proc, budget)
+        if code is None:
+            message = (f"控制台关闭：{budget:g}s 内子进程未退出，不阻塞关窗；"
+                       "可能未抬键，请下次启动前确认角色没有继续移动")
+            self._note(message)
+            self._append_run_log(f"!!! {message}")
+            return None
+        with self._lock:
+            self._finish_run_locked(code)
+        self._note(f"控制台关闭：pid={pid} 已退出 code={code} "
+                   f"抬键标记={self._release_state}")
+        return code
 
     # ── 内部工具 ────────────────────────────────────────────────────
     def _stop_message(self, method, released, code):
@@ -674,7 +772,50 @@ class ControlHandler(BaseHTTPRequestHandler):
         self.server.supervisor._note(f"HTTP {self.address_string()} {fmt % args}")
 
 
-def main(argv=None):
+def install_console_close_handler(supervisor, budget=CONSOLE_CLOSE_BUDGET):
+    """Windows 控制台被关闭（点 X）时把停止意图转给子进程。
+
+    没有这个钩子时：关控制台 → Windows 直接杀掉控制后端，已拉起的 src.main
+    子进程收不到任何信号，方向键可能一直按着。注册失败也只是少一层兜底，
+    绝不能让控制后端起不来，所以整段 try/except 包住，非 Windows 直接跳过。
+    返回值必须被调用方持有（回调对象被 GC 后系统会回调到已释放内存）。
+    """
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+
+        kernel32 = ctypes.windll.kernel32
+        # BOOL WINAPI HandlerRoutine(DWORD dwCtrlType)
+        handler_type = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_uint)
+
+        def _on_ctrl(ctrl_type):
+            if int(ctrl_type) != CTRL_CLOSE_EVENT:
+                # 其余事件交回默认处理：Ctrl+C 仍走 KeyboardInterrupt，
+                # 不在这里抢它，避免改变现有退出语义
+                return 0
+            try:
+                supervisor.stop_for_console_close(budget)
+            except Exception:                                     # noqa: BLE001
+                pass        # 关窗链路里抛异常只会让窗口关不掉，必须吞掉
+            return 1
+
+        callback = handler_type(_on_ctrl)
+        if not kernel32.SetConsoleCtrlHandler(callback, True):
+            return None
+        supervisor._console_handler = callback    # 防 GC
+        supervisor._note("已注册控制台关闭处理：CTRL_CLOSE_EVENT → 子进程抬键")
+        return callback
+    except Exception:                                             # noqa: BLE001
+        return None
+
+
+def main(argv=None, opener=None, serve=True):
+    """起控制后端。
+
+    opener / serve 只给离线自检注入用：opener 默认 webbrowser.open，
+    serve=False 时 bind 成功即返回（不进入阻塞循环，方便断言「bind 后才开页」）。
+    """
     parser = argparse.ArgumentParser(
         prog="webui_control_server",
         description="Auto-main webui 本地控制后端（只监听 127.0.0.1）")
@@ -683,6 +824,8 @@ def main(argv=None):
     parser.add_argument("--stop-timeout", type=float,
                         default=DEFAULT_STOP_TIMEOUT,
                         help="优雅停止等待秒数，超时才强杀")
+    parser.add_argument("--open", action="store_true",
+                        help="bind 成功后自动在默认浏览器打开控制页（默认关闭）")
     args = parser.parse_args(argv)
 
     supervisor = ProcessSupervisor(stop_timeout=args.stop_timeout)
@@ -690,18 +833,43 @@ def main(argv=None):
         server = ControlServer((HOST, args.port), supervisor)
     except OSError as exc:
         if _port_in_use(exc):
-            print(f"端口 {args.port} 已被占用：可能已经有一个控制后端在运行。\n"
-                  f"  · 先打开 http://{HOST}:{args.port}/ 看是否已可用；\n"
-                  f"  · 或结束占用该端口的进程后重试。", file=sys.stderr)
+            state = probe_existing(HOST, args.port)
+            if state == PROBE_OURS:
+                print(f"已有控制后端在运行：http://{HOST}:{args.port}/\n"
+                      "  · 直接打开上面的地址即可，不用重复启动；\n"
+                      f"  · 想再起一个实例请换端口：--port {args.port + 1}",
+                      file=sys.stderr)
+            elif state == PROBE_OTHER:
+                print(f"端口 {args.port} 被其他程序占用，"
+                      f"请用 --port 换端口（如 {args.port + 1}）", file=sys.stderr)
+            else:
+                print(f"端口 {args.port} 绑定失败（探测未发现监听，可能刚被释放）："
+                      f"{exc}", file=sys.stderr)
         else:
             print(f"控制后端启动失败：{exc}", file=sys.stderr)
         return 2
 
-    # 只打印一眼能看懂的入口；不自动打开浏览器，避免服务器环境弹窗
-    print(f"Auto-main 控制后端已启动：http://{HOST}:{args.port}/")
+    # 注册在 bind 成功之后：端口被占用时不该动控制台事件表
+    console_handler = install_console_close_handler(supervisor)   # noqa: F841
+
+    # 只打印一眼能看懂的入口；默认不自动打开浏览器，避免服务器环境弹窗
+    url = f"http://{HOST}:{int(server.server_port)}/"
+    print(f"Auto-main 控制后端已启动：{url}")
     print(f"  · 运行日志目录：{supervisor.log_dir}")
     print(f"  · 优雅停止上限：{args.stop_timeout:g}s，超时才强杀")
     print("  · Ctrl+C 只关闭控制后端，不会停止已拉起的脚本进程")
+
+    # --open 必须放在 bind 成功之后：先弹页再 bind 失败会留下一个错误页/空白页
+    if args.open:
+        try:
+            if (opener or webbrowser.open)(url) is False:
+                print(f"浏览器没有接受打开请求，请手动访问 {url}", file=sys.stderr)
+        except Exception as exc:                                  # noqa: BLE001
+            print(f"自动打开浏览器失败：{exc}\n  请手动访问 {url}", file=sys.stderr)
+
+    if not serve:
+        server.server_close()
+        return 0
     try:
         server.serve_forever(poll_interval=0.5)
     except KeyboardInterrupt:

@@ -17,22 +17,29 @@
 
 from __future__ import annotations
 
+import contextlib
 import http.client
+import io
 import json
 import os
 import shutil
+import socket
 import sys
 import tempfile
 import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from tools.webui_control_server import (  # noqa: E402
-    ActionError, ControlServer, ProcessSupervisor, _default_spawn,
-    build_argv, classify_release, normalize_options, read_tail,
+    ActionError, ControlServer, PROBE_NONE, PROBE_OTHER, PROBE_OURS,
+    ProcessSupervisor, SERVICE_NAME, _default_spawn,
+    build_argv, classify_release, install_console_close_handler,
+    normalize_options, probe_existing, read_tail,
 )
+from tools.webui_control_server import main as control_main  # noqa: E402
 
 PASS = 0
 FAIL = 0
@@ -487,6 +494,191 @@ def test_real_sigterm_stop():
           f'{result["log_tail"][-3:]}')
 
 
+class _ForeignHandler(BaseHTTPRequestHandler):
+    """假扮「端口被别的程序占用」：200 + 合法 JSON，但没有 service 字段。"""
+
+    def do_GET(self):
+        body = b'{"ok": true, "app": "not-ours"}'
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, fmt, *args):
+        pass
+
+
+def start_foreign_server():
+    """起一个不是控制后端的本地 HTTP 服务，返回 (server, port, thread)。"""
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _ForeignHandler)
+    thread = threading.Thread(target=server.serve_forever,
+                              kwargs={"poll_interval": 0.05}, daemon=True)
+    thread.start()
+    return server, server.server_port, thread
+
+
+def start_control_server(supervisor):
+    """起真正的控制后端，返回 (server, port, thread)。"""
+    server = ControlServer(("127.0.0.1", 0), supervisor)
+    thread = threading.Thread(target=server.serve_forever,
+                              kwargs={"poll_interval": 0.05}, daemon=True)
+    thread.start()
+    return server, server.server_port, thread
+
+
+def stop_server(server, thread):
+    server.shutdown()
+    server.server_close()
+    thread.join(timeout=3)
+
+
+def free_port():
+    """拿一个当前没人监听的端口：bind 后立刻释放，探测应为 none。"""
+    sock = socket.socket()
+    try:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+    finally:
+        sock.close()
+
+
+def test_service_and_probe():
+    print("\n【10】/api/status 的 service 字段与 probe_existing 三档")
+    spawner = FakeSpawner()
+    sup = make_supervisor(spawner)
+    server, port, thread = start_control_server(sup)
+    try:
+        status, raw, _ = http_request(port, "GET", "/api/status")
+        data = json.loads(raw.decode("utf-8"))
+        check("/api/status 带 service 字段",
+              status == 200 and data.get("service") == SERVICE_NAME, f"{data}")
+        check("probe 认得自己的后端（ours）",
+              probe_existing("127.0.0.1", port) == PROBE_OURS,
+              f"{probe_existing('127.0.0.1', port)}")
+    finally:
+        stop_server(server, thread)
+
+    dead_port = free_port()
+    check("后端关闭后 probe 返回 none（没人监听）",
+          probe_existing("127.0.0.1", dead_port) == PROBE_NONE,
+          f"{probe_existing('127.0.0.1', dead_port)}")
+
+    foreign, foreign_port, foreign_thread = start_foreign_server()
+    try:
+        check("别的程序占着端口时 probe 返回 other",
+              probe_existing("127.0.0.1", foreign_port) == PROBE_OTHER,
+              f"{probe_existing('127.0.0.1', foreign_port)}")
+    finally:
+        stop_server(foreign, foreign_thread)
+
+
+class _OpenRecorder:
+    """假 opener：记录 URL，并顺手确认这一刻端口真的在监听。"""
+
+    def __init__(self):
+        self.urls = []
+        self.failed = None
+
+    def __call__(self, url):
+        self.urls.append(url)
+        try:
+            host, port_text = url.split("//", 1)[1].rstrip("/").split(":")
+            with socket.create_connection((host, int(port_text)), timeout=2):
+                pass
+        except Exception as exc:                                  # noqa: BLE001
+            self.failed = exc
+        return True
+
+
+def test_open_flag():
+    print("\n【11】--open 只在 bind 成功后打开浏览器")
+    opener = _OpenRecorder()
+    rc = control_main(["--port", "0", "--open"], opener=opener, serve=False)
+    check("--open 启动成功返回 0", rc == 0, f"{rc}")
+    check("--open 只调用一次 opener", len(opener.urls) == 1, f"{opener.urls}")
+    url = opener.urls[0] if opener.urls else ""
+    check("打开的是本机回环地址且以 / 结尾",
+          url.startswith("http://127.0.0.1:") and url.endswith("/"), f"{url}")
+    check("URL 端口是真实 bind 的端口（不是 0）", ":0/" not in url, f"{url}")
+    check("调用 opener 时端口已在监听（bind 之后才开页）",
+          opener.failed is None, f"{opener.failed}")
+
+    quiet = _OpenRecorder()
+    rc = control_main(["--port", "0"], opener=quiet, serve=False)
+    check("默认不带 --open 不弹页", rc == 0 and not quiet.urls, f"{rc} {quiet.urls}")
+
+    # 端口被别的程序占用：退出码 2，且不能先弹一个打不开的页
+    foreign, foreign_port, foreign_thread = start_foreign_server()
+    blocked = _OpenRecorder()
+    stderr = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(stderr):
+            rc = control_main(["--port", str(foreign_port), "--open"],
+                              opener=blocked, serve=False)
+    finally:
+        stop_server(foreign, foreign_thread)
+    message = stderr.getvalue()
+    check("被其他程序占用时退出码 2", rc == 2, f"{rc}")
+    check("被其他程序占用时不开浏览器", not blocked.urls, f"{blocked.urls}")
+    check("被其他程序占用时提示换端口",
+          "其他程序" in message and "--port" in message
+          and str(foreign_port + 1) in message,
+          message)
+
+    # 端口上是自己的旧实例：提示已有后端 + URL，同样不开新页
+    sup = make_supervisor(FakeSpawner())
+    server, port, thread = start_control_server(sup)
+    existing = _OpenRecorder()
+    stderr = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(stderr):
+            rc = control_main(["--port", str(port), "--open"],
+                              opener=existing, serve=False)
+    finally:
+        stop_server(server, thread)
+    message = stderr.getvalue()
+    check("已有本后端时退出码 2", rc == 2, f"{rc}")
+    check("已有本后端时不开浏览器", not existing.urls, f"{existing.urls}")
+    check("已有本后端时给出可用 URL",
+          "已有控制后端在运行" in message and f"127.0.0.1:{port}" in message,
+          message)
+
+
+def test_console_close_path():
+    print("\n【12】控制台关闭路径：只发信号、限时、不强杀")
+    spawner = FakeSpawner(log_text="12:00:00 INFO 启动\n")
+    signals = []
+
+    def graceful(pid):
+        signals.append(pid)
+        spawner.procs[0].returncode = 0
+        return None
+
+    sup = make_supervisor(spawner, graceful=graceful)
+    check("未运行时关窗路径立即返回", sup.stop_for_console_close() is None)
+    sup.start({})
+    code = sup.stop_for_console_close(budget=4.0)
+    check("关窗时只发一次优雅信号", signals == [4000], f"{signals}")
+    check("关窗时子进程自行退出", code == 0, f"{code}")
+    check("关窗路径不强杀", not spawner.procs[0].killed)
+    control = sup.control_log.read_text(encoding="utf-8")
+    check("控制日志记录关窗停机", "控制台关闭" in control, control[-200:])
+
+    spawner2 = FakeSpawner(log_text="12:00:00 INFO 启动\n")
+    sup2 = make_supervisor(spawner2, graceful=lambda pid: None)
+    sup2.start({})
+    code = sup2.stop_for_console_close(budget=4.0)
+    check("关窗超时返回 None（不阻塞关窗）", code is None, f"{code}")
+    check("关窗超时也不强杀", not spawner2.procs[0].killed)
+    control2 = sup2.control_log.read_text(encoding="utf-8")
+    check("关窗超时日志写明可能未抬键", "可能未抬键" in control2, control2[-300:])
+
+    if os.name != "nt":
+        check("非 Windows 不注册控制台关闭钩子",
+              install_console_close_handler(sup) is None)
+
+
 def main():
     print("=" * 62)
     print("webui 控制后端离线自检（假子进程，不启动游戏）")
@@ -501,6 +693,9 @@ def main():
         test_spawn_failure()
         test_http_layer()
         test_real_sigterm_stop()
+        test_service_and_probe()
+        test_open_flag()
+        test_console_close_path()
     finally:
         shutil.rmtree(TMP_ROOT, ignore_errors=True)
     print("\n" + "=" * 62)

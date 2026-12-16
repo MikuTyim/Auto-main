@@ -115,6 +115,12 @@ from .window_manager import (
 
 logger = logging.getLogger("auto-maple")
 
+# Windows 控制台关闭事件（点控制台 X / 注销）与抬键预算。
+# 系统给处理函数约 5 秒，超时直接 TerminateProcess；留 1 秒给日志与进程回收，
+# 超时必须返回，否则连日志都留不下。
+CONSOLE_CTRL_CLOSE_EVENT = 2
+CONSOLE_CLOSE_RELEASE_BUDGET = 4.0
+
 
 def _setup_logging():
     """统一日志（双通道 + 异步写盘 + 心跳分流），main() 第一行调用。
@@ -201,6 +207,9 @@ class AutoMapleStory:
         self._pause_keys_released = False
         self._crowd_escalated = False
         self._hooks_installed = False
+        # 控制台关闭钩子：回调对象要留引用（防 GC），_console_close_done 保证幂等
+        self._console_ctrl_handler = None
+        self._console_close_done = False
 
         # 第三阶段：怪物血条（局部 ROI）与结构化目标（track_id/platform/hp）
         self.hp_detector = MonsterHPBarDetector()
@@ -443,6 +452,69 @@ class AutoMapleStory:
                 signal.signal(sig, self._on_exit_signal)
             except Exception as e:                               # noqa: BLE001
                 logger.warning("注册 %s 抬键钩子失败（不影响主流程）: %s", name, e)
+        self._install_console_close_hook()
+
+    def _install_console_close_hook(self):
+        """Windows 控制台被关闭（点 X / 注销）时兜底抬键。
+
+        atexit 与 SIGTERM/SIGBREAK 都覆盖不到这条路径：关控制台时系统只给约
+        5 秒，超时直接 TerminateProcess，方向键就会一直按着。ctypes 的 windll
+        只在 Windows 存在，非 Windows 直接跳过；注册失败只告警、不影响启动。
+        """
+        if os.name != "nt":
+            return
+        try:
+            import ctypes
+
+            kernel32 = ctypes.windll.kernel32
+            # BOOL WINAPI HandlerRoutine(DWORD)；回调对象必须留引用，
+            # 否则被 GC 后系统会回调到已释放内存
+            handler_type = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_uint)
+            self._console_ctrl_handler = handler_type(self._on_console_ctrl)
+            if not kernel32.SetConsoleCtrlHandler(self._console_ctrl_handler, True):
+                self._console_ctrl_handler = None
+                logger.warning("注册控制台关闭抬键失败（关窗时请用 F12 或页面停止）")
+        except Exception as e:                                   # noqa: BLE001
+            self._console_ctrl_handler = None
+            logger.warning("控制台关闭抬键钩子不可用（不影响主流程）: %s", e)
+
+    def _on_console_ctrl(self, ctrl_type):
+        """CTRL_CLOSE_EVENT：抬键并尽快返回；其他事件交回系统默认处理。
+
+        回调在系统新建的线程里执行，既不能抛也不能久留：抬键放进独立线程，
+        最多等 CONSOLE_CLOSE_RELEASE_BUDGET 秒；超时也返回，让窗口正常关掉，
+        卡住只会等来 TerminateProcess，抬键反而更没机会。
+        """
+        if int(ctrl_type) != CONSOLE_CTRL_CLOSE_EVENT:
+            return 0
+        if self._console_close_done:
+            return 1        # 幂等：同一个窗口可能收到多次关闭事件
+        self._console_close_done = True
+        try:
+            self.running = False
+            worker = threading.Thread(
+                target=self._release_for_console_close,
+                name="console-close-release", daemon=True)
+            worker.start()
+            worker.join(CONSOLE_CLOSE_RELEASE_BUDGET)
+            if worker.is_alive():
+                logger.error("🖥️ 控制台关闭：抬键 %.0fs 未完成，不阻塞关窗；"
+                             "请手动确认角色没有继续移动/按着下键",
+                             CONSOLE_CLOSE_RELEASE_BUDGET)
+        except Exception as e:                                   # noqa: BLE001
+            logger.error("🖥️ 控制台关闭时抬键异常（关窗继续）: %s", e)
+        return 1
+
+    def _release_for_console_close(self):
+        """关窗线程体：与 atexit 走同一个 release_all，结果必须写进日志。"""
+        try:
+            if self.controller.release_all():
+                logger.warning("🖥️ 控制台关闭：左右/下键已兜底抬起，即将退出")
+            else:
+                logger.error("❌ 控制台关闭时抬键失败：请手动确认角色没有继续移动/"
+                             "没有按着下键")
+        except Exception as e:                                   # noqa: BLE001
+            logger.error("❌ 控制台关闭时抬键异常: %s", e)
 
     def _emergency_release(self):
         """强杀/解释器退出时兜底：尽量把左右与下键抬起来。"""
