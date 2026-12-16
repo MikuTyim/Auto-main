@@ -6338,9 +6338,10 @@
       "refs": [
         "combat_fsm.py:787",
         "map_topology.py:644",
-        "monster_state.py:45"
+        "monster_state.py:45",
+        "pose_estimator.py:723"
       ],
-      "refCount": 3,
+      "refCount": 4,
       "line": 224
     },
     {
@@ -7218,9 +7219,11 @@
       },
       "refs": [
         "map_topology.py:652",
-        "minimap_tracker.py:562"
+        "minimap_tracker.py:562",
+        "pose_estimator.py:598",
+        "pose_estimator.py:730"
       ],
-      "refCount": 2,
+      "refCount": 4,
       "line": 267
     },
     {
@@ -7257,9 +7260,11 @@
       },
       "refs": [
         "map_topology.py:649",
-        "minimap_tracker.py:564"
+        "minimap_tracker.py:564",
+        "pose_estimator.py:599",
+        "pose_estimator.py:731"
       ],
-      "refCount": 2,
+      "refCount": 4,
       "line": 268
     },
     {
@@ -7330,9 +7335,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "minimap_tracker.py:702"
+        "minimap_tracker.py:702",
+        "pose_estimator.py:695"
       ],
-      "refCount": 1,
+      "refCount": 2,
       "line": 275
     },
     {
@@ -7479,7 +7485,7 @@
         "main.py:1026",
         "map_topology.py:657"
       ],
-      "refCount": 5,
+      "refCount": 6,
       "line": 288
     },
     {
