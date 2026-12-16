@@ -1,0 +1,19 @@
+{
+  "map_name": "sim_nav_demo",
+  "platforms": [
+    {"platform_id": 1, "y_band": 0, "x_min": 0, "x_max": 1300},
+    {"platform_id": 2, "y_band": 1, "x_min": 0, "x_max": 1300},
+    {"platform_id": 3, "y_band": 2, "x_min": 0, "x_max": 1300},
+    {"platform_id": 4, "y_band": 3, "x_min": 0, "x_max": 1300},
+    {"platform_id": 5, "y_band": 4, "x_min": 0, "x_max": 1300}
+  ],
+  "edges": [
+    {"from": 1, "to": 2, "type": "ladder", "x": 400},
+    {"from": 2, "to": 1, "type": "drop", "x_min": 300, "x_max": 420},
+    {"from": 1, "to": 3, "type": "ladder", "x": 650},
+    {"from": 2, "to": 3, "type": "ladder", "x": 800},
+    {"from": 3, "to": 2, "type": "drop", "x_min": 700, "x_max": 820},
+    {"from": 3, "to": 4, "type": "jump", "x": 900},
+    {"from": 4, "to": 3, "type": "drop", "x_min": 850, "x_max": 950}
+  ]
+}
