@@ -44,6 +44,15 @@ COMMANDS = (CMD_PAUSE, CMD_RESUME, CMD_STOP, CMD_SWITCH_MAP,
 
 _ALLOWED_KEYS = ("seq", "ts", "cmd", "args")
 
+# 航点边界：x 是游戏窗口像素（1366×768 基准，留一倍余量兼容 4K 截图），
+# band 是平台层键（屏幕模式为 floor(脚底Y/90)，小地图模式为 1000+层），
+# 数量上限防止误贴一大段文本把 sidecar 和 FSM 内存撑爆。
+ROUTE_MAX_WAYPOINTS = 64
+ROUTE_X_MIN = 0.0
+ROUTE_X_MAX = 8192.0
+ROUTE_BAND_MIN = 0
+ROUTE_BAND_MAX = 100000
+
 
 def _finite(value):
     try:
@@ -66,6 +75,42 @@ def _bool(value, name):
     if not isinstance(value, bool):
         raise ValueError(f"{name} 必须是布尔值")
     return value
+
+
+def _waypoint(item, index):
+    """单条航点 → [x, band]；旧版纯整数写法按 [x, None] 兼容。
+
+    落盘那一侧（combat_fsm.normalize_route）认的就是 [x, band]，控制台如果只
+    收整数，带层限定的航点就会被整条丢弃或写成错层，这里在入口先按同一口径
+    规整，并顺手把明显越界的值挡在写文件之前。
+    """
+    label = f"set_route.args.waypoints[{index}]"
+    if isinstance(item, (list, tuple)):
+        if not item or len(item) > 2:
+            raise ValueError(f"{label} 必须是 [x, band] 或 [x]")
+        raw_x = item[0]
+        band = item[1] if len(item) > 1 else None
+    else:
+        raw_x, band = item, None
+    if isinstance(raw_x, bool):
+        raise ValueError(f"{label} x 必须是数字")
+    x = _finite(raw_x)
+    if x is None:
+        raise ValueError(f"{label} x 必须是有限数字")
+    if not (ROUTE_X_MIN <= x <= ROUTE_X_MAX):
+        raise ValueError(f"{label} x 超出范围 {ROUTE_X_MIN:g}~{ROUTE_X_MAX:g}")
+    if band is None or band == "":
+        band_value = None
+    else:
+        if isinstance(band, bool):
+            raise ValueError(f"{label} band 必须是整数或 null")
+        if isinstance(band, float) and not band.is_integer():
+            raise ValueError(f"{label} band 必须是整数或 null")
+        band_value = _int(band)
+        if not (ROUTE_BAND_MIN <= band_value <= ROUTE_BAND_MAX):
+            raise ValueError(f"{label} band 超出范围 "
+                             f"{ROUTE_BAND_MIN}~{ROUTE_BAND_MAX}")
+    return [x, band_value]
 
 
 def normalize_command(payload):
@@ -118,9 +163,10 @@ def normalize_command(payload):
             waypoints = []
         if not isinstance(waypoints, (list, tuple)):
             raise ValueError("set_route.args.waypoints 必须是数组")
-        clean = []
-        for item in waypoints:
-            clean.append(_int(item))
+        if len(waypoints) > ROUTE_MAX_WAYPOINTS:
+            raise ValueError("set_route.args.waypoints 最多 %d 个（收到 %d）"
+                             % (ROUTE_MAX_WAYPOINTS, len(waypoints)))
+        clean = [_waypoint(item, i) for i, item in enumerate(waypoints)]
         args = {
             "enabled": (True if "enabled" not in args
                         else _bool(args.get("enabled"), "enabled")),
@@ -138,6 +184,31 @@ def write_command(path, payload):
     command = normalize_command(payload)
     atomic_write_json(path, command)
     return command
+
+
+def apply_route(fsm, waypoints, index=0, enabled=True):
+    """把航点写进 FSM：优先 set_route 方法，没有就回退 apply_command。
+
+    CombatFSM 只有 apply_command("set_route", ...) 这一条入口；调用方若只认
+    set_route，就会静默退化成“只记主循环状态”——回执显示成功，航点却没落盘
+    sidecar，巡逻仍按旧路线走。两个入口都没有时返回 (None, None)，兜底语义
+    （比如只记内存）交给调用方决定，别在这里假装成功。
+    """
+    setter = getattr(fsm, "set_route", None)
+    if callable(setter):
+        try:
+            setter(waypoints, index=index, enabled=enabled)
+        except TypeError:
+            # 寻径并行实现的签名可能只收 waypoints；退回最小调用，别让
+            # 路线命令因为关键字不匹配整个失败。
+            setter(waypoints)
+        return True, None
+    command = getattr(fsm, "apply_command", None)
+    if callable(command):
+        result = command("set_route", {"waypoints": list(waypoints),
+                                       "enabled": bool(enabled)}) or {}
+        return bool(result.get("ok")), result.get("error")
+    return None, None
 
 
 def read_command(path):
@@ -306,12 +377,11 @@ class CommandRouter:
             topo.clear_edge_penalties()
             return True, None
         if cmd == CMD_SET_ROUTE:
-            setter = getattr(self.fsm, "set_route", None)
-            if callable(setter):
-                setter(args.get("waypoints") or (),
-                       index=args.get("index", 0),
-                       enabled=args.get("enabled", True))
-                return True, None
+            ok, error = apply_route(self.fsm, args.get("waypoints") or (),
+                                    index=args.get("index", 0),
+                                    enabled=args.get("enabled", True))
+            if ok is not None:
+                return ok, error
             self.route = {
                 "enabled": bool(args.get("enabled", True)),
                 "waypoints": list(args.get("waypoints") or ()),

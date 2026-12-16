@@ -315,12 +315,16 @@ def player_view(player, minimap=None, band=None, source="screen",
 
 
 def path_view(fsm):
-    """换台路径：FSM 的 _path 是剩余步骤，goal 是目标平台。"""
+    """换台路径：FSM 的 _path 是剩余步骤，goal 是目标平台。
+
+    已走完段数只存在 `_path_done`（snapshot 里的 path.index 同源）；旧写法
+    读的 `path_index` 在 CombatFSM 上并不存在，兜底路径永远显示 0。
+    """
     path = list(getattr(fsm, "_path", ()) or ())
     return {
         "goal": _int_or_none(getattr(fsm, "_path_goal", None)),
         "steps": len(path),
-        "index": max(0, _int_or_none(getattr(fsm, "path_index", 0)) or 0),
+        "index": max(0, _int_or_none(getattr(fsm, "_path_done", 0)) or 0),
     }
 
 
