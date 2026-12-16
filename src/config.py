@@ -25,15 +25,37 @@ DEVICE = ""               # ""=自动；"cpu"；"0"=第一张 GPU
 # ----- YOLO 类别 -----
 # 当前 best.pt 的 names：{0: Ground, 1: Ladder, 2: Mushroom, 3: Pig,
 #                          4: Player, 5: Slime, 6: Snail, 7: Stump}
-# 优先按名字识别；模型 names 变了也不怕，只要名字仍叫 Player/怪物名。
+# 下面三个 *_NAME 只是“默认提示名”，不再是硬编码依赖：换一份训练集导出的
+# pt/onnx 时不用改代码，detector 按这个优先级解析真实类名：
+#   配置里的显式类名列表（PLAYER_CLASS_NAMES 等）
+#   > 模型自带 names（pt / onnx metadata，class0.. 占位名视为无名字）
+#   > 模型同目录 classes.txt > 模型同目录 data.yaml
+#   > 旧 8 类兜底 ID（CLASS_PLAYER / CLASS_MONSTER / CLASS_LADDER）
 CLASS_PLAYER_NAME = "Player"
+# 旧字段：通配模式下不再参与解析（除主角/路人/忽略/梯子外全部算怪），
+# 仅保留兼容，避免老配置文件报“未知键”；改成具体列表请用 MONSTER_CLASS_NAMES。
 CLASS_MONSTER_NAMES = ("Mushroom", "Pig", "Slime", "Snail", "Stump")
 # 梯子单独一类：巡逻时用来尝试换层。它不能被算进 monsters，否则会被当目标攻击。
 CLASS_LADDER_NAME = "Ladder"
-# 兜底 ID（模型 names 缺失或用户手动指定时使用）
+# 兜底 ID（模型没有任何可用类名时才使用；填了类名列表就以类名为准）
 CLASS_PLAYER = 4
 CLASS_MONSTER = [2, 3, 5, 6, 7]
 CLASS_LADDER = 1
+
+# 通用类别映射（第一步）：解除对上面 8 个固定英文类的依赖。
+# 主角类名集合：一个模型把左右朝向拆成多类（Player_L / Player_R）时全部写上，
+# 两个 ID 都会并进 frame.players，再由 select_player 按锚点/跟踪选“我”。
+# 列表为空时退回“模型元数据里的内置别名（player/主角/玩家…）”。
+PLAYER_CLASS_NAMES = ["Player"]
+# 路人（其他玩家）别名集合：供 CrowdGuard 区分“路人”与“同模型多主角”。
+# 为空时 CrowdGuard 退回“players 里除自己之外的数量”的旧语义（第二步接线）。
+OTHER_PLAYER_CLASS_NAMES = []
+# 忽略类（宠物、掉落物、地形装饰等负样本）：既不进 players，也不进 monsters。
+IGNORED_CLASS_NAMES = []
+# 怪物类名："*" 或 None = 通配，除主角/路人/忽略类（以及梯子类）外的框一律算怪；
+# 填具体列表时只取列表内的类名。字符串 "*" 与 list 都支持，
+# config_custom.yaml 里写成 "*" 或 [类名, ...] 同样有效。
+MONSTER_CLASS_NAMES = "*"
 
 # ===== 动作键位 / 冷却 / 时序（第五阶段统一收拢）=====
 # ⚠️ 这里全部是“游戏内按键名”，必须按游戏内设置逐条对表；标 [占位] 的默认值

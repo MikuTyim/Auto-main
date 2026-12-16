@@ -262,6 +262,33 @@ FIELDS = {
                        lock="类别映射与 best.pt 绑定，本轮约束禁止修改。"),
     "CLASS_LADDER": F("梯子兜底 ID", "模型 names 缺失时使用的梯子类别 ID。",
                       lock="类别映射与 best.pt 绑定，本轮约束禁止修改。"),
+    # 通用类别映射（第一步）：列表型值本面板不编辑（text 控件只收单行字符串，
+    # 硬塞会把列表写成字符串），统一按只读展示，真实修改走 config_custom.yaml。
+    "PLAYER_CLASS_NAMES": F(
+        "主角类名集合",
+        "模型里代表自己角色的类名；左右朝向拆成多类（Player_L / Player_R）时全部写上，"
+        "两个 ID 都会并进 players。留空则按模型元数据与内置别名推断。"
+        "列表值请写 config_custom.yaml。",
+        control="readonly",
+        risk={"level": "high", "text": "填错会选不到本体或把路人当自己，触发抬键暂停。"}),
+    "OTHER_PLAYER_CLASS_NAMES": F(
+        "路人类名集合",
+        "只代表其他玩家的类名；为空时路人保护退回「players 里除自己之外的数量」的旧语义。"
+        "列表值请写 config_custom.yaml。",
+        control="readonly",
+        risk={"level": "medium", "text": "漏填会让路人被当成同模型主角，抢图判定失效。"}),
+    "IGNORED_CLASS_NAMES": F(
+        "忽略类名集合",
+        "宠物、掉落物、地形装饰等负样本类名：既不进 players 也不进 monsters。"
+        "列表值请写 config_custom.yaml。",
+        control="readonly",
+        risk={"level": "medium", "text": "需要忽略的类不填，会被通配当成怪物去攻击。"}),
+    "MONSTER_CLASS_NAMES": F(
+        "怪物类名",
+        "默认 \"*\"：除主角/路人/忽略/梯子外的框全部算怪物；也可以填具体类名列表，"
+        "只取列表内的。YAML 里写 \"*\" 或 [类名, ...] 都有效。",
+        control="readonly",
+        risk={"level": "high", "text": "通配时地面/装饰类也会算怪；必要时把地形类加进 IGNORED_CLASS_NAMES。"}),
 
     # 输入后端
     "INPUT_BACKEND": F("按键后端", "auto=优先 Interception，不可用回退 SendInput；interception=强制尝试但失败仍回退；sendinput=只用 SendInput。",
