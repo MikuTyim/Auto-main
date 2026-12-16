@@ -39,7 +39,8 @@ Linux/macOS 沙箱没有该信号，改用 SIGTERM（main.py 同样注册了 SIG
     python tools/webui_control_server.py --open        # bind 成功后自动开浏览器
 
 端口被占用时按 /api/status 的 service 字段分三档提示：已有一个本后端在跑
-（直接给 URL）、端口被别的程序占用（提示 --port 换端口）、以及正常启动。
+（直接打开它那一页并退出 0）、端口被别的程序占用（提示 --port 换端口，
+退出码 2，不开页）、以及正常启动。
 
 关窗语义：直接关控制台时，本进程会把 CTRL_BREAK_EVENT 转给已拉起的子进程
 并最多等 4 秒让它抬键退出；超时就不再阻塞关窗。所以「关窗」不是可靠的停止
@@ -78,6 +79,8 @@ SERVICE_NAME = "auto-main-webui-control"
 
 # 探测已有实例的超时；双击启动时不能在这里卡住，1.5s 足够本地回环应答
 PROBE_TIMEOUT = 1.5
+# /api/status 的响应只有几 KB；读这么多还没完就不是我们的后端
+PROBE_MAX_BYTES = 64 * 1024
 PROBE_NONE = "none"
 PROBE_OURS = "ours"
 PROBE_OTHER = "other"
@@ -275,15 +278,33 @@ def probe_existing(host, port, timeout=PROBE_TIMEOUT):
 
     只判断「连得上」是不够的：24910 这类端口可能被别的本地服务先占了，
     连得上不等于就是我们的后端。所以用 /api/status 里的 service 字段认领，
-    三种结论分别决定「提示已有实例」「提示换端口」「正常启动」。
+    三种结论分别决定「直接开页」「提示换端口」「正常启动」。
+    整个探测（连 + 读）共用 timeout 预算，超时即判 other，绝不挂在对方页面上。
     """
     conn = http.client.HTTPConnection(host, int(port), timeout=timeout)
+    deadline = time.monotonic() + timeout
     try:
         conn.request("GET", "/api/status")
         resp = conn.getresponse()
-        raw = resp.read(64 * 1024)
         if resp.status != 200:
             return PROBE_OTHER
+        # 端口上可能是任意程序，甚至故意一字一字挤数据：socket 超时只管单次
+        # 收发，慢慢滴能让 read() 拖很久。这里按总预算读，读完还没结束就判 other，
+        # 保证双击启动不会挂在别人的页面上。
+        chunks = []
+        total = 0
+        while total < PROBE_MAX_BYTES:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return PROBE_OTHER
+            if conn.sock is not None:
+                conn.sock.settimeout(remaining)
+            chunk = resp.read1(min(8192, PROBE_MAX_BYTES - total))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+        raw = b"".join(chunks)
         try:
             data = json.loads(raw.decode("utf-8", errors="replace"))
         except (UnicodeDecodeError, json.JSONDecodeError):
@@ -520,6 +541,11 @@ class ProcessSupervisor:
         with self._lock:
             self._reap_locked()
             if not self._is_running_locked():
+                return None
+            if self._stop_in_progress:
+                # 页面「停止」已经在发信号了：关窗链路不能再发第二次，
+                # 否则「一次 CTRL_BREAK」的红线会被并发打破
+                self._note(f"控制台关闭：停止流程已在进行（pid={self._pid}），不重复发信号")
                 return None
             proc = self._proc
             pid = self._pid
@@ -810,6 +836,15 @@ def install_console_close_handler(supervisor, budget=CONSOLE_CLOSE_BUDGET):
         return None
 
 
+def _open_page(url, opener=None):
+    """打开控制页；失败只提示，不影响后端本身的运行。"""
+    try:
+        if (opener or webbrowser.open)(url) is False:
+            print(f"浏览器没有接受打开请求，请手动访问 {url}", file=sys.stderr)
+    except Exception as exc:                                      # noqa: BLE001
+        print(f"自动打开浏览器失败：{exc}\n  请手动访问 {url}", file=sys.stderr)
+
+
 def main(argv=None, opener=None, serve=True):
     """起控制后端。
 
@@ -835,10 +870,15 @@ def main(argv=None, opener=None, serve=True):
         if _port_in_use(exc):
             state = probe_existing(HOST, args.port)
             if state == PROBE_OURS:
-                print(f"已有控制后端在运行：http://{HOST}:{args.port}/\n"
-                      "  · 直接打开上面的地址即可，不用重复启动；\n"
+                url = f"http://{HOST}:{args.port}/"
+                print(f"已有控制后端在运行：{url}\n"
+                      "  · 不重复启动，直接用上面这一页即可；\n"
                       f"  · 想再起一个实例请换端口：--port {args.port + 1}",
                       file=sys.stderr)
+                # 端口上是自己的后端：这不是失败，双击场景下直接开页并退出 0
+                if args.open:
+                    _open_page(url, opener)
+                return 0
             elif state == PROBE_OTHER:
                 print(f"端口 {args.port} 被其他程序占用，"
                       f"请用 --port 换端口（如 {args.port + 1}）", file=sys.stderr)
@@ -861,11 +901,7 @@ def main(argv=None, opener=None, serve=True):
 
     # --open 必须放在 bind 成功之后：先弹页再 bind 失败会留下一个错误页/空白页
     if args.open:
-        try:
-            if (opener or webbrowser.open)(url) is False:
-                print(f"浏览器没有接受打开请求，请手动访问 {url}", file=sys.stderr)
-        except Exception as exc:                                  # noqa: BLE001
-            print(f"自动打开浏览器失败：{exc}\n  请手动访问 {url}", file=sys.stderr)
+        _open_page(url, opener)
 
     if not serve:
         server.server_close()

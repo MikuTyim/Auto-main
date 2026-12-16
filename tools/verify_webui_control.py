@@ -626,7 +626,7 @@ def test_open_flag():
           and str(foreign_port + 1) in message,
           message)
 
-    # 端口上是自己的旧实例：提示已有后端 + URL，同样不开新页
+    # 端口上是自己的旧实例：不是失败，直接打开那一页并退出 0
     sup = make_supervisor(FakeSpawner())
     server, port, thread = start_control_server(sup)
     existing = _OpenRecorder()
@@ -638,8 +638,9 @@ def test_open_flag():
     finally:
         stop_server(server, thread)
     message = stderr.getvalue()
-    check("已有本后端时退出码 2", rc == 2, f"{rc}")
-    check("已有本后端时不开浏览器", not existing.urls, f"{existing.urls}")
+    check("已有本后端时退出码 0（不算失败）", rc == 0, f"{rc}")
+    check("已有本后端时打开的就是它那一页",
+          existing.urls == [f"http://127.0.0.1:{port}/"], f"{existing.urls}")
     check("已有本后端时给出可用 URL",
           "已有控制后端在运行" in message and f"127.0.0.1:{port}" in message,
           message)
