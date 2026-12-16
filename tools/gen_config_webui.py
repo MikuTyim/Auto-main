@@ -747,35 +747,44 @@ FIELDS.update({
         min=0, max=128, step=1),
     "PLATFORM_LAYER_SOURCE": S("层基准来源", "auto=小地图可用就用、无效回退屏幕；screen=强制屏幕 Y；minimap=优先小地图。",
                                control="select", options=["auto", "screen", "minimap"]),
-    # 姿态估计接线：用 4 状态卡尔曼替换 5 帧中位数；关闭态与改造前一致。
+    # 状态估计消费点（第一步）：默认全关，关闭时 band() 仍走 LayerResolver。
     "POSE_ESTIMATOR_ENABLED": F(
-        "姿态估计开关",
-        "开启后每帧用匀速卡尔曼预测小地图位置，把 5 帧中位数的定位滞后压到一个检出周期内；"
+        "姿态估计器", "打开后用 PoseEstimator（Kalman + 短按冲量 + 吸附）替代 LayerResolver 算层基准。",
+        risk={"level": "high", "text": "默认关闭；未真机核对前打开可能翻错层，导致走位/换台用错平台。"}),
+    "POSE_SNAP_ENABLED": F(
+        "拓扑吸附", "允许按拓扑平台/绳梯对估计位置做吸附；仅在姿态估计器打开时生效。",
+        risk={"level": "medium", "text": "吸附层错会把角色判到相邻平台。"}),
+    "POSE_IMPULSE_ENABLED": F(
+        "短按冲量", "把方向短按的冲量并入速度估计；仅在姿态估计器打开时生效。",
+        risk={"level": "low", "text": "只影响本帧速度估计，不直接改按键。"}),
+    "POSE_VISION_ENABLED": F(
+        "视觉弱观测", "接入 YOLO 相机位移弱观测（位置权重恒为 0，仅写诊断量）。",
+        risk={"level": "low", "text": "默认关闭；只影响诊断，不改变走位。"}),
+    # 主循环定位输出：用 4 状态卡尔曼替换 5 帧中位数；关闭态与改造前一致。
+    "POSE_FILTER_ENABLED": F(
+        "定位滤波开关",
+        "开启后 main 每帧用匀速卡尔曼预测小地图位置，把 5 帧中位数的定位滞后压到一个检出周期内；"
         "关闭时完全回退中位数。",
         risk={"level": "medium", "text": "开启后位置会外推；真机需确认抖动/急停在可接受范围。"}),
-    "POSE_ESTIMATOR_Q": S(
+    "POSE_FILTER_Q": S(
         "过程噪声 Q", "匀速模型的过程噪声（px²/s³）；越大越信观测，越小越平滑但急停反应慢。",
         min=1, max=1000, step=1, unit="px²/s³"),
-    "POSE_ESTIMATOR_GATE_SIGMA": S(
+    "POSE_FILTER_GATE_SIGMA": S(
         "新息门限", "单帧观测与预测的马氏距离超过该倍数判离群；连续 4 帧后按观测重置。",
         min=0, max=8, step=0.5, unit="σ"),
-    "POSE_ESTIMATOR_COAST_MAX_SEC": S(
+    "POSE_FILTER_COAST_MAX_SEC": S(
         "无观测外推上限", "超过该时长没有真实检出就停止外推并回退中位数，避免拿旧速度硬撑。",
         min=0, max=3, step=0.05, unit="秒"),
-    "POSE_ESTIMATOR_OBS_SIGMA": S(
+    "POSE_FILTER_OBS_SIGMA": S(
         "观测标准差", "单帧小地图点的观测标准差（px），越大越平滑、越不信单帧检出。",
         min=0.2, max=10, step=0.1, unit="px"),
-    "POSE_ESTIMATOR_SNAP_ENABLED": F(
-        "平台/绳梯吸附",
-        "把接近的平台 Y / 梯子 X 吸到拓扑中心线；只影响位置输出，不影响 band() 的层判定。",
-        risk={"level": "medium", "text": "吸错平台会让边界保护张冠李戴；需先核对拓扑 y_band。"}),
-    "POSE_ESTIMATOR_STOP_EPS_PX": S(
+    "POSE_FILTER_STOP_EPS_PX": S(
         "急停判定位移", "相邻两次真实检出位移不超过该值、且估计器仍有速度时判真停并清速度。",
         min=0, max=10, step=0.1, unit="px"),
-    "POSE_ESTIMATOR_STOP_MIN_V": S(
+    "POSE_FILTER_STOP_MIN_V": S(
         "急停判定速度", "估计速度达到该值才做急停判定；0=关闭急停清速度（会出现一个检出周期的超调）。",
         min=0, max=100, step=0.5, unit="px/s"),
-    "POSE_ESTIMATOR_JUMP_PX": S(
+    "POSE_FILTER_JUMP_PX": S(
         "瞬移/重生判定", "相邻两次检出位移达到该值判瞬移/重生，立即按观测重置（1 帧收敛）。",
         min=1, max=200, step=1, unit="px"),
 
@@ -837,6 +846,16 @@ FIELDS.update({
     "NAV_STATE_RELOAD_SEC": F(
         "导航状态热重载间隔", "规划时最多每该秒数检查一次 nav_state.json 是否变化；0=每次规划都检查。",
         min=0, max=60, step=0.5, unit="秒"),
+    "NAV_STEP_EXECUTOR_ENABLED": F(
+        "步骤执行器", "打开后换台步骤改走 motion_control + step_executor（非阻塞状态机 + 回执）；"
+        "关闭走原路径，两者同输入下结果一致。",
+        risk={"level": "medium", "text": "新路径默认关闭；切换前请先用自检确认 A/B 等价。"}),
+    "NAV_CORRIDOR_ENABLED": F(
+        "走廊修正与恢复", "走向连接点时检测横向偏移并纠正，长时间无位移则小跳脱困；仅新执行器路径生效。",
+        risk={"level": "low", "text": "默认关闭；关闭时不额外按键，与改造前行为一致。"}),
+    "NAV_CORRIDOR_MARGIN_PX": F(
+        "走廊放宽", "走廊以路径起点与连接点为准向左右各放宽该像素；超出视为偏移。",
+        min=0, max=400, step=5, unit="px"),
     "MAP_TOPOLOGY_REF_SIZE": F(
         "拓扑参考分辨率", "拓扑 JSON 的坐标参考（窗口客户区宽, 高）；"
         "y_band 与 edge.x 的校验都按它，窗口不是 1366×768 时必须同步改。",

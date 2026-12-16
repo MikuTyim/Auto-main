@@ -286,21 +286,28 @@ MINIMAP_CANVAS_DARK_LEVEL = 60     # 灰度低于该值算“暗像素”
 # auto=小地图可用就用、失效自动回退屏幕；screen=强制屏幕 Y；
 # minimap=强制只用小地图，失效时 band()=(None,"minimap") 且报 error=minimap_required
 PLATFORM_LAYER_SOURCE = "auto"
+# 状态估计消费点（第一步，默认全关）：CombatFSM 可注入 PoseEstimator，
+# 但只有 POSE_ESTIMATOR_ENABLED=True 才会用它算 band()；关闭时 band() 仍走
+# LayerResolver，逐字段等价。其余三个开关分别控制吸附/短按冲量/视觉弱观测，
+# 都必须是“真机核对过才敢开”的增强，默认关=一次都不跑。
+POSE_ESTIMATOR_ENABLED = False   # True=用 4 状态 Kalman 估计器替代 LayerResolver
+POSE_SNAP_ENABLED = False        # True=允许按拓扑平台/绳梯做位置吸附
+POSE_IMPULSE_ENABLED = False     # True=把短按方向的冲量并入速度估计
+POSE_VISION_ENABLED = False      # True=接 YOLO 相机位移弱观测（权重恒为 0）
 
-# 姿态估计接线（PoseEstimator）：用 4 状态匀速卡尔曼替换“5 帧中位数”定位输出。
+# 姿态估计接线（主循环定位输出）：用 4 状态匀速卡尔曼替换“5 帧中位数”。
 # 5 帧中位数在 10Hz 检出下最坏滞后约 0.3s（主循环 60fps 反复读同一个旧点）；
 # 开启后每帧用速度外推，把滞后压到一个检出周期（0.1s）以内。
-# 关闭时 update() 原样返回中位数点，主循环行为与改造前一致；层 key 仍只由
-# 真实小地图检出产生（LayerResolver.band 不变），预测值不会改换层判定。
-POSE_ESTIMATOR_ENABLED = True     # 总开关；False=完全回退 5 帧中位数
-POSE_ESTIMATOR_Q = 8.0            # 过程噪声（px²/s³），越大越信观测
-POSE_ESTIMATOR_GATE_SIGMA = 3.0   # 新息门限；超限判离群，连续 4 帧后按观测重置
-POSE_ESTIMATOR_COAST_MAX_SEC = 0.5  # 无观测外推上限；超过即回退中位数
-POSE_ESTIMATOR_OBS_SIGMA = 1.5    # 单帧小地图点观测标准差（px），平滑强度
-POSE_ESTIMATOR_SNAP_ENABLED = False  # 平台/绳梯吸附；只影响拓扑查表，默认关
-POSE_ESTIMATOR_STOP_EPS_PX = 1.0  # 相邻两次检出位移≤该值且仍有速度 → 判真停
-POSE_ESTIMATOR_STOP_MIN_V = 5.0   # 急停判定用的最小估计速度（px/s）
-POSE_ESTIMATOR_JUMP_PX = 40.0     # 相邻两次检出位移≥该值 → 判瞬移/重生并重置
+# 与上面 FSM 的 POSE_ESTIMATOR_ENABLED 互不重叠：这里只改 main 喂给 FSM 的
+# 位置 (x,y)，不改 band()；关闭时 update() 原样返回中位数，行为与改造前一致。
+POSE_FILTER_ENABLED = True        # 总开关；False=完全回退 5 帧中位数
+POSE_FILTER_Q = 8.0               # 过程噪声（px²/s³），越大越信观测
+POSE_FILTER_GATE_SIGMA = 3.0      # 新息门限；超限判离群，连续 4 帧后按观测重置
+POSE_FILTER_COAST_MAX_SEC = 0.5   # 无观测外推上限；超过即回退中位数
+POSE_FILTER_OBS_SIGMA = 1.5       # 单帧小地图点观测标准差（px），平滑强度
+POSE_FILTER_STOP_EPS_PX = 1.0     # 相邻两次检出位移≤该值且仍有速度 → 判真停
+POSE_FILTER_STOP_MIN_V = 5.0      # 急停判定用的最小估计速度（px/s）
+POSE_FILTER_JUMP_PX = 40.0        # 相邻两次检出位移≥该值 → 判瞬移/重生并重置
 
 # ----- 打不动拉黑（第三阶段）-----
 # 只对“确实显血”的目标生效：未显血用约定值 1.0，不代表真的没掉血。
@@ -331,6 +338,14 @@ NAV_EDGE_PENALTY_CAP = 7        # 惩罚阶梯 2^n-1（1/3/7）的封顶值
 NAV_STATE_ENABLED = False       # True=读写 nav_state.json；False=都不读不写
 NAV_STATE_FILENAME = "nav_state.json"   # sidecar 文件名（不允许带路径）
 NAV_STATE_RELOAD_SEC = 1.0      # 规划时最多每该秒数检查一次 sidecar 变化；0=每次
+# 第一步闭环：步骤执行器。关闭（默认）时 _execute_step 走原实现，行为逐字段
+# 不变；打开后改走 motion_control（方向/跳跃/抓梯）+ step_executor（非阻塞
+# 离散状态机 + 回执），两条路径在同一输入下动作文本与按键序列一致。
+NAV_STEP_EXECUTOR_ENABLED = False
+# 走廊修正与异常恢复：只在“走向连接点”阶段生效。关闭时不做任何额外判定，
+# 走位行为与改造前逐字段一致；打开后偏出走廊会纠正方向，长时间无位移会小跳脱困。
+NAV_CORRIDOR_ENABLED = False
+NAV_CORRIDOR_MARGIN_PX = 60     # 走廊左右放宽（像素）；超出即视为偏移，需真机标定
 # 拓扑坐标参考分辨率（窗口客户区宽, 高）。parse_topology 用它校验 y_band 是否
 # 落在当前分层坐标系、edge.x 是否在窗口内；窗口不是 1366×768 时必须先改这里，
 # 否则校验会把“按别的分辨率标定的拓扑”判成不可用（这是刻意的 fail-closed：

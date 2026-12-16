@@ -7,7 +7,7 @@
     （lost 重置 / 急停 / 瞬移 / NaN 回退）抽出来后可以直接离线验证；
   · 这里只依赖 stdlib + config + pose_estimator，不 import minimap_tracker /
     topology / controller / combat_fsm / main，不碰按键与停机链路；
-  · POSE_ESTIMATOR_ENABLED=False 时 update() 原样返回中位数，且不调用估计器
+  · POSE_FILTER_ENABLED=False 时 update() 原样返回中位数，且不调用估计器
     的任何滤波接口（关闭态零行为差异）。
 
 边界策略：
@@ -61,19 +61,20 @@ class PoseBridge:
 
     def __init__(self, *, topology=None, clock=time.perf_counter,
                  enabled=None, estimator=None):
-        self.enabled = bool(cfg.POSE_ESTIMATOR_ENABLED
+        self.enabled = bool(cfg.POSE_FILTER_ENABLED
                             if enabled is None else enabled)
-        self.obs_sigma = max(0.05, float(cfg.POSE_ESTIMATOR_OBS_SIGMA))
-        self.stop_eps_px = max(0.0, float(cfg.POSE_ESTIMATOR_STOP_EPS_PX))
-        self.stop_min_v = max(0.0, float(cfg.POSE_ESTIMATOR_STOP_MIN_V))
-        self.jump_px = max(0.0, float(cfg.POSE_ESTIMATOR_JUMP_PX))
+        self.obs_sigma = max(0.05, float(cfg.POSE_FILTER_OBS_SIGMA))
+        self.stop_eps_px = max(0.0, float(cfg.POSE_FILTER_STOP_EPS_PX))
+        self.stop_min_v = max(0.0, float(cfg.POSE_FILTER_STOP_MIN_V))
+        self.jump_px = max(0.0, float(cfg.POSE_FILTER_JUMP_PX))
         self.logger = logging.getLogger("auto-maple")
         self.estimator = estimator if estimator is not None else PoseEstimator(
             topology=topology, clock=clock, enabled=self.enabled,
-            q=cfg.POSE_ESTIMATOR_Q,
-            gate_sigma=cfg.POSE_ESTIMATOR_GATE_SIGMA,
-            coast_max_sec=cfg.POSE_ESTIMATOR_COAST_MAX_SEC,
-            snap=cfg.POSE_ESTIMATOR_SNAP_ENABLED,
+            q=cfg.POSE_FILTER_Q,
+            gate_sigma=cfg.POSE_FILTER_GATE_SIGMA,
+            coast_max_sec=cfg.POSE_FILTER_COAST_MAX_SEC,
+            # 吸附沿用 FSM 已登记的 POSE_SNAP_ENABLED，避免两套开关打架。
+            snap=cfg.POSE_SNAP_ENABLED,
             impulse_gain=0.0, vision=False)
         self.valid = False
         self._last_obs = None

@@ -407,10 +407,16 @@ class MapTopology:
         pid = int(platform_id)
         return [e for e in self.edges if e.from_id == pid]
 
-    def choose_goal(self, current_id, avoid_until=None, now=0.0, exclude=None):
-        """挑下一个目标平台：不在避让/冷却里，按层差最近优先。"""
+    def choose_goal(self, current_id, avoid_until=None, now=0.0, exclude=None,
+                    planner=None):
+        """挑下一个目标平台：按 (层差, platform_id) 排序后依次尝试。
+
+        planner 是可选 callable(node)->bool：给了就按 score 依次试候选，返回
+        第一个 planner 为真的——这样“最近的平台实际不可达”不会把整次换台
+        卡死在 plan() 返回空上。不传时与旧行为完全一致（只取 score 最小者）。
+        """
         current = self.get(current_id) if current_id is not None else None
-        best, best_score = None, None
+        candidates = []
         for node in self.platforms:
             if current is not None and node.platform_id == current.platform_id:
                 continue
@@ -422,9 +428,13 @@ class MapTopology:
                 score = (0, node.platform_id)
             else:
                 score = (abs(node.y_band - current.y_band), node.platform_id)
-            if best_score is None or score < best_score:
-                best, best_score = node, score
-        return best
+            candidates.append((score, node))
+        # score 里已经含 platform_id，排序结果唯一，同代价时也可复现。
+        candidates.sort(key=lambda item: item[0])
+        for _score, node in candidates:
+            if planner is None or planner(node):
+                return node
+        return None
 
     # ── 失败惩罚 / 禁用边（规划层第一步）───────────────────────────
     def edge_disabled(self, edge):
@@ -467,6 +477,36 @@ class MapTopology:
         self.edge_penalties[key] = nxt
         return nxt
 
+    def relieve_step(self, step, floor=0):
+        """成功回执：把这段路径的失败惩罚减 1（最低 floor），返回新值。
+
+        成功走通说明这条路是通的，继续背着旧失败加价会让规划长期绕远；
+        减到 floor（默认 0）就把 key 从表里删掉，避免留一堆 0 值条目。
+        key 优先用 as_step() 里的 key，缺失时按 (action,from,to,x) 重算。
+        """
+        try:
+            key = step.get("key")
+            if key is None:
+                key = edge_instance_key(step.get("action"), step.get("from"),
+                                        step.get("to"), step.get("x"))
+        except Exception as e:                                   # noqa: BLE001
+            self.state_errors.append(f"成功回执字段不全: {e}")
+            return 0
+        try:
+            floor = max(0, int(floor))
+        except Exception:                                        # noqa: BLE001
+            floor = 0
+        current = int(self.edge_penalties.get(key, 0))
+        if current <= floor:
+            self.edge_penalties.pop(key, None)
+            return floor
+        nxt = current - 1
+        if nxt <= floor:
+            self.edge_penalties.pop(key, None)
+        else:
+            self.edge_penalties[key] = nxt
+        return nxt
+
     def clear_edge_penalties(self):
         """清空失败惩罚（换图/换线调用）；返回清掉的条数。"""
         count = len(self.edge_penalties)
@@ -484,28 +524,41 @@ class MapTopology:
         return len(self.disabled_edges)
 
     def disable_edge(self, action, from_id, to_id, persist=True):
-        """拉黑一条边；persist=True 时原子写 sidecar。返回 (ok, 说明)。"""
+        """拉黑一条边；persist=True 时原子写 sidecar。返回 (ok, 说明)。
+
+        总开关 NAV_STATE_ENABLED=False 或没有绑定 sidecar 路径时，内存里已经
+        拉黑，但**没有持久化**——这时必须返回 ok=False 且在说明里写清原因，
+        否则调用方会以为“重启后仍然禁用”，下次直接撞上走不通的连接点。
+        """
         key = edge_disabled_key(action, from_id, to_id)
         self.disabled_edges.add(key)
         if not persist:
             return True, f"已禁用 {key}（仅内存）"
+        if not bool(getattr(cfg, "NAV_STATE_ENABLED", False)):
+            return False, (f"已禁用 {key}（未持久化：NAV_STATE_ENABLED=False，"
+                           f"重启后失效）")
         store = self._nav_file
         if store is None:
-            return True, f"已禁用 {key}（无 sidecar 路径，未持久化）"
+            return False, (f"已禁用 {key}（未持久化：没有绑定 nav_state.json "
+                           f"路径，重启后失效）")
         ok, detail = store.write(self.disabled_edges)
         if not ok:
             self.state_errors.append(detail)
         return ok, detail
 
     def enable_edge(self, action, from_id, to_id, persist=True):
-        """解除拉黑；persist=True 时同步写 sidecar。"""
+        """解除拉黑；persist=True 时同步写 sidecar（同样区分“未持久化”）。"""
         key = edge_disabled_key(action, from_id, to_id)
         self.disabled_edges.discard(key)
         if not persist:
             return True, f"已解除 {key}（仅内存）"
+        if not bool(getattr(cfg, "NAV_STATE_ENABLED", False)):
+            return False, (f"已解除 {key}（未持久化：NAV_STATE_ENABLED=False，"
+                           f"重启后恢复禁用）")
         store = self._nav_file
         if store is None:
-            return True, f"已解除 {key}（无 sidecar 路径，未持久化）"
+            return False, (f"已解除 {key}（未持久化：没有绑定 nav_state.json "
+                           f"路径，重启后恢复禁用）")
         ok, detail = store.write(self.disabled_edges)
         if not ok:
             self.state_errors.append(detail)

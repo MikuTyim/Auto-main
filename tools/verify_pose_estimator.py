@@ -15,7 +15,7 @@
   · 定位滞后对比：合成匀速/急停/瞬移重生轨迹，比对 5 帧中位数与估计器的
     滞后、超调、停稳检出帧数；断言急停不超调、重生 2 帧内收敛、lost 后
     不残留速度、grace 内预测 / 超时回退、NaN 回退中位数并 WARNING；
-  · 接线与配置契约：main 已用抓帧单调时钟接入，POSE_ESTIMATOR_* 默认值
+  · 接线与配置契约：main 已用抓帧单调时钟接入，POSE_FILTER_* 默认值
     与 _SPEC 类型/范围校验生效。
 
 跑法：python -m tools.verify_pose_estimator
@@ -709,7 +709,7 @@ def check_latency_vs_median():
     in_grace = [r for r in gap_rows
                 if gap_at + 0.2 <= r[0] <= gap_at + 0.35]
     after_coast = [r for r in gap_rows
-                   if r[0] >= gap_at + float(cfg.POSE_ESTIMATOR_COAST_MAX_SEC)
+                   if r[0] >= gap_at + float(cfg.POSE_FILTER_COAST_MAX_SEC)
                    + 0.1]
     grace_err = max((abs(r[2] - r[1]) for r in in_grace if r[2] is not None),
                     default=99.0)
@@ -723,7 +723,7 @@ def check_latency_vs_median():
     med_gap_rows, _ = _simulate_track(uniform, use_estimator=False,
                                       duration=2.9, gap_after=gap_at)
     med_gap = {round(r[0], 6): r[2] for r in med_gap_rows
-               if r[0] >= gap_at + float(cfg.POSE_ESTIMATOR_COAST_MAX_SEC)
+               if r[0] >= gap_at + float(cfg.POSE_FILTER_COAST_MAX_SEC)
                + 0.1 and r[2] is not None}
     back_to_median = all(
         abs(r[2] - med_gap.get(round(r[0], 6), 1e9)) <= 1e-9
@@ -814,38 +814,38 @@ def check_wiring_and_config():
           and "clock=time.perf_counter" in main_source)
 
     defaults = {
-        "POSE_ESTIMATOR_ENABLED": True,
-        "POSE_ESTIMATOR_Q": 8.0,
-        "POSE_ESTIMATOR_GATE_SIGMA": 3.0,
-        "POSE_ESTIMATOR_COAST_MAX_SEC": 0.5,
-        "POSE_ESTIMATOR_OBS_SIGMA": 1.5,
-        "POSE_ESTIMATOR_SNAP_ENABLED": False,
-        "POSE_ESTIMATOR_STOP_EPS_PX": 1.0,
-        "POSE_ESTIMATOR_STOP_MIN_V": 5.0,
-        "POSE_ESTIMATOR_JUMP_PX": 40.0,
+        "POSE_FILTER_ENABLED": True,
+        "POSE_FILTER_Q": 8.0,
+        "POSE_FILTER_GATE_SIGMA": 3.0,
+        "POSE_FILTER_COAST_MAX_SEC": 0.5,
+        "POSE_FILTER_OBS_SIGMA": 1.5,
+        "POSE_SNAP_ENABLED": False,
+        "POSE_FILTER_STOP_EPS_PX": 1.0,
+        "POSE_FILTER_STOP_MIN_V": 5.0,
+        "POSE_FILTER_JUMP_PX": 40.0,
     }
     check("配置默认值齐全且符合设计",
           all(hasattr(cfg, k) and getattr(cfg, k) == v
               for k, v in defaults.items()),
           str({k: getattr(cfg, k, None) for k in defaults}))
 
-    ok, val, _ = _check_value("POSE_ESTIMATOR_ENABLED", False,
-                              cfg.POSE_ESTIMATOR_ENABLED)
+    ok, val, _ = _check_value("POSE_FILTER_ENABLED", False,
+                              cfg.POSE_FILTER_ENABLED)
     check("开关接受 bool", ok and val is False)
-    ok, _, _ = _check_value("POSE_ESTIMATOR_ENABLED", "yes",
-                            cfg.POSE_ESTIMATOR_ENABLED)
+    ok, _, _ = _check_value("POSE_FILTER_ENABLED", "yes",
+                            cfg.POSE_FILTER_ENABLED)
     check("开关拒绝非 bool", not ok)
-    ok, _, _ = _check_value("POSE_ESTIMATOR_Q", -1.0,
-                            cfg.POSE_ESTIMATOR_Q)
+    ok, _, _ = _check_value("POSE_FILTER_Q", -1.0,
+                            cfg.POSE_FILTER_Q)
     check("Q 拒绝越界负数", not ok)
-    ok, val, _ = _check_value("POSE_ESTIMATOR_Q", 1000.0,
-                              cfg.POSE_ESTIMATOR_Q)
+    ok, val, _ = _check_value("POSE_FILTER_Q", 1000.0,
+                              cfg.POSE_FILTER_Q)
     check("Q 接受区间内数值", ok and close(val, 1000.0))
-    ok, _, _ = _check_value("POSE_ESTIMATOR_JUMP_PX", 501.0,
-                            cfg.POSE_ESTIMATOR_JUMP_PX)
+    ok, _, _ = _check_value("POSE_FILTER_JUMP_PX", 501.0,
+                            cfg.POSE_FILTER_JUMP_PX)
     check("瞬移阈值拒绝越界", not ok)
-    ok, _, _ = _check_value("POSE_ESTIMATOR_OBS_SIGMA", 0.0,
-                            cfg.POSE_ESTIMATOR_OBS_SIGMA)
+    ok, _, _ = _check_value("POSE_FILTER_OBS_SIGMA", 0.0,
+                            cfg.POSE_FILTER_OBS_SIGMA)
     check("观测 sigma 拒绝 0", not ok)
 
 
