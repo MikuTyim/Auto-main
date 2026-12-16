@@ -4093,6 +4093,90 @@ def test_skip_preflight_flag():
           < line.index('msg="--skip-preflight"'), line)
 
 
+def test_channel_start_rejects_concurrent_sequence():
+    print("\n【54】换线执行中触发回城：不改写步骤 / src 仍为 channel / 返回 False")
+    import logging
+    main_mod, import_error = _import_main_for_test()
+    if main_mod is None:
+        check("可导入 src.main 验证并发序列拒绝", False, import_error)
+        return
+    old = (cfg.CHANNEL_ACTION_ENABLED, cfg.KEY_CHANNEL_SELECT,
+           cfg.CHANNEL_SWITCH_STEPS, cfg.TOWN_RETURN_STEPS, cfg.KEY_TOWN_SCROLL)
+    logs = []
+
+    class _Capture(logging.Handler):
+        def emit(self, record):
+            logs.append(record.getMessage())
+
+    logger = logging.getLogger("auto-maple")
+    old_level = logger.level
+    handler = _Capture()
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    try:
+        cfg.CHANNEL_ACTION_ENABLED = True
+        cfg.KEY_CHANNEL_SELECT = "x"
+        cfg.KEY_TOWN_SCROLL = "y"
+        cfg.CHANNEL_SWITCH_STEPS = [
+            {"name": "换线-菜单", "keys": ["KEY_MENU"], "wait": 0.5,
+             "expect": "none"},
+            {"name": "换线-确认", "keys": ["KEY_CONFIRM"], "wait": 0.5,
+             "expect": "none"},
+        ]
+        cfg.TOWN_RETURN_STEPS = [
+            {"name": "回城-卷轴", "keys": ["KEY_TOWN_SCROLL"], "wait": 0.5,
+             "expect": "none"},
+        ]
+        clock = FakeClock(10.0)
+        controller, _events = make_controller(clock, stub_press=True)
+        app = main_mod.AutoMapleStory.__new__(main_mod.AutoMapleStory)
+        app.channel_action = ChannelAction(
+            controller, cfg.CHANNEL_SWITCH_STEPS, "channel")
+        app.last_signature = tuple([1] * 144)
+        app._channel_started_at = 0.0
+        app._channel_step_at = 0.0
+        app._channel_event_key = None
+
+        started = app._start_channel("channel")
+        check("换线序列成功启动",
+              bool(started) and app.channel_action.active,
+              f"{started} {app.channel_action.state}")
+        before_steps = list(app.channel_action.steps)
+
+        rejected = app._start_channel("town")
+        check("执行中触发回城直接拒绝并返回 False", rejected is False,
+              repr(rejected))
+        check("正在执行的换线步骤序列未被改写",
+              app.channel_action.steps == before_steps
+              and app.channel_action.steps == cfg.CHANNEL_SWITCH_STEPS
+              and app.channel_action.steps != cfg.TOWN_RETURN_STEPS,
+              f"{app.channel_action.steps}")
+        check("序列 src/name 全程仍是 channel",
+              app.channel_action.name == "channel",
+              app.channel_action.name)
+        check("原换线序列仍在第一步继续执行",
+              app.channel_action.active
+              and app.channel_action.state == "step0",
+              f"{app.channel_action.active}/{app.channel_action.state}")
+        check("拒绝时写 WARN 日志（不静默）",
+              any("忽略回城请求" in line and "正在执行" in line
+                  and "不改写步骤" in line for line in logs),
+              f"{logs[-3:]}")
+
+        app.channel_action.abort("测试结束")
+        restarted = app._start_channel("town")
+        check("原序列结束后回城可以正常启动",
+              bool(restarted) and app.channel_action.name == "town"
+              and app.channel_action.steps == cfg.TOWN_RETURN_STEPS,
+              f"{restarted} {app.channel_action.name}")
+    finally:
+        (cfg.CHANNEL_ACTION_ENABLED, cfg.KEY_CHANNEL_SELECT,
+         cfg.CHANNEL_SWITCH_STEPS, cfg.TOWN_RETURN_STEPS,
+         cfg.KEY_TOWN_SCROLL) = old
+        logger.removeHandler(handler)
+        logger.setLevel(old_level)
+
+
 def main():
     test_parse_excludes_player()
     test_select_player()
@@ -4158,6 +4242,7 @@ def main():
     test_preflight_static()
     test_preflight_after_model()
     test_skip_preflight_flag()
+    test_channel_start_rejects_concurrent_sequence()
     print("-" * 60)
     print(f"通过 {PASS}，失败 {FAIL}，跳过 {SKIP}，待验证 {PENDING}")
     return 0 if FAIL == 0 else 1

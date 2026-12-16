@@ -70,6 +70,8 @@ GROUPS = [
      "推理间隔、主循环帧率、调试输出、预览窗与日志。", "ice"),
     ("HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）", "血蓝条与补药", "potion",
      "血/蓝条 ROI、缩放基准、补药阈值、冷却与无效读数保护。", "poison"),
+    ("启动前自检（实机灰度前加固）", "启动自检", "runtime",
+     "启动前的模型/窗口/DPI/按键后端/依赖自检，以及是否把告警升级为拒绝启动。", "normal"),
 ]
 
 GROUP_MAP = {raw: {"title": title, "feature": feature, "desc": desc, "type": type_id}
@@ -314,6 +316,15 @@ FIELDS = {
     "LOG_LEVEL": F("日志级别", "DEBUG / INFO / WARNING / ERROR / CRITICAL；启动时读取。",
                    control="select", options=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
                    apply="restart", apply_note="日志级别在启动时设置一次，改后需重启。"),
+
+    # 启动前自检
+    "PREFLIGHT_STRICT": F("自检严格模式", "关闭时自检的 WARN 只告警；开启后 WARN 升级为 FAIL，"
+                                     "客户区/DPI 读不到、预热偏慢等也会拒绝启动。",
+                          risk={"level": "medium",
+                                "text": "非 Windows 或游戏未启动时无法读取窗口/DPI，开启后会被拦，"
+                                        "确认环境后再开。"},
+                          apply="restart",
+                          apply_note="启动自检在进程启动阶段读一次，改后需重启。"),
 
     # HP/MP
     "HP_BAR_REGION": F("HP 条区域", "基准分辨率下的 HP 条 ROI（x / y / 宽 / 高），其他分辨率按比例缩放。",

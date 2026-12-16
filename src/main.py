@@ -782,12 +782,26 @@ class AutoMapleStory:
 
     # ── 换线/回城、多图拓扑、诊断（第七阶段）──────────────────────────
     def _start_channel(self, kind="channel"):
-        """由 CrowdGuard 升级钩子调用：启动换线或回城安全序列。"""
+        """由 CrowdGuard 升级钩子调用：启动换线或回城安全序列。
+
+        注意顺序：必须先判“是否有动作在跑”，再 configure。CrowdGuard 升级时会
+        依次调用换线、回城两个钩子；如果先 configure 再 start，正在执行的换线
+        序列会被改写成回城步骤，src/Name 也会变成 town，实机表现为换到一半去
+        回城。有动作在跑时直接拒绝，不碰 steps/name。
+        """
         label = "换线" if kind == "channel" else "回城"
+        action = self.channel_action
+        if action.active:
+            log_event("channel_action", phase="start", result="busy",
+                      kind=kind, err=f"当前序列 {action.name} 正在执行",
+                      msg=label)
+            logger.warning("🚪 忽略%s请求：%s 序列正在执行（不改写步骤）",
+                           label, action.name)
+            return False
         steps = (cfg.CHANNEL_SWITCH_STEPS if kind == "channel"
                  else cfg.TOWN_RETURN_STEPS)
-        self.channel_action.configure(steps, kind)
-        started = self.channel_action.start(time.time(), self.last_signature)
+        action.configure(steps, kind)
+        started = action.start(time.time(), self.last_signature)
         if started:
             self._channel_started_at = float(time.time())
             self._channel_step_at = self._channel_started_at
