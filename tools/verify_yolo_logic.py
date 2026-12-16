@@ -13,6 +13,10 @@
     tools/fixtures/minimap 六张真机调试图只校验“不锁徽标/点不恒定”这类结构性质，
     黄色 HSV 能否命中真角色点标明为 [PENDING] 待真机复核（不计通过）；
   · P0-4：层基准只在 fresh 且非 stale 时用小地图，日志带 fresh/stale/age；
+  · P0-5：层基准改为按 age（≤ MINIMAP_TRUST_AGE_SEC）信任，节流帧不翻
+    source；丢失恢复清平滑历史；画布存在性校验（no_canvas）；ROI/分辨率
+    告警与 snapshot frame/roi；PLATFORM_LAYER_SOURCE=minimap 强制失效报
+    minimap_required；reset() 换图清空；
   · P0-1：玩家丢失状态机（0.45s 沿用 / 低阈值 ROI 节流重试 / 2s 判 lost 后
     release_all + FSM suspend + 恢复钩子 / 未配置钩子周期 WARNING / 恢复回 combat）。
 
@@ -69,8 +73,8 @@ from src.topology_manager import (  # noqa: E402
 )
 from src.topology_recorder import TopologyRecorder  # noqa: E402
 from src.minimap_tracker import (  # noqa: E402
-    LayerResolver, MinimapTracker, find_self_dot, minimap_roi_points,
-    select_self_dot,
+    LayerResolver, MinimapTracker, canvas_present, canvas_stats, find_self_dot,
+    minimap_roi_points, minimap_roi_report, select_self_dot,
 )
 from src.map_topology import load_topology, parse_topology  # noqa: E402
 from src.monitor import AnomalyMonitor, CrowdGuard  # noqa: E402
@@ -1661,6 +1665,301 @@ def test_minimap_fixtures():
               f"{tracker.blacklist_points(tracker._now)}")
     finally:
         cfg.MINIMAP_INTERVAL_SEC = old_interval
+
+
+def test_minimap_band_trust():
+    print("\n【23i】P0-5 层基准按 age 信任：节流不翻 source / 超窗才失效 / 恢复清历史")
+    restore = _with_cfg(MINIMAP_INTERVAL_SEC=0.1, MINIMAP_TRUST_AGE_SEC=0.25,
+                        MINIMAP_LOST_TOLERANCE_SEC=1.0,
+                        MINIMAP_SMOOTH_FRAMES=5, PLATFORM_LAYER_SOURCE="auto")
+    try:
+        expect_key = (int(cfg.MINIMAP_LAYER_KEY_OFFSET)
+                      + int(60 // float(cfg.MINIMAP_LAYER_BAND_PX)))
+        resolver = LayerResolver()
+        resolver.minimap.detect = lambda img, now=None: {
+            "valid": True, "point": (30.0, 60.0), "error": ""}
+        sources, bands = [], []
+        for index in range(31):                       # 0.5s @60fps
+            resolver.update(None, now=index / 60.0)
+            band, source = resolver.band(440.0)
+            sources.append(source)
+            bands.append(band)
+        check("节流帧连续 0.5s source 恒为 minimap（P0）",
+              set(sources) == {"minimap"}, f"{sorted(set(sources))}")
+        check("节流帧连续 0.5s layer_band 不翻转（P0）",
+              len(set(bands)) == 1, f"{sorted(set(bands))}")
+        check("节流期间 band 仍是最新小地图层 key",
+              bands[0] == expect_key and bands[-1] == expect_key,
+              f"{bands[0]} {expect_key}")
+        resolver.update(None, now=resolver.minimap._last_detect + 0.02)  # 被节流
+        band, source = resolver.band(440.0)
+        check("节流帧 fresh=False 也不再翻 source（旧 P0 根因）",
+              resolver.minimap.fresh is False and source == "minimap"
+              and band == expect_key, f"{resolver.snapshot()}")
+
+        # age 窗口：窗内继续用小地图，超窗才回退
+        cfg.MINIMAP_INTERVAL_SEC = 0.0
+        state = {"ok": True}
+
+        def fake_detect(img, now=None):
+            if state["ok"]:
+                return {"valid": True, "point": (30.0, 60.0), "error": ""}
+            return {"valid": False, "point": None, "error": "dot_not_found"}
+
+        aged = LayerResolver()
+        aged.minimap.detect = fake_detect
+        aged.update(None, now=10.0)
+        state["ok"] = False
+        snap = aged.update(None, now=10.2)
+        check("age=0.2 在信任窗内 → 继续用小地图",
+              aged.band(440.0) == (expect_key, "minimap"), f"{snap}")
+        check("窗内沿用旧点只标 stale（不再被当成不可信）",
+              snap["valid"] is True and snap["stale"] is True
+              and snap["fresh"] is False, f"{snap}")
+        snap = aged.update(None, now=10.3)
+        check("age=0.3 超信任窗 → 回退屏幕带号",
+              aged.band(440.0) == (platform_band(440.0), "screen"),
+              f"{aged.band(440.0)}")
+        check("超信任窗但未超丢失容错 → valid 仍 True、stale 仍 True",
+              snap["valid"] is True and snap["stale"] is True, f"{snap}")
+        snap = aged.update(None, now=11.5)
+        check("超过 MINIMAP_LOST_TOLERANCE_SEC 才 valid=False",
+              snap["valid"] is False and snap["point"] is None, f"{snap}")
+
+        # 丢失恢复必须清历史：否则新点会和旧点混中位数，层 key 卡在旧层
+        plan = {0.0: (10.0, 10.0), 0.1: (10.0, 10.0), 0.2: (10.0, 10.0),
+                0.3: None, 0.4: (100.0, 40.0)}
+
+        def stepped_detect(img, now=None):
+            point = plan.get(round(float(now), 3))
+            if point is None:
+                return {"valid": False, "point": None, "error": "dot_not_found"}
+            return {"valid": True, "point": point, "error": ""}
+
+        recovered = MinimapTracker()
+        recovered.detect = stepped_detect
+        for tick in (0.0, 0.1, 0.2, 0.3, 0.4):
+            recovered.update(None, now=tick)
+        check("丢失恢复后历史已清空，point 直接取新值",
+              recovered.point == (100.0, 40.0) and len(recovered._history) == 1,
+              f"{recovered.point} {len(recovered._history)}")
+        check("恢复帧 layer key 跟随新点，不混旧点",
+              recovered.last_band_key
+              == int(cfg.MINIMAP_LAYER_KEY_OFFSET)
+              + int(40 // float(cfg.MINIMAP_LAYER_BAND_PX)),
+              f"{recovered.last_band_key}")
+
+        # 中位数平滑：滞后（单帧新值不改变输出）与满窗挤出最旧值
+        med = MinimapTracker()
+        med._history.extend([(10.0, 50.0), (10.0, 50.0), (10.0, 50.0),
+                             (10.0, 50.0), (10.0, 20.0)])
+        check("单帧新值不改变中位数（平滑滞后）",
+              med._median() == (10.0, 50.0), f"{med._median()}")
+        med2 = MinimapTracker()
+        med2._history.extend([(10.0, 10.0), (10.0, 20.0), (10.0, 30.0),
+                              (10.0, 40.0), (10.0, 50.0)])
+        check("五帧窗口取中间值", med2._median() == (10.0, 30.0),
+              f"{med2._median()}")
+        med2._history.append((10.0, 60.0))
+        check("满窗后新值挤出最旧值（窗口内中位数）",
+              med2._median() == (10.0, 40.0), f"{med2._median()}")
+        check("平滑窗口容量 = MINIMAP_SMOOTH_FRAMES",
+              len(med2._history) == 5, f"{len(med2._history)}")
+    finally:
+        restore()
+
+
+def _canvas_sample(light, dark, width=20, height=20):
+    """构造 BGR 像素样例：dark 占第 0 行/列（约 10%），其余为 light。"""
+    rows = []
+    for y in range(height):
+        row = []
+        for x in range(width):
+            row.append(list(dark if (x == 0 or y == 0) else light))
+        rows.append(row)
+    return rows
+
+
+def test_minimap_canvas_guard():
+    print("\n【23j】P1：画布存在性校验（no_canvas）/ ROI 与分辨率可观测")
+    normal = _canvas_sample((200, 200, 200), (20, 20, 20))
+    stats = canvas_stats(normal)
+    check("正常浅色小地图画布统计可算", stats is not None, f"{stats}")
+    check("正常浅色小地图平均亮度达标",
+          stats is not None and stats[0] > float(cfg.MINIMAP_CANVAS_MIN_MEAN),
+          f"{stats}")
+    check("正常浅色小地图暗像素占比达标",
+          stats is not None
+          and stats[1] >= float(cfg.MINIMAP_CANVAS_DARK_RATIO), f"{stats}")
+    check("正常浅色小地图不被画布校验误杀",
+          canvas_present(normal) is True)
+
+    # 世界画面样例：亮且几乎没有暗像素（小地图被关后 ROI 里就是这种画面）
+    world = [[[80 + (x * 5) % 120, 90 + (y * 7) % 100, 70 + (x + y) % 100]
+              for x in range(20)] for y in range(20)]
+    world_stats = canvas_stats(world)
+    check("世界画面样例暗像素占比极低",
+          world_stats is not None
+          and world_stats[1] < float(cfg.MINIMAP_CANVAS_DARK_RATIO),
+          f"{world_stats}")
+    check("世界画面样例被画布校验拒绝", canvas_present(world) is False)
+    check("几乎全黑画面被画布校验拒绝",
+          canvas_present(_canvas_sample((5, 5, 5), (5, 5, 5))) is False)
+
+    # ROI/分辨率可观测：越界报告 + 告警只打一次
+    import src.minimap_tracker as mm_mod
+    records = []
+
+    class _RecLogger:
+        def warning(self, msg, *args):
+            records.append(msg % args if args else msg)
+
+        def info(self, *args, **kwargs):
+            pass
+
+    old_logger = mm_mod.logger
+    mm_mod.logger = _RecLogger()
+    try:
+        clamped = minimap_roi_report((200, 320), roi=(0.8, 0.8, 0.5, 0.5))
+        check("越界 ROI 被报告为 clamped",
+              clamped is not None and clamped["clamped"] is True, f"{clamped}")
+        check("越界 ROI 报告保留 raw 与 frame",
+              clamped is not None and clamped["raw"] != clamped["roi"]
+              and clamped["frame"] == (320, 200), f"{clamped}")
+        tracker = MinimapTracker()
+        tracker._warn_geometry(clamped)
+        tracker._warn_geometry(clamped)
+        tracker._warn_geometry(minimap_roi_report((200, 320)))
+        tracker._warn_geometry(minimap_roi_report((200, 320)))
+        check("ROI 钳制 WARNING 只打一次",
+              sum(1 for text in records if "钳制" in text) == 1, f"{records}")
+        check("分辨率不符 WARNING 只打一次",
+              sum(1 for text in records if "分辨率不符" in text) == 1, f"{records}")
+        check("WARNING 文案带 frame/roi 供定位",
+              any("frame=320x200" in text for text in records), f"{records}")
+        snap = MinimapTracker().snapshot()
+        check("snapshot 带 frame/roi_clamped 诊断字段",
+              "frame" in snap and "roi_clamped" in snap, f"{sorted(snap)}")
+
+        try:
+            import cv2  # noqa: F401
+        except Exception:                                        # noqa: BLE001
+            skip("画布校验端到端（合成 1366×768 整帧）", "当前环境没有 cv2")
+        else:
+            bright = np.full((768, 1366, 3), 120, dtype=np.uint8)
+            bright[:, :, 0] = 150
+            snap = MinimapTracker().update(bright, now=0.0)
+            check("世界画面整帧判 no_canvas（不再报 ok）",
+                  snap["valid"] is False and snap["error"] == "no_canvas",
+                  f"{snap}")
+            check("no_canvas 帧仍带画布统计供标定",
+                  snap.get("canvas") is not None, f"{snap}")
+
+            canvas = np.full((768, 1366, 3), 50, dtype=np.uint8)
+            canvas[63 + 20:63 + 24, 9 + 20:9 + 24] = (0, 255, 255)
+            snap = MinimapTracker().update(canvas, now=0.0)
+            check("正常暗色画布 + 黄点仍能检出（未被误杀）",
+                  snap["valid"] is True and snap["point"] is not None,
+                  f"{snap}")
+
+            small = np.full((200, 320, 3), 50, dtype=np.uint8)
+            snap = MinimapTracker().update(small, now=0.0)
+            check("首帧尺寸写入 snapshot（frame=WxH）",
+                  snap["frame"] == (320, 200), f"{snap.get('frame')}")
+    finally:
+        mm_mod.logger = old_logger
+
+
+def test_minimap_forced_and_reset():
+    print("\n【23k】P1：minimap 强制模式失效可见 / reset() 清干净")
+    restore = _with_cfg(PLATFORM_LAYER_SOURCE="minimap",
+                        MINIMAP_INTERVAL_SEC=0.1,
+                        MINIMAP_TRUST_AGE_SEC=0.25)
+    try:
+        resolver = LayerResolver()
+        band, source = resolver.band(440.0)
+        check("强制 minimap 且不可用时不给屏幕带号",
+              band is None and source == "minimap", f"{band} {source}")
+        snap = resolver.snapshot()
+        check("强制 minimap 失效报 valid=False/error=minimap_required",
+              snap["valid"] is False and snap["error"] == "minimap_required",
+              f"{snap}")
+        check("强制 minimap 失效时 source 仍标 minimap（不静默回退）",
+              snap["source"] == "minimap", f"{snap}")
+        updated = resolver.update(None, now=1.0)
+        check("update 快照同样报 minimap_required",
+              updated["valid"] is False
+              and updated["error"] == "minimap_required", f"{updated}")
+
+        resolver.minimap.valid = True
+        resolver.minimap.point = (30.0, 60.0)
+        resolver.minimap.fresh = True
+        resolver.minimap.stale = False
+        expect_key = (int(cfg.MINIMAP_LAYER_KEY_OFFSET)
+                      + int(60 // float(cfg.MINIMAP_LAYER_BAND_PX)))
+        band, source = resolver.band(440.0)
+        check("强制 minimap 且可用时照常用小地图",
+              source == "minimap" and band == expect_key, f"{band} {source}")
+        check("强制 minimap 可用后快照不再报 minimap_required",
+              resolver.snapshot()["error"] != "minimap_required",
+              f"{resolver.snapshot()}")
+
+        cfg.PLATFORM_LAYER_SOURCE = "auto"
+        check("auto 模式失效仍回退屏幕带号（保持原行为）",
+              LayerResolver().band(440.0) == (platform_band(440.0), "screen"))
+        cfg.PLATFORM_LAYER_SOURCE = "screen"
+        forced_screen = LayerResolver()
+        forced_screen.minimap.valid = True
+        forced_screen.minimap.point = (30.0, 60.0)
+        forced_screen.minimap.fresh = True
+        forced_screen.minimap.stale = False
+        check("screen 模式强制忽略小地图",
+              forced_screen.band(440.0) == (platform_band(440.0), "screen"))
+    finally:
+        restore()
+
+    tracker = MinimapTracker()
+    tracker.point = (10.0, 20.0)
+    tracker.raw = (10.0, 20.0)
+    tracker.valid = True
+    tracker.fresh = True
+    tracker.stale = True
+    tracker.last_valid_at = 5.0
+    tracker.last_band_at = 5.0
+    tracker.last_band_key = int(cfg.MINIMAP_LAYER_KEY_OFFSET) + 6
+    tracker.ui_blacklist = [(1.0, 2.0, 99.0)]
+    tracker._track = [{"x": 1.0, "y": 2.0, "ax": 1.0, "ay": 2.0, "hits": 3}]
+    tracker._history.extend([(1.0, 2.0), (3.0, 4.0)])
+    tracker._last_detect = 5.0
+    snap = tracker.reset()
+    check("reset 清 raw/point/last_valid_at/last_band*",
+          tracker.raw is None and tracker.point is None
+          and tracker.last_valid_at is None and tracker.last_band_at is None
+          and tracker.last_band_key is None, f"{snap}")
+    check("reset 清平滑历史 / UI 黑名单 / 候选轨迹",
+          len(tracker._history) == 0 and tracker.ui_blacklist == []
+          and tracker._track == [], f"{snap}")
+    check("reset 清节流计时（下一帧必须重新检测）",
+          tracker._last_detect == float("-inf"))
+    check("reset 后 valid=False 且不能再分层",
+          snap["valid"] is False and snap["error"] == "reset"
+          and tracker.layer_key() is None, f"{snap}")
+
+    restore_auto = _with_cfg(PLATFORM_LAYER_SOURCE="auto")
+    try:
+        resolver2 = LayerResolver()
+        resolver2.minimap.valid = True
+        resolver2.minimap.point = (30.0, 60.0)
+        resolver2.minimap.fresh = True
+        resolver2.minimap.stale = False
+        check("reset 前 auto 模式在用小地图",
+              resolver2.band(440.0)[1] == "minimap")
+        resolver2.reset()
+        check("LayerResolver.reset 后 auto 模式回退屏幕",
+              resolver2.band(440.0) == (platform_band(440.0), "screen"),
+              f"{resolver2.band(440.0)}")
+    finally:
+        restore_auto()
 
 
 def test_minimap_switch_layer():
@@ -4208,6 +4507,9 @@ def main():
     test_player_lost_detector_roi()
     test_minimap_static_ui()
     test_minimap_fixtures()
+    test_minimap_band_trust()
+    test_minimap_canvas_guard()
+    test_minimap_forced_and_reset()
     test_minimap_switch_layer()
     test_dry_run_driver()
     test_topology_parse_and_plan()

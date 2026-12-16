@@ -245,7 +245,24 @@ MINIMAP_UI_BLACKLIST_TTL_SEC = 20.0  # UI 拉黑有效期；过期后允许重�
 MINIMAP_LAYER_BAND_PX = 3.0     # 小地图 my 每多少像素算一层；需真机标定
 MINIMAP_LAYER_KEY_OFFSET = 1000  # 小地图层 key 偏移，避免和屏幕带号（0~几十）撞车
 MINIMAP_INTERVAL_SEC = 0.1      # 标记检测节流（秒），10Hz 足够跟层
-# auto=小地图可用就用、无效自动回退屏幕；screen=强制屏幕 Y；minimap=优先小地图
+# 层基准信任窗口（秒）：距离“最近一次真实检出”不超过该值就继续用小地图层。
+# 为什么必须 > MINIMAP_INTERVAL_SEC：检测被节流到 10Hz，而主循环约 60fps，
+# 若按“本帧是否检出”判定，约 5/6 的帧会回退屏幕带号，layer_band 每秒翻转
+# 近 10 次（P0）。默认 0.25 ≈ 0.1×2.5，允许丢 1~2 个检测周期仍不翻 source；
+# 调大更稳但会延长“小地图已失效仍按旧层走”的时间，需真机标定。
+MINIMAP_TRUST_AGE_SEC = 0.25
+# 画布存在性校验（P1）：小地图被关/过图动画/弹窗时 ROI 里是世界画面，黄色
+# 物块会被 HSV 当成主角点。ROI 平均亮度低于 MINIMAP_CANVAS_MIN_MEAN，或
+# 灰度低于 MINIMAP_CANVAS_DARK_LEVEL 的像素占比低于 MINIMAP_CANVAS_DARK_RATIO
+# 时判 valid=False/error="no_canvas"。
+# 默认值刻意保守：国服小地图画布可能是浅色的（六张真机 fixture 的 ROI 平均
+# 亮度约 114、暗像素占比约 0.09），阈值调高会把正常小地图判死；置 0 可关闭
+# 对应判据。需真机标定，见 tools/verify_yolo_logic.py【23j】。
+MINIMAP_CANVAS_MIN_MEAN = 10.0     # ROI 平均灰度下限（0~255）；只拒“几乎全黑”
+MINIMAP_CANVAS_DARK_RATIO = 0.02   # 暗像素占比下限；只拒“几乎没有暗像素”的画面
+MINIMAP_CANVAS_DARK_LEVEL = 60     # 灰度低于该值算“暗像素”
+# auto=小地图可用就用、失效自动回退屏幕；screen=强制屏幕 Y；
+# minimap=强制只用小地图，失效时 band()=(None,"minimap") 且报 error=minimap_required
 PLATFORM_LAYER_SOURCE = "auto"
 
 # ----- 打不动拉黑（第三阶段）-----
