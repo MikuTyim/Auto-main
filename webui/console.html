@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auto-main 控制台</title>
+<style>
+:root{
+  --ink:#241d18;
+  --ink2:#3b2f27;
+  --paper:#f7f1e3;
+  --paper2:#efe4cd;
+  --card:#fffdf6;
+  --red:#d63a2f;
+  --red2:#b32b22;
+  --gold:#e8b64c;
+  --green:#3f8f3f;
+  --blue:#2f5d9e;
+  --muted:#7c6b57;
+  --line:#cdbfa6;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;height:100vh;overflow:hidden;color:var(--ink);
+  background-color:#15333f;
+  background-image:
+    radial-gradient(circle at 18% 8%,rgba(255,255,255,.10),transparent 45%),
+    linear-gradient(45deg,rgba(255,255,255,.035) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.035) 75%),
+    linear-gradient(45deg,rgba(255,255,255,.035) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.035) 75%);
+  background-size:auto,26px 26px,26px 26px;
+  background-position:0 0,0 0,13px 13px;
+  font:14px/1.5 "Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",-apple-system,sans-serif;
+}
+body::before{
+  content:"";position:fixed;right:-190px;bottom:-230px;width:580px;height:580px;border-radius:50%;
+  background:linear-gradient(180deg,#d63a2f 0 46%,#241d18 46% 54%,#f7f1e3 54%);
+  border:16px solid #f7f1e3;opacity:.09;pointer-events:none;
+}
+code{font-family:var(--mono)}
+button{font:inherit;color:inherit}
+a{color:var(--red2)}
+.desktop{height:100vh;padding:16px;display:flex;justify-content:center}
+.app-window{
+  width:min(1560px,100%);height:100%;display:flex;flex-direction:column;
+  background:var(--paper);border:4px solid var(--ink);border-radius:14px;
+  box-shadow:10px 12px 0 rgba(8,6,5,.45),0 0 0 3px rgba(255,255,255,.06) inset;
+  overflow:hidden;
+}
+.topbar{
+  flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:9px 14px;
+  background:linear-gradient(180deg,#e04335,#c93328);color:#fff;
+  border-bottom:4px solid var(--ink);
+}
+.windowDots{display:flex;gap:6px;padding-right:9px;border-right:1px solid rgba(255,255,255,.28);flex:0 0 auto}
+.wd{width:11px;height:11px;border-radius:50%;border:2px solid var(--ink);background:#f7f1e3}
+.wd.gold{background:var(--gold)}
+.wd.green{background:#8fd08f}
+.brand{display:flex;align-items:center;gap:9px;min-width:0}
+.brandBall{width:38px;height:38px;flex:0 0 auto;filter:drop-shadow(2px 2px 0 rgba(0,0,0,.35))}
+.brand h1{margin:0;font-size:16px;letter-spacing:.7px;text-shadow:1px 1px 0 rgba(0,0,0,.35);white-space:nowrap}
+.brand p{margin:0;font-size:10px;letter-spacing:1.5px;color:rgba(255,255,255,.78);font-family:var(--mono);white-space:nowrap}
+.titleMeta{display:flex;gap:6px;flex:1;flex-wrap:wrap}
+.titleChip{font-size:10.5px;padding:3px 8px;border:1.5px solid rgba(255,255,255,.55);border-radius:999px;background:rgba(0,0,0,.12);white-space:nowrap}
+.actions{display:flex;gap:8px;flex:0 0 auto}
+.btn{
+  border:2px solid var(--ink);background:var(--card);color:var(--ink);
+  border-radius:7px;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:600;
+  box-shadow:2px 2px 0 rgba(36,29,24,.35);transition:transform .08s,box-shadow .08s;
+  white-space:nowrap;
+}
+.btn:hover{background:#fff}
+.btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 rgba(36,29,24,.35)}
+.btn.primary{background:var(--gold);border-color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.btn.ghost{background:transparent;box-shadow:none}
+.btn.sm{padding:4px 9px;font-size:11px;border-radius:6px}
+.topbar .btn{box-shadow:2px 2px 0 rgba(0,0,0,.4)}
+.topbar a{color:#fff;font-weight:700;text-decoration:none;border-bottom:2px solid rgba(255,255,255,.5);white-space:nowrap}
+/* ── 状态栏 ───────────────────────────────────────────── */
+.statusbar{
+  flex:0 0 auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:8px 13px;background:#f3e8cf;border-bottom:3px solid var(--ink);
+}
+.stateChip{
+  display:inline-flex;align-items:center;gap:7px;border:2px solid var(--ink);border-radius:999px;
+  padding:4px 11px;font-weight:800;font-size:12px;background:var(--card);
+  box-shadow:2px 2px 0 rgba(36,29,24,.18);
+}
+.stateDot{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--ink);background:#cdbfa6}
+.stateChip.running .stateDot{background:var(--green)}
+.stateChip.standby .stateDot{background:var(--gold)}
+.stateChip.paused .stateDot{background:#d68a2f}
+.stateChip.estop .stateDot{background:var(--red)}
+.metric{
+  display:flex;align-items:baseline;gap:6px;border:2px solid var(--line);border-radius:8px;
+  background:var(--card);padding:3px 9px;font-size:11px;color:var(--muted);
+  box-shadow:1px 1px 0 rgba(36,29,24,.12);
+}
+.metric b{font-family:var(--mono);font-size:12px;color:var(--ink)}
+.metric .unit{font-family:var(--mono);font-size:9.5px;color:var(--muted)}
+.statusSpacer{flex:1}
+.stateBtns{display:flex;gap:6px;flex-wrap:wrap}
+.btn.resume{background:#dff0d8}
+.btn.standby{background:#fbeccb}
+.btn.pause{background:#f6dcc0}
+.btn.estop{background:#ffd9d4;border-color:var(--red2);color:#8f1d16}
+/* ── 主体 ─────────────────────────────────────────────── */
+.layout{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 320px}
+.canvasWrap{
+  min-width:0;min-height:0;padding:12px;display:flex;flex-direction:column;gap:8px;
+  background-image:radial-gradient(rgba(36,29,24,.06) 1px,transparent 1px);
+  background-size:14px 14px;
+}
+.canvasHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+.canvasHead b{color:var(--ink);font-size:12.5px}
+.canvasBox{
+  flex:1;min-height:0;border:2px solid var(--ink);border-radius:10px;background:var(--card);
+  box-shadow:4px 4px 0 rgba(36,29,24,.2);overflow:hidden;position:relative;
+}
+#topoSvg{width:100%;height:100%;display:block;background:
+  linear-gradient(rgba(36,29,24,.045) 1px,transparent 1px) 0 0/100% 24px,
+  linear-gradient(90deg,rgba(36,29,24,.045) 1px,transparent 1px) 0 0/24px 100%}
+.canvasHint{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  color:var(--muted);font-size:12.5px;text-align:center;line-height:1.8;pointer-events:none;
+}
+.sidebar{
+  min-height:0;overflow:auto;padding:11px;display:flex;flex-direction:column;gap:9px;
+  background:linear-gradient(180deg,#f3e9d3,#eadfc5);border-left:3px solid var(--ink);
+}
+.panel{
+  border:2px solid var(--ink);background:var(--card);border-radius:9px;padding:8px 9px;
+  box-shadow:2px 2px 0 rgba(36,29,24,.18);
+}
+.panel h3{margin:0 0 6px;font-size:11.5px;letter-spacing:.6px;display:flex;justify-content:space-between;gap:6px}
+.panel h3 span{font-family:var(--mono);font-size:10px;color:var(--muted);font-weight:400}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 8px;font-size:11px;color:var(--muted)}
+.kv b{font-family:var(--mono);color:var(--ink);font-weight:700;text-align:right;word-break:break-word}
+.kv b.wide{text-align:left}
+.legend{display:grid;gap:5px;font-size:10.5px;color:var(--muted)}
+.legend .row{display:flex;align-items:center;gap:7px}
+.legend .sw{width:18px;height:0;border-top:3px solid #999;flex:0 0 auto}
+.legend .sw.ladder{border-top-color:#3f8f3f}
+.legend .sw.drop{border-top-color:#d68a2f}
+.legend .sw.jump{border-top-color:#2f5d9e}
+.legend .sw.vertical{border-top-color:#2f7f7a;border-top-style:dashed}
+.legend .sw.disabled{border-top-color:var(--red)}
+.legend .sw.plain{border-top-color:#a89b88}
+.list{font-family:var(--mono);font-size:10.5px;line-height:1.7;color:var(--ink2);max-height:150px;overflow:auto;word-break:break-all}
+.list .empty{color:var(--muted);font-family:inherit;font-size:11px}
+.err{font-size:10.5px;line-height:1.55;color:#8f1d16;background:#ffe8e4;border:1.5px solid var(--red);border-radius:6px;padding:5px 6px;word-break:break-word}
+.footer{
+  flex:0 0 auto;padding:6px 13px;border-top:3px solid var(--ink);background:#f3e8cf;
+  font-size:10.5px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+}
+.footer code{color:var(--red2)}
+.pill{font-family:var(--mono);font-size:10px;border:1.5px solid var(--line);border-radius:999px;padding:1px 7px;background:var(--card)}
+@media(max-width:1050px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .sidebar{border-left:none;border-top:3px solid var(--ink);max-height:42vh}
+}
+</style>
+</head>
+<body>
+<div class="desktop">
+  <div class="app-window">
+    <header class="topbar">
+      <div class="windowDots"><span class="wd"></span><span class="wd gold"></span><span class="wd green"></span></div>
+      <div class="brand">
+        <svg class="brandBall" viewBox="0 0 40 40" aria-hidden="true">
+          <circle cx="20" cy="20" r="18" fill="#f7f1e3" stroke="#241d18" stroke-width="3"/>
+          <path d="M2 20a18 18 0 0 1 36 0Z" fill="#d63a2f" stroke="#241d18" stroke-width="3"/>
+          <circle cx="20" cy="20" r="6" fill="#fffdf6" stroke="#241d18" stroke-width="3"/>
+        </svg>
+        <div>
+          <h1>AUTO-MAIN 控制台</h1>
+          <p>TELEMETRY · 4HZ POLLING</p>
+        </div>
+      </div>
+      <div class="titleMeta">
+        <span class="titleChip" id="chipMap">地图 —</span>
+        <span class="titleChip" id="chipState">状态 —</span>
+      </div>
+      <div class="actions">
+        <a href="/config">配置面板</a>
+      </div>
+    </header>
+
+    <section class="statusbar" aria-label="运行状态">
+      <span class="stateChip standby" id="stateChip"><span class="stateDot"></span><span id="stateText">待命</span></span>
+      <span class="metric">地图 ID <b id="mapId">—</b></span>
+      <span class="metric">量化刻度 <b id="band">—</b><span class="unit">band</span></span>
+      <span class="metric">小地图耗时 <b id="mmCost">—</b><span class="unit">ms</span></span>
+      <span class="metric">观测延迟 <b id="mmLatency">—</b><span class="unit">ms</span></span>
+      <span class="statusSpacer"></span>
+      <span class="stateBtns">
+        <button class="btn resume" data-cmd="resume">恢复运行</button>
+        <button class="btn standby" data-cmd="pause">待命</button>
+        <button class="btn pause" data-cmd="pause">暂停</button>
+        <button class="btn estop" data-cmd="stop">急停</button>
+      </span>
+    </section>
+
+    <main class="layout">
+      <section class="canvasWrap">
+        <div class="canvasHead">
+          <b>平台拓扑</b>
+          <span id="topoMeta">等待遥测</span>
+          <span class="pill" id="topoMode">mode —</span>
+          <span class="pill" id="topoCount">0 平台 / 0 边</span>
+        </div>
+        <div class="canvasBox">
+          <svg id="topoSvg" viewBox="0 0 1366 768" preserveAspectRatio="xMidYMid meet" role="img" aria-label="平台拓扑画布"></svg>
+          <div class="canvasHint" id="canvasHint">正在等待 logs/telemetry.json<br>主循环启动后自动出现地图与角色点</div>
+        </div>
+      </section>
+
+      <aside class="sidebar">
+        <div class="panel">
+          <h3>路径 <span id="pathTag">—</span></h3>
+          <div class="kv">
+            <span>目标平台</span><b id="pathGoal">—</b>
+            <span>剩余步骤</span><b id="pathSteps">—</b>
+            <span>当前序号</span><b id="pathIndex">—</b>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>边状态 <span id="edgeTag">—</span></h3>
+          <div class="kv">
+            <span>惩罚边</span><b id="edgePenaltyCount">—</b>
+            <span>禁用边</span><b id="edgeDisabledCount">—</b>
+          </div>
+          <div class="list" id="edgeList"><span class="empty">暂无惩罚或禁用</span></div>
+        </div>
+        <div class="panel">
+          <h3>路线 <span id="routeTag">—</span></h3>
+          <div class="kv">
+            <span>启用</span><b id="routeEnabled">—</b>
+            <span>路点</span><b id="routeWaypoints">—</b>
+            <span>序号</span><b id="routeIndex">—</b>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>命令回执 <span id="ackTag">—</span></h3>
+          <div class="kv">
+            <span>seq</span><b id="ackSeq">—</b>
+            <span>结果</span><b id="ackOk">—</b>
+            <span>错误</span><b class="wide" id="ackError">—</b>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>图例</h3>
+          <div class="legend">
+            <div class="row"><span class="sw ladder"></span>ladder 爬梯</div>
+            <div class="row"><span class="sw drop"></span>drop 下跳</div>
+            <div class="row"><span class="sw jump"></span>jump 跳跃</div>
+            <div class="row"><span class="sw vertical"></span>rope / fall / climb_down</div>
+            <div class="row"><span class="sw plain"></span>不可执行（灰显）</div>
+            <div class="row"><span class="sw disabled"></span>禁用边（红）</div>
+          </div>
+          <div class="list" style="margin-top:6px">惩罚越重线越粗；角色点按 ROI 比例实时落点。</div>
+        </div>
+        <div class="panel">
+          <h3>数据面</h3>
+          <div class="kv">
+            <span>遥测 ts</span><b id="telemetryTs">—</b>
+            <span>轮询</span><b>4 Hz / 250 ms</b>
+            <span>接口</span><b class="wide">/api/telemetry</b>
+          </div>
+          <div class="err" id="telemetryError" style="display:none"></div>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <span>命令通过 <code>POST /api/command</code> 原子写 <code>logs/ui_command.json</code>，主循环 ≤5Hz 轮询并回写 <code>cmd_ack</code>。</span>
+      <span class="pill" id="lastPoll">尚未轮询</span>
+      <span>急停走主循环现有的抬键/停机链路；待命与暂停都会先抬键冻结。</span>
+    </footer>
+  </div>
+</div>
+
+<script>
+"use strict";
+const POLL_MS = 250;                 // 与 src/telemetry.py 的 0.25s 对齐
+const SVG_NS = "http://www.w3.org/2000/svg";
+const EDGE_COLORS = {
+  ladder: "#3f8f3f",
+  drop: "#d68a2f",
+  jump: "#2f5d9e",
+  fall: "#6f8f4a",
+  climb_down: "#2f7f7a",
+  rope: "#2f7f7a",
+};
+const STATE_TEXT = {running: "运行中", standby: "待命", paused: "暂停", estop: "急停"};
+let lastMap = "";
+let topology = null;
+let space = null;
+let inFlight = false;
+
+const $ = (id) => document.getElementById(id);
+
+function text(id, value) {
+  const el = $(id);
+  if (el) el.textContent = (value === null || value === undefined || value === "") ? "—" : String(value);
+}
+
+function fixed(value, digits) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toFixed(digits) : null;
+}
+
+function renderStatus(t) {
+  const state = STATE_TEXT[t.state] ? t.state : "standby";
+  const chip = $("stateChip");
+  chip.className = "stateChip " + state;
+  $("stateText").textContent = STATE_TEXT[state];
+  $("chipState").textContent = "状态 " + STATE_TEXT[state];
+  const map = t.map || {};
+  const mapName = map.name || "";
+  // 拓扑接口只认目录索引键（文件名 stem，即 snapshot 的 map.id）；
+  // map.name 是 JSON 里的展示名，两者不一定相同，不能拿来查拓扑。
+  const mapKey = (map.id !== null && map.id !== undefined && map.id !== "")
+    ? String(map.id) : mapName;
+  $("chipMap").textContent = "地图 " + (mapName || mapKey || "—");
+  text("mapId", mapKey || "—");
+  const mm = t.minimap || {};
+  text("band", mm.band);
+  text("mmCost", fixed(mm.cost_ms, 2));
+  text("mmLatency", fixed(mm.latency_ms, 1));
+  text("telemetryTs", t.ts ? new Date(t.ts * 1000).toLocaleTimeString() : null);
+  $("lastPoll").textContent = "最近轮询 " + new Date().toLocaleTimeString();
+
+  const path = t.path || {};
+  text("pathGoal", path.goal);
+  text("pathSteps", path.steps);
+  text("pathIndex", path.index);
+  $("pathTag").textContent = path.steps ? (path.steps + " 步") : "—";
+
+  const edges = t.edge_state || {};
+  const penalties = Array.isArray(edges.penalties) ? edges.penalties : [];
+  const disabled = Array.isArray(edges.disabled) ? edges.disabled : [];
+  text("edgePenaltyCount", penalties.length);
+  text("edgeDisabledCount", disabled.length);
+  $("edgeTag").textContent = penalties.length || disabled.length
+    ? (penalties.length + " 惩罚 / " + disabled.length + " 禁用") : "—";
+  const list = $("edgeList");
+  list.textContent = "";
+  if (!penalties.length && !disabled.length) {
+    const empty = document.createElement("span");
+    empty.className = "empty";
+    empty.textContent = "暂无惩罚或禁用";
+    list.appendChild(empty);
+  } else {
+    disabled.forEach((key) => {
+      const row = document.createElement("div");
+      row.textContent = "✕ " + key;
+      list.appendChild(row);
+    });
+    penalties.forEach((item) => {
+      const row = document.createElement("div");
+      row.textContent = "!" + item.count + " " + item.key;
+      list.appendChild(row);
+    });
+  }
+
+  const route = t.route || {};
+  text("routeEnabled", route.enabled ? "是" : "否");
+  text("routeWaypoints", route.waypoints);
+  text("routeIndex", route.index);
+  $("routeTag").textContent = route.enabled ? "启用" : "关闭";
+
+  const ack = t.cmd_ack || {};
+  text("ackSeq", ack.seq);
+  text("ackOk", ack.ok === null || ack.ok === undefined ? "—" : (ack.ok ? "成功" : "失败"));
+  text("ackError", ack.error);
+  $("ackTag").textContent = ack.seq === null || ack.seq === undefined ? "—" : ("seq " + ack.seq);
+
+  renderPlayer(t);
+  if (mapKey && mapKey !== lastMap) {
+    lastMap = mapKey;
+    loadTopology(mapKey);
+  }
+}
+
+function yOf(band) {
+  const sp = space || {band_px: 90, y_offset: 0, height: 768, bands: []};
+  const bands = Array.isArray(sp.bands) ? sp.bands : [];
+  if (bands.length) {
+    // y 轴按拓扑平台排序后等距铺开：minimap 层键跨度只有十几，直接乘 3px
+    // 会把整张图压成一条线；等距布局对 screen/minimap 两种模式都稳定。
+    const value = Number(band);
+    let index = bands.indexOf(value);
+    if (index < 0) {
+      let best = Infinity;
+      bands.forEach((item, i) => {
+        const dist = Math.abs(Number(item) - value);
+        if (dist < best) { best = dist; index = i; }
+      });
+    }
+    if (bands.length === 1) return sp.height / 2;
+    const pad = Math.max(26, sp.height * 0.09);
+    return pad + index * (sp.height - 2 * pad) / (bands.length - 1);
+  }
+  return (Number(band) - sp.y_offset + 0.5) * sp.band_px;
+}
+
+function playerPoint(player) {
+  const sp = space || {width: 1366, height: 768, roi_width: 1366, roi_height: 768};
+  let x = Number(player.x);
+  if (player.source === "minimap" && sp.roi_width > 0) {
+    // 小地图点 x 是 ROI 像素：按 ROI 宽度比例缩放到窗口像素画布。
+    x = x * sp.width / sp.roi_width;
+  }
+  let y = null;
+  if (player.band !== null && player.band !== undefined) {
+    y = yOf(player.band);
+  } else if (player.source === "minimap" && sp.roi_height > 0) {
+    y = Number(player.y) * sp.height / sp.roi_height;
+  } else {
+    y = Number(player.y);
+  }
+  return {x: x, y: y};
+}
+
+function svgEl(name, attrs) {
+  const node = document.createElementNS(SVG_NS, name);
+  Object.entries(attrs || {}).forEach(([key, value]) => node.setAttribute(key, value));
+  return node;
+}
+
+function markerId(color) {
+  return "arrow-" + color.replace("#", "");
+}
+
+function ensureMarker(defs, color) {
+  const id = markerId(color);
+  if (defs.querySelector("#" + id)) return id;
+  const marker = svgEl("marker", {
+    id: id, viewBox: "0 0 10 10", refX: "9", refY: "5",
+    markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse",
+  });
+  marker.appendChild(svgEl("path", {d: "M0,0 L10,5 L0,10 z", fill: color}));
+  defs.appendChild(marker);
+  return id;
+}
+
+function edgePoints(edge, nodes) {
+  const from = nodes[edge.from];
+  const to = nodes[edge.to];
+  if (!from || !to) return null;
+  const x1 = Number(edge.type === "drop"
+    ? ((Number(edge.x_min || 0) + Number(edge.x_max || 0)) / 2)
+    : (edge.x || 0));
+  const y1 = yOf(from.y_band);
+  const y2 = yOf(to.y_band);
+  return {x1, y1, x2: x1, y2};
+}
+
+function drawTopology() {
+  const svg = $("topoSvg");
+  svg.textContent = "";
+  if (!topology || !space) {
+    $("canvasHint").style.display = "block";
+    return;
+  }
+  $("canvasHint").style.display = "none";
+  svg.setAttribute("viewBox", "0 0 " + space.width + " " + space.height);
+  $("topoMode").textContent = "mode " + space.mode;
+  const nodes = {};
+  const platforms = Array.isArray(topology.platforms) ? topology.platforms : [];
+  const edges = Array.isArray(topology.edges) ? topology.edges : [];
+  $("topoCount").textContent = platforms.length + " 平台 / " + edges.length + " 边";
+  $("topoMeta").textContent = "窗口 " + Math.round(space.width) + "×" +
+    Math.round(space.height) + " · ROI " + Math.round(space.roi_width) +
+    "×" + Math.round(space.roi_height);
+
+  platforms.forEach((node) => { nodes[node.platform_id] = node; });
+  const defs = svgEl("defs");
+  svg.appendChild(defs);
+
+  // 平台：横向粗线 + 平台号，按 y_band 换算成像素
+  platforms.forEach((node) => {
+    const y = yOf(node.y_band);
+    const line = svgEl("line", {
+      x1: node.x_min, y1: y, x2: node.x_max, y2: y,
+      stroke: "#3b2f27", "stroke-width": "4", "stroke-linecap": "round",
+    });
+    svg.appendChild(line);
+    const label = svgEl("text", {
+      x: Math.max(4, Number(node.x_min) + 4), y: y - 5,
+      fill: "#3b2f27", "font-size": "11", "font-family": "monospace",
+    });
+    label.textContent = "P" + node.platform_id;
+    svg.appendChild(label);
+  });
+
+  const edgesLayer = svgEl("g");
+  edges.forEach((edge) => {
+    const points = edgePoints(edge, nodes);
+    if (!points) return;
+    const disabled = (window.__disabled || []).includes(edge.type + ":" + edge.from + ">" + edge.to);
+    const penalty = (window.__penalty || {})[edge.type + ":" + edge.from + ">" + edge.to] || 0;
+    const executable = edge.executable !== false;
+    let color = EDGE_COLORS[edge.type] || "#7c6b57";
+    if (!executable) color = "#a89b88";
+    if (disabled) color = "#d63a2f";
+    const width = (disabled ? 3.2 : (executable ? 2.2 : 1.6)) + Math.min(3, penalty * 0.6);
+    const marker = ensureMarker(defs, color);
+    const common = {
+      stroke: color,
+      "stroke-width": String(width.toFixed(2)),
+      "stroke-linecap": "round",
+      "marker-end": "url(#" + marker + ")",
+      opacity: executable ? "1" : ".55",
+    };
+
+    if (edge.type === "ladder") {
+      const line = svgEl("line", Object.assign({}, common, {
+        x1: points.x1, y1: points.y1, x2: points.x2, y2: points.y2,
+      }));
+      edgesLayer.appendChild(line);
+      // 梯子横档：纯装饰，按 10px 间隔，最多 24 根，避免大图卡顿
+      const step = points.y2 >= points.y1 ? 12 : -12;
+      for (let y = points.y1 + step, i = 0;
+           (step > 0 ? y < points.y2 : y > points.y2) && i < 24;
+           y += step, i += 1) {
+        edgesLayer.appendChild(svgEl("line", {
+          x1: points.x1 - 5, y1: y, x2: points.x1 + 5, y2: y,
+          stroke: color, "stroke-width": "1.4", opacity: ".8",
+        }));
+      }
+    } else if (edge.type === "jump") {
+      const midY = (points.y1 + points.y2) / 2;
+      const path = svgEl("path", Object.assign({}, common, {
+        d: "M" + points.x1 + "," + points.y1 +
+           " Q" + ((points.x1 + points.x2) / 2) + "," + (midY - 34) +
+           " " + points.x2 + "," + points.y2,
+        fill: "none",
+      }));
+      edgesLayer.appendChild(path);
+    } else {
+      const dashed = ["rope", "fall", "climb_down"].includes(edge.type);
+      const attrs = Object.assign({}, common, {
+        x1: points.x1, y1: points.y1, x2: points.x2, y2: points.y2,
+      });
+      if (dashed) attrs["stroke-dasharray"] = "7 5";
+      if (edge.type === "drop") {
+        attrs["stroke-dasharray"] = "3 4";
+        edgesLayer.appendChild(svgEl("line", {
+          x1: Number(edge.x_min || points.x1), y1: points.y1,
+          x2: Number(edge.x_max || points.x1), y2: points.y1,
+          stroke: color, "stroke-width": "2", opacity: ".75",
+        }));
+      }
+      edgesLayer.appendChild(svgEl("line", attrs));
+    }
+    // 动作名放中点，字号小；禁用/惩罚状态靠颜色和线宽已能区分
+    const tag = svgEl("text", {
+      x: points.x1 + 6, y: (points.y1 + points.y2) / 2,
+      fill: color, "font-size": "9", "font-family": "monospace",
+      opacity: executable ? ".85" : ".6",
+    });
+    tag.textContent = edge.type;
+    edgesLayer.appendChild(tag);
+  });
+  svg.appendChild(edgesLayer);
+  renderPlayer(null);
+}
+
+function renderPlayer(payload) {
+  const svg = $("topoSvg");
+  const old = svg.querySelector("#playerDot");
+  if (old) old.remove();
+  const t = payload || window.__telemetry;
+  if (!t || !space) return;
+  const player = t.player || {};
+  if (player.x === null || player.x === undefined ||
+      player.y === null || player.y === undefined) return;
+  const point = playerPoint(player);
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
+  const g = svgEl("g", {id: "playerDot"});
+  g.appendChild(svgEl("circle", {
+    cx: point.x, cy: point.y, r: "9", fill: "rgba(214,58,47,.18)",
+    stroke: "none",
+  }));
+  g.appendChild(svgEl("circle", {
+    cx: point.x, cy: point.y, r: "4.5", fill: "#d63a2f",
+    stroke: "#fffdf6", "stroke-width": "1.5",
+  }));
+  const label = svgEl("text", {
+    x: point.x + 8, y: point.y - 7,
+    fill: "#8f1d16", "font-size": "10", "font-family": "monospace",
+  });
+  label.textContent = "(" + Math.round(player.x) + "," + Math.round(player.y) + ")";
+  g.appendChild(label);
+  svg.appendChild(g);
+}
+
+async function loadTopology(name) {
+  try {
+    const resp = await fetch("/api/topology?name=" + encodeURIComponent(name), {cache: "no-store"});
+    if (!resp.ok) {
+      $("topoMeta").textContent = "拓扑加载失败 HTTP " + resp.status;
+      return;
+    }
+    const data = await resp.json();
+    topology = data.topology || null;
+    space = data.space || null;
+    drawTopology();
+  } catch (err) {
+    $("topoMeta").textContent = "拓扑加载失败：" + err;
+  }
+}
+
+function applyEdgeState(t) {
+  const state = t.edge_state || {};
+  window.__disabled = Array.isArray(state.disabled) ? state.disabled : [];
+  window.__penalty = {};
+  (state.penalties || []).forEach((item) => {
+    const key = String(item.key || "").split("@")[0];
+    if (key) window.__penalty[key] = Math.max(window.__penalty[key] || 0, Number(item.count) || 0);
+  });
+}
+
+function showTelemetryError(message) {
+  const box = $("telemetryError");
+  box.style.display = message ? "block" : "none";
+  box.textContent = message || "";
+}
+
+async function refresh() {
+  if (inFlight) return;
+  inFlight = true;
+  try {
+    const resp = await fetch("/api/telemetry", {cache: "no-store"});
+    const data = await resp.json();
+    window.__telemetry = data;
+    applyEdgeState(data);
+    renderStatus(data);
+    if (!resp.ok) {
+      showTelemetryError("遥测不可用（" + (data.error || resp.status) + "）：主循环未启动或尚未写出 logs/telemetry.json");
+    } else {
+      showTelemetryError("");
+    }
+    if (topology) {
+      drawTopology();
+    }
+  } catch (err) {
+    showTelemetryError("读取遥测失败：" + err);
+  } finally {
+    inFlight = false;
+  }
+}
+
+async function sendCommand(cmd, args) {
+  const seq = Date.now();
+  try {
+    const resp = await fetch("/api/command", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({seq: seq, ts: Date.now() / 1000, cmd: cmd, args: args || {}}),
+    });
+    const data = await resp.json();
+    if (!resp.ok) {
+      showTelemetryError("命令失败：" + (data.message || data.error || resp.status));
+      return;
+    }
+    showTelemetryError("");
+    // 立即再拉一帧，让 cmd_ack 尽快显示
+    setTimeout(refresh, 80);
+  } catch (err) {
+    showTelemetryError("命令发送失败：" + err);
+  }
+}
+
+document.querySelectorAll("[data-cmd]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const cmd = btn.getAttribute("data-cmd");
+    if (cmd === "stop" && !window.confirm("急停会让脚本退出并抬键，确定？")) return;
+    sendCommand(cmd, {});
+  });
+});
+
+refresh();
+setInterval(refresh, POLL_MS);
+</script>
+</body>
+</html>
