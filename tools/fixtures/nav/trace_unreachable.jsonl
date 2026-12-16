@@ -1,0 +1,3 @@
+{"kind":"obs","t":0.0,"x":900.0,"y":310.0,"band":3,"source":"screen","valid":true}
+{"kind":"step","t":0.1,"action":"jump","to":5,"key":["jump",4,5,900],"phase":"start"}
+{"kind":"step","t":0.9,"action":"jump","to":5,"key":["jump",4,5,900],"phase":"timeout"}
