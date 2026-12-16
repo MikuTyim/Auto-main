@@ -531,7 +531,8 @@ def main():
     check_vision()
     check_static()
     print("\n" + "=" * 62)
-    print(f"通过 {PASS} 项，失败 {FAIL} 项")
+    # 与其余 verify_*.py 同格式：ci.yml 用 `通过 N，失败 M` 正则统计批次。
+    print(f"通过 {PASS}，失败 {FAIL}")
     print("=" * 62)
     return 0 if FAIL == 0 else 1
 
