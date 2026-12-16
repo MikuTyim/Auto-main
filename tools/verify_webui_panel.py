@@ -196,8 +196,15 @@ def run(args) -> int:
 
                 groups = page.locator(".group").count()
                 navs = page.locator("[data-nav]").count()
+                # 目录头的分组计数与图例文案必须跟数据/语义一致，不能再留“15 GROUPS”“可热更新”这类假标签。
+                nav_sub = page.locator("#dexGroupCount").inner_text().strip()
+                legend = page.locator(".legend").inner_text()
                 checker.check("36 个分组与导航", groups == 36 and navs == 36,
                               f"group={groups} nav={navs}", "group=36 nav=36")
+                checker.check("目录计数与图例文案同步",
+                              nav_sub == "36 GROUPS" and "可热更新" not in legend,
+                              f"sub={nav_sub!r} legend_has_hot={'可热更新' in legend}",
+                              "sub='36 GROUPS' 且图例无「可热更新」")
 
                 locked = page.locator(".badge.lock").count()
                 checker.check("6 个只读字段带锁标记", locked == 6, locked, 6)

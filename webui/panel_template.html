@@ -462,7 +462,7 @@ input::placeholder{color:#a3937d}
       <aside class="sidebar">
         <div class="dexHead">
           <span class="dexHeadTitle">图鉴目录</span>
-          <span class="dexHeadSub">15 GROUPS</span>
+          <span class="dexHeadSub" id="dexGroupCount"></span>
         </div>
         <div class="searchBox">
           <input id="search" type="search" placeholder="搜索名称 / 键名 / 说明…" autocomplete="off">
@@ -470,7 +470,7 @@ input::placeholder{color:#a3937d}
         </div>
         <nav class="nav" id="nav"></nav>
         <div class="legend">
-          <div class="row"><span class="sw" style="background:#3f8f3f"></span>运行时读取，可热更新</div>
+          <div class="row"><span class="sw" style="background:#3f8f3f"></span>调用时读取，仍需重启</div>
           <div class="row"><span class="sw" style="background:#e2a83f"></span>导入时绑定，需重启</div>
           <div class="row"><span class="sw" style="background:#6b4aa0"></span>只读保护，不参与导出</div>
           <div class="row"><span class="sw" style="background:#d63a2f"></span>左侧色条 = 已修改</div>
@@ -967,6 +967,8 @@ function renderNav() {
       '<span class="navRight"><span class="typeTag" style="background:' + t.color + '">' + t.label + "</span>" +
       '<span class="dot"></span><span class="cnt">' + g.fieldCount + "</span></span></button>";
   }).join("");
+  const navCount = $("#dexGroupCount");
+  if (navCount) navCount.textContent = groups.length + " GROUPS";
 }
 
 function refreshNav() {
