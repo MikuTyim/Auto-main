@@ -12,8 +12,10 @@
 
 from __future__ import annotations
 
+import atexit
 import logging
 import os
+import signal
 import sys
 import time
 import traceback
@@ -28,6 +30,7 @@ from .config import (
 )
 from .controller import GameController
 from .detector import FrameDetections, YoloDetector
+from .keyboard_backend import precheck_input
 from .ui_detector import UIDetector, UIVisualizer
 from .utils import is_on_same_platform, select_nearest_monster
 from .window_manager import (
@@ -100,6 +103,15 @@ class AutoMapleStory:
         _setup_logging()
         logger.info("=" * 58)
         logger.info("🚀 Auto-MapleStory 启动（YOLO 玩家/怪物分离 + 最近目标）")
+        # 按键后端预检：驱动缺失/位数不匹配必须在这里可见，不能等跑起来才发现
+        pre = precheck_input()
+        for line in pre.lines():
+            logger.info("⌨️ %s", line)
+        if pre.mode != "sendinput" and not pre.ready:
+            logger.warning("⌨️ Interception 驱动不可用，本次实际后端=%s",
+                           self.controller.backend)
+        logger.info("⌨️ 本次实际后端: %s（%s）",
+                    self.controller.backend, self.controller.backend_reason or "正常")
         logger.info("=" * 58)
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         model_path = MODEL_PATH if os.path.isabs(MODEL_PATH) else os.path.join(root, MODEL_PATH)
@@ -132,7 +144,21 @@ class AutoMapleStory:
         logger.info("📌 q 退出 | F12 全局停止 | s 截图 | 输入后端=%s | 推理间隔=%.0fms",
                     self.controller.backend, INFERENCE_INTERVAL * 1000)
         self._install_stop_hotkey()
+        self._install_exit_hooks()
         return True
+
+    def _install_exit_hooks(self):
+        """解释器退出/被 SIGTERM 结束时也要抬键，避免方向键留在按下状态。"""
+        atexit.register(self.controller.release_all)
+        try:
+            signal.signal(signal.SIGTERM, self._on_sigterm)
+        except Exception as e:                                   # noqa: BLE001
+            logger.warning("SIGTERM 抬键保护不可用: %s", e)
+
+    def _on_sigterm(self, signum, _frame):
+        logger.warning("收到 SIGTERM(%s)：释放方向键并退出", signum)
+        self.running = False
+        self.controller.release_all()
 
     def _install_stop_hotkey(self):
         """F12 全局停止：即使游戏是前台、预览窗没焦点也能刹车。"""

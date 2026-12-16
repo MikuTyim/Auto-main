@@ -28,6 +28,21 @@ python run.py
 运行前把游戏窗口调成窗口模式，标题包含 。
 按 `q` 退出，按 `s` 保存一张带检测框的截图到 `screenshots/`。
 
+## 按键后端（Interception）
+
+默认走 **Interception 1.0.1 驱动注入**（`vendor/interception/`），游戏把按键当成真实键盘；
+驱动不可用时自动回退 `pydirectinput` / `pyautogui`（SendInput），并在启动日志里写明原因。
+
+安装驱动（只需一次，**管理员权限 + 安装后重启**）：
+
+```bat
+"vendor\interception\command line installer\install-interception.exe" /install
+```
+
+`config.py` 的 `INPUT_BACKEND` 可选 `auto`（默认）/ `interception` / `sendinput`。
+启动时会打印 DLL 路径、Python/DLL 位数、驱动与键盘设备状态、管理员权限；
+卸载驱动用同一个 exe 加 `/uninstall`，同样需要重启。
+
 ## 项目结构
 
 ```text
@@ -38,6 +53,7 @@ Auto-MapleStory/
 │   ├── detector.py           # YOLO 封装 + 玩家/怪物解析 + 本体选择
 │   ├── utils.py              # 同层判断 + 最近目标选择 + 迟滞
 │   ├── controller.py         # 非阻塞移动/攻击/跳跃/补药
+│   ├── keyboard_backend.py   # Interception / SendInput 按键后端与预检
 │   ├── window_manager.py     # 窗口查找、客户区截图
 │   ├── ui_detector.py        # HP/MP 条检测（支持分辨率缩放）
 │   └── main.py               # 主循环、缓存、日志、可视化
@@ -141,6 +157,17 @@ python -m tools.verify_yolo_logic
 
 本机结果：**通过 15，失败 0**。
 
+### 1.1）按键后端自检（不需要驱动/不按键）
+
+```bash
+python -m tools.verify_keyboard_backend
+```
+
+覆盖：DLL 位数/导出/安装器是否随包、键名别名与扫描码、Interception
+加载与 SendInput 回退、按键失败可见、退出必抬键。
+
+本机结果：**通过 70，失败 0**。
+
 ### 2）模型类别检查
 
 ```bash
@@ -197,3 +224,4 @@ python run.py
 - 如果 CPU 推理明显超过 100ms：把 `IMGSZ` 降到 512、`INFERENCE_INTERVAL`
   提到 0.12；有 CUDA 时设 `DEVICE="0"`、`USE_HALF=True`。
 - `pydirectinput` 不可用时自动回退 `pyautogui`（启动日志会打印输入后端）。
+  当前按键默认走 Interception，只有驱动不可用才会落到这条 SendInput 回退链。
