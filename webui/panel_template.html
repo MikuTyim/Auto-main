@@ -129,6 +129,40 @@ a{color:var(--red2)}
 }
 .legend .row{display:flex;align-items:center;gap:7px}
 .legend .sw{width:10px;height:10px;border-radius:3px;border:1.5px solid var(--ink);flex:0 0 auto}
+/* ── 运行控制（本地面板）──────────────────────────────── */
+.runPanel{
+  border:2px solid var(--ink);background:var(--card);border-radius:9px;padding:8px 9px;
+  display:grid;gap:6px;box-shadow:2px 2px 0 rgba(36,29,24,.18);
+}
+.runHead{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11.5px;font-weight:800;letter-spacing:.5px}
+.runDot{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--ink);background:#cdbfa6;flex:0 0 auto}
+.runDot.on{background:var(--green)}
+.runDot.off{background:var(--gold)}
+.runDot.unknown{background:var(--red)}
+.runState{display:flex;align-items:baseline;gap:6px;font-size:12px;line-height:1.3}
+.runState b{font-family:var(--mono)}
+.runPid{font-family:var(--mono);font-size:10px;color:var(--muted)}
+.runMeta{
+  font-family:var(--mono);font-size:10px;line-height:1.55;color:var(--muted);
+  white-space:pre-wrap;word-break:break-all;max-height:74px;overflow:auto;
+}
+.runOpt{display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--ink2);font-family:var(--mono)}
+.runOpt input[type=checkbox]{margin:0;accent-color:var(--red)}
+.runOpt input[type=number]{
+  width:58px;border:1.5px solid var(--ink);border-radius:5px;background:#fff;
+  padding:1px 4px;font-family:var(--mono);font-size:10.5px;color:var(--ink);
+}
+.runBtns{display:flex;gap:6px}
+.runBtns .btn{flex:1}
+.runErr{
+  font-size:10.5px;line-height:1.55;color:#8f1d16;background:#ffe8e4;
+  border:1.5px solid var(--red);border-radius:6px;padding:5px 6px;word-break:break-word;
+}
+.runLog{
+  margin:0;padding:10px 12px;background:#241d18;color:#f0e6d2;
+  font-family:var(--mono);font-size:11px;line-height:1.6;
+  white-space:pre-wrap;word-break:break-word;max-height:280px;overflow:auto;
+}
 .main{
   min-width:0;min-height:0;overflow:auto;padding:13px 15px 22px;
   display:flex;flex-direction:column;gap:12px;
@@ -415,6 +449,7 @@ input::placeholder{color:#a3937d}
         <span class="titleChip">离线单文件</span>
         <span class="titleChip">不写入运行时</span>
         <span class="titleChip">纯 CSS / SVG 自绘</span>
+        <span class="titleChip" id="runChip">控制后端未连接</span>
       </div>
       <div class="actions">
         <button class="btn" id="btnHelp">使用说明</button>
@@ -439,6 +474,20 @@ input::placeholder{color:#a3937d}
           <div class="row"><span class="sw" style="background:#6b4aa0"></span>只读保护，不参与导出</div>
           <div class="row"><span class="sw" style="background:#d63a2f"></span>左侧色条 = 已修改</div>
         </div>
+
+        <div class="runPanel" id="runPanel">
+          <div class="runHead"><span>运行控制</span><span class="runDot unknown" id="runDot" title="控制后端连接状态"></span></div>
+          <div class="runState"><b id="runState">未连接</b><span class="runPid" id="runPid"></span></div>
+          <div class="runMeta" id="runMeta">控制后端：python tools/webui_control_server.py</div>
+          <label class="runOpt" title="空输入驱动：截图/推理/决策照常，但不发送真实按键"><input type="checkbox" id="optDryRun" checked>--dry-run</label>
+          <label class="runOpt" title="不显示 OpenCV 预览窗"><input type="checkbox" id="optNoWindow">--no-window</label>
+          <label class="runOpt" title="每隔 N 秒保存一张调试图，留空表示不传">--debug-save<input type="number" id="optDebugSave" min="0" max="3600" step="1" placeholder="秒"></label>
+          <div class="runBtns">
+            <button class="btn primary sm" id="btnStart" disabled>启动</button>
+            <button class="btn sm" id="btnStop" disabled>停止</button>
+          </div>
+          <div class="runErr hidden" id="runErr"></div>
+        </div>
       </aside>
 
       <main class="main">
@@ -446,9 +495,15 @@ input::placeholder{color:#a3937d}
           <div class="profAvatar" aria-hidden="true">P</div>
           <div>
             <b>博士提示 · 只读约束：</b><code>CLASS_*</code> 类别映射锁定（与 best.pt 绑定），不参与导出；
-            本页是离线前端原型，<b>不会写入</b> <code>src/config.py</code>，也不改动按键释放与停机链路。
+            配置区仍是离线原型，<b>不会写入</b> <code>src/config.py</code>，也不改动按键释放与停机链路。
+            左下「运行控制」通过本地后端（<code>python tools/webui_control_server.py</code>，127.0.0.1:24910）启停脚本。
           </div>
         </div>
+
+        <details class="overview" id="runLogBox">
+          <summary>运行控制台 <span id="runLogHint">正在连接控制后端…</span></summary>
+          <pre class="runLog" id="runLog">（暂无日志）</pre>
+        </details>
 
         <details class="overview">
           <summary>功能模块覆盖 <span id="featureSummary"></span></summary>
@@ -469,8 +524,8 @@ input::placeholder{color:#a3937d}
         <footer class="footer">
           <div>数据源：<code>src/config.py</code>（AST 静态解析）· 生成时间：<code>__BUILD_TIME__</code> · 字段清单：<code>webui/config_schema.json</code></div>
           <div>视觉：精灵球、属性色卡与像素边框均为纯 CSS/SVG 自绘；仓库没有 <code>media/</code> 素材，因此未打包任何外部图片或 CDN。</div>
-          <div>打开方式：直接双击本文件即可；若浏览器限制本地存储，可在仓库根目录执行 <code>python -m http.server 8000</code> 后访问 <code>http://localhost:8000/webui/config_panel.html</code>。</div>
-          <div>说明：默认值、类型、分组、引用位置均由生成脚本自动读取；修改只保存在浏览器 localStorage，导出后自行粘贴或接入后端。</div>
+          <div>打开方式：仓库根目录执行 <code>python tools/webui_control_server.py</code>，访问 <code>http://127.0.0.1:24910/</code>；直接双击本文件只能看配置，浏览器会拦截 file:// 页面调用本地启停接口。</div>
+          <div>说明：默认值、类型、分组、引用位置均由生成脚本自动读取；配置改动只保存在浏览器 localStorage，导出后自行粘贴。</div>
         </footer>
       </main>
     </div>
@@ -1155,8 +1210,10 @@ let activeTab = "yaml";
 
 function helpHTML() {
   return '<ol class="hintList">' +
-    "<li><b>本页定位：</b>离线前端原型。所有控件只修改浏览器内存与 localStorage，不写 <code>src/config.py</code>，不启动/停止脚本，不发送任何按键。</li>" +
-    "<li><b>打开方式：</b>直接双击 <code>webui/config_panel.html</code>；或仓库根目录执行 <code>python -m http.server 8000</code>，访问 <code>http://localhost:8000/webui/config_panel.html</code>。</li>" +
+    "<li><b>配置区定位：</b>字段控件只修改浏览器内存与 localStorage，不写 <code>src/config.py</code>。</li>" +
+    "<li><b>启动 / 停止：</b>左下「运行控制」通过本地控制后端 <code>tools/webui_control_server.py</code>（只监听 <code>127.0.0.1:24910</code>）拉起 <code>python -m src.main</code>；启动参数只有 <code>--dry-run</code> / <code>--no-window</code> / <code>--debug-save N</code>，页面不能传任意命令或路径。</li>" +
+    "<li><b>停止语义：</b>先发 <code>CTRL_BREAK_EVENT</code>，走 <code>main.py</code> 里 SIGBREAK → <code>controller.release_all()</code> 的抬键链路；等进程自行退出并从日志确认抬键，超时才强杀，并明确显示「强杀，可能未抬键」。重复点启动不会起第二个进程。</li>" +
+    "<li><b>打开方式：</b>仓库根目录执行 <code>python tools/webui_control_server.py</code>，访问 <code>http://127.0.0.1:24910/</code>；直接双击 <code>webui/config_panel.html</code> 只能看配置，浏览器会拦截 file:// 页面调用本地接口。</li>" +
     "<li><b>字段来源：</b>由 <code>tools/gen_config_webui.py</code> 解析 <code>src/config.py</code> 生成；类型、默认值、分组、引用位置均为自动读取，说明/范围/风险为人工标注。</li>" +
     "<li><b>生效方式：</b>标「运行时生效」的字段在代码中以 <code>cfg.X</code> 读取；标「需重启」的字段在模块导入时已绑定，改 <code>config.py</code> 后必须重启进程。</li>" +
     "<li><b>视觉素材：</b>精灵球、属性色卡、像素边框均为纯 CSS/SVG 自绘；仓库没有 <code>media/</code> 目录与宝可梦素材授权说明，因此未打包任何外部图片或 CDN 资源。</li>" +
@@ -1225,6 +1282,240 @@ function downloadText(text, name) {
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
   toast("已下载 " + name);
+}
+
+/* ── 运行控制（本地控制后端）──────────────────────────── */
+/* 后端只监听 127.0.0.1:24910；由它自己托管本页时走同源请求，
+   直接双击 file:// 打开时页面看得到，但浏览器会拒绝调用本地接口。 */
+const CONTROL_PORT = 24910;
+/* 由控制后端托管（任意 http 端口）时走同源，--port 改端口也能用；
+   file:// 只能直连默认 24910，浏览器会拦跨源请求，页面会提示正确打开方式。 */
+const API_BASE = location.protocol === "http:"
+  ? "" : "http://127.0.0.1:" + CONTROL_PORT;
+const RUN_POLL_MS = 2000;
+const CONN_HINT = API_BASE
+  ? "请在仓库根目录运行 python tools/webui_control_server.py，再打开 http://127.0.0.1:" + CONTROL_PORT + "/（file:// 页面无法调用本地接口）。"
+  : "请确认 python tools/webui_control_server.py 仍在运行（端口 " + (location.port || CONTROL_PORT) + "）。";
+
+let runPollTimer = null;
+let runBusy = false;
+let runConnected = false;
+let runStatus = null;
+let runErrKind = null;
+let runLastRunning = false;
+
+function runEl(id) { return document.getElementById(id); }
+
+function showRunError(msg, kind) {
+  const box = runEl("runErr");
+  if (!box) return;
+  runErrKind = msg ? (kind || "action") : null;
+  box.textContent = msg || "";
+  box.classList.toggle("hidden", !msg);
+}
+
+function fmtUptime(sec) {
+  const total = Math.max(0, Math.floor(Number(sec) || 0));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = n => String(n).padStart(2, "0");
+  return (h ? h + ":" : "") + pad(m) + ":" + pad(s);
+}
+
+function releaseText(value) {
+  if (value === true) return "已确认抬起";
+  if (value === false) return "失败/未确认，请人工检查";
+  return "未确认（日志无标记）";
+}
+
+function renderRunButtons() {
+  const running = !!(runStatus && runStatus.running);
+  const stopping = !!(runStatus && runStatus.stop_in_progress);
+  runEl("btnStart").disabled = !runConnected || runBusy || running || stopping;
+  runEl("btnStop").disabled = !runConnected || runBusy || !running;
+}
+
+async function controlFetch(path, options, timeoutMs) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs || 6000);
+  try {
+    const res = await fetch(API_BASE + path, Object.assign(
+      { cache: "no-store", signal: ctrl.signal }, options || {}));
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok) {
+      throw new Error((data && (data.message || data.error)) || ("HTTP " + res.status));
+    }
+    return data || {};
+  } catch (e) {
+    if (e.name === "AbortError") {
+      throw new Error("控制后端 " + Math.round((timeoutMs || 6000) / 1000) + " 秒无响应（端口可能被占用或进程卡住）");
+    }
+    if (e instanceof TypeError) throw new Error("无法连接 127.0.0.1:" + CONTROL_PORT);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function applyRunStatus(st) {
+  const wasRunning = runLastRunning;
+  runConnected = true;
+  runStatus = st;
+  const running = !!st.running;
+  const stopping = !!st.stop_in_progress;
+  runEl("runDot").className = "runDot " + (running ? "on" : "off");
+  runEl("runState").textContent = stopping ? "停止中…" : (running ? "运行中" : "已停止");
+  runEl("runPid").textContent = running
+    ? ("pid " + st.pid)
+    : (st.exit_code === null || st.exit_code === undefined ? "" : ("exit " + st.exit_code));
+
+  const meta = [];
+  if (running) {
+    meta.push("启动 " + (st.started_at || "-"));
+    if (st.uptime_sec !== null && st.uptime_sec !== undefined) {
+      meta.push("已运行 " + fmtUptime(st.uptime_sec));
+    }
+  } else if (st.last_stop) {
+    meta.push("上次停止 " + (st.last_stop.at || "-") + "（" + (st.last_stop.method || "-") + "）");
+    meta.push("抬键：" + releaseText(st.last_stop.released));
+  } else if (st.exit_code !== null && st.exit_code !== undefined) {
+    meta.push("上次退出码 " + st.exit_code + " · 抬键：" + releaseText(st.released));
+  } else {
+    meta.push("控制后端已连接，脚本未启动");
+  }
+  if (st.graceful_signal) meta.push("优雅停止信号：" + st.graceful_signal);
+  if (st.log_path) meta.push("日志：" + st.log_path);
+  runEl("runMeta").textContent = meta.join("\n");
+
+  runEl("runChip").textContent = running ? ("运行中 pid " + st.pid) : "脚本已停止";
+  const lines = st.log_tail || [];
+  runEl("runLog").textContent = lines.length ? lines.join("\n") : "（暂无日志）";
+  runEl("runLogHint").textContent = st.log_path
+    ? (st.log_path + " · 最近 " + lines.length + " 行")
+    : "尚无运行日志";
+  if (!running && wasRunning && !st.last_stop && !stopping) {
+    // 上一次轮询还在运行、这次没了，且不是我们主动停的。
+    // exit=0 且日志确认抬键 = 用户按 F12/正常结束，不当成故障弹红框。
+    if (st.exit_code === 0 && st.released === true) {
+      runEl("runMeta").textContent += "\n脚本已自行退出（exit=0，按键已抬起）";
+    } else {
+      // 错误提示保留到下一次启动/停止动作，避免下一次轮询就把它抹掉
+      showRunError("脚本进程已退出（exit="
+        + (st.exit_code === null || st.exit_code === undefined ? "未知" : st.exit_code)
+        + "），请查看下方运行控制台日志。", "exit");
+    }
+  }
+  runLastRunning = running;
+  renderRunButtons();
+}
+
+function applyRunDisconnected(err) {
+  runConnected = false;
+  runStatus = null;
+  runLastRunning = false;
+  runEl("runDot").className = "runDot unknown";
+  runEl("runState").textContent = "未连接";
+  runEl("runPid").textContent = "";
+  runEl("runMeta").textContent = "控制后端未连接";
+  runEl("runChip").textContent = "控制后端未连接";
+  runEl("runLogHint").textContent = "控制后端未连接";
+  showRunError("控制后端未连接：" + err.message + "。" + CONN_HINT, "conn");
+  renderRunButtons();
+}
+
+async function pollRunStatus() {
+  try {
+    const st = await controlFetch("/api/status");
+    applyRunStatus(st);
+    if (runErrKind === "conn") showRunError("");
+  } catch (e) {
+    applyRunDisconnected(e);
+  }
+}
+
+function setRunBusy(busy, hint) {
+  runBusy = busy;
+  if (hint) runEl("runMeta").textContent = hint;
+  renderRunButtons();
+}
+
+async function doStart() {
+  if (runBusy) return;
+  const options = {
+    dry_run: runEl("optDryRun").checked,
+    no_window: runEl("optNoWindow").checked,
+  };
+  const raw = runEl("optDebugSave").value.trim();
+  if (raw !== "") {
+    const n = Number(raw);
+    if (!isFinite(n) || n < 0 || n > 3600) {
+      showRunError("--debug-save 需要 0~3600 之间的秒数（留空表示不传这个参数）");
+      return;
+    }
+    options.debug_save = n;
+  }
+  showRunError("");
+  setRunBusy(true, "正在启动 python -m src.main …");
+  try {
+    const res = await controlFetch("/api/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(options),
+    });
+    runLastRunning = true;      // 启动后立刻死掉也要在下一次轮询里报出来
+    toast(res.message || "已启动");
+  } catch (e) {
+    showRunError("启动失败：" + e.message);
+  } finally {
+    setRunBusy(false);
+    await pollRunStatus();
+  }
+}
+
+async function doStop() {
+  if (runBusy) return;
+  showRunError("");
+  setRunBusy(true, "正在优雅停止：先发 " + ((runStatus && runStatus.graceful_signal) || "CTRL_BREAK_EVENT")
+    + " 抬键，超时才强杀…");
+  try {
+    // 优雅停止最多等 15s，超时后还有强杀回收时间，这里给足 30s
+    const res = await controlFetch("/api/stop", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    }, 30000);
+    if (!res.was_running) {
+      toast("脚本未在运行");
+    } else if (res.released === true) {
+      toast(res.message || "已停止");
+    } else {
+      showRunError("停止流程已结束，但抬键未确认：" + (res.message || "")
+        + " 请立刻查看游戏内角色是否还在移动/按着下键。");
+      toast("抬键未确认，请检查游戏内按键");
+    }
+  } catch (e) {
+    showRunError("停止失败：" + e.message);
+  } finally {
+    setRunBusy(false);
+    await pollRunStatus();
+  }
+}
+
+function initRunControl() {
+  runEl("btnStart").addEventListener("click", doStart);
+  runEl("btnStop").addEventListener("click", doStop);
+  runEl("runLogBox").addEventListener("toggle", () => {
+    if (runEl("runLogBox").open) pollRunStatus();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) pollRunStatus();
+  });
+  pollRunStatus();
+  runPollTimer = setInterval(() => {
+    if (!document.hidden) pollRunStatus();
+  }, RUN_POLL_MS);
 }
 
 /* ── 概览 / 芯片 ─────────────────────────────────────── */
@@ -1348,6 +1639,8 @@ function boot() {
       ticking = false;
     });
   }, { passive: true });
+
+  initRunControl();
 }
 
 boot();
