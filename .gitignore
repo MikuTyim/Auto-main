@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Build
+build_*/
+dist_*/
+*.spec
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Models (large files)
+*.pt
+*.onnx
+best.pt
+
+# Release artifacts
+发布/
+*.zip
+*.exe
+logs/
+*.log
+
+# Large data files
+*.pth
+*.weights

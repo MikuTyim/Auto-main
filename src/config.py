@@ -1,0 +1,81 @@
+"""
+配置模块：所有可调整的参数集中管理。
+
+2026-12-09 优化版：
+  · 不再把 YOLO 类别 ID 写死。优先按模型自带 names 解析 Player/怪物，
+    同时保留 CLASS_PLAYER / CLASS_MONSTER 作为模型 names 缺失时的兜底。
+  · 增加玩家本体锚点（自己的角色通常固定在画面中下方）与目标垂直容差，
+    避免把其他玩家/其他平台的怪当成目标。
+  · 增加攻击进入/停止半径、目标切换迟滞、推理缓存、日志等参数。
+"""
+
+# ----- YOLO 模型配置 -----
+MODEL_PATH = r"models\best.pt"          # 模型路径（相对项目根目录）
+WINDOW_TITLE = "冒险岛怀旧服"           # 游戏窗口标题
+
+CONF_THRESHOLD = 0.35     # 送进 YOLO 的基础置信度；最终按类别再过滤
+MONSTER_CONF_THRESHOLD = 0.45   # 怪物最低置信度
+PLAYER_CONF_THRESHOLD = 0.30    # 玩家最低置信度（自己的角色偶尔会被遮挡）
+IOU_THRESHOLD = 0.45      # NMS IOU
+IMGSZ = 640               # YOLO 输入尺寸
+MAX_DET = 30              # 单帧最多检测数
+USE_HALF = False          # CUDA 下可设 True 提速；CPU 保持 False
+DEVICE = ""               # ""=自动；"cpu"；"0"=第一张 GPU
+
+# ----- YOLO 类别 -----
+# 当前 best.pt 的 names：{0: Ground, 1: Ladder, 2: Mushroom, 3: Pig,
+#                          4: Player, 5: Slime, 6: Snail, 7: Stump}
+# 优先按名字识别；模型 names 变了也不怕，只要名字仍叫 Player/怪物名。
+CLASS_PLAYER_NAME = "Player"
+CLASS_MONSTER_NAMES = ("Mushroom", "Pig", "Slime", "Snail", "Stump")
+# 兜底 ID（模型 names 缺失或用户手动指定时使用）
+CLASS_PLAYER = 4
+CLASS_MONSTER = [2, 3, 5, 6, 7]
+
+# ----- 游戏键位 -----
+KEY_LEFT = "left"
+KEY_RIGHT = "right"
+KEY_JUMP = "space"
+KEY_ATTACK = "e"
+KEY_HEAL = "1"
+KEY_MP = "2"
+
+# ----- 战斗/移动 -----
+ATTACK_RADIUS = 250       # 进入这个距离才尝试攻击
+ATTACK_STOP_RADIUS = 190  # 到这个距离就松方向键，防止贴脸/来回抖
+MOVE_DEADZONE = 18        # 水平死区，避免目标在中心附近时左右抽动
+TARGET_SWITCH_MARGIN = 30 # 新目标必须比当前目标近这么多才切换（防抖）
+SAME_PLATFORM_THRESHOLD = 45  # 用检测框底边判断是否同一层（像素）
+TARGET_MAX_VERTICAL = 170     # 异层目标允许的最大高差
+ALLOW_ABOVE_LAYER_TARGET = True   # 允许选上方异层目标（控制器会跳跃接近）
+ALLOW_BELOW_LAYER_TARGET = False  # 不允许选下方目标（跳下去会掉平台）
+ATTACK_DELAY = 0.35       # 攻击间隔
+JUMP_COOLDOWN = 0.8       # 跳跃间隔
+JUMP_DY_THRESHOLD = 55    # 目标**高于自己**超过此值才考虑跳（低于自己跳会掉平台）
+JUMP_HORIZONTAL_MAX = 130 # 目标水平距离在此范围内才起跳
+MOVE_DELAY = 0.2          # 兼容旧代码；新控制器不再阻塞等待
+
+# ----- 玩家本体识别/跟踪 -----
+# 自己的角色在画面中的大致位置（0~1 相对坐标）。用来从多个 Player 中选“我”。
+PLAYER_ANCHOR_X = 0.50
+PLAYER_ANCHOR_Y = 0.58
+PLAYER_ANCHOR_RADIUS = 420    # 距离锚点超过此值的 Player 不作为本体候选
+PLAYER_TRACK_MAX_DIST = 260   # 与上一帧本体位置超过此值则丢弃跟踪
+PLAYER_GRACE_SEC = 0.45       # 短时间漏检时沿用上一帧玩家位置
+
+# ----- 推理/显示 -----
+INFERENCE_INTERVAL = 0.08  # 推理最小间隔（秒）；目标响应约 12.5Hz
+MAX_FPS = 60               # 主循环上限，避免空转吃满 CPU
+DEBUG_MODE = True          # 控制台调试输出
+SHOW_WINDOW = True         # 是否显示 YOLO 预览窗口
+LOG_DIR = "logs"
+LOG_LEVEL = "INFO"
+
+# ----- HP/MP条位置（基于 1366x768；其他分辨率会按比例缩放）-----
+HP_BAR_REGION = {"x": 503, "y": 750, "width": 105, "height": 14}
+MP_BAR_REGION = {"x": 611, "y": 750, "width": 105, "height": 14}
+BAR_BASE_SIZE = (1366, 768)   # HP/MP 坐标基于此客户区尺寸，其他分辨率自动按比例缩放
+HP_THRESHOLD = 0.5
+MP_THRESHOLD = 0.5
+HEAL_COOLDOWN = 0.3
+POTION_MIN_VALID = 0.01   # HP/MP 读数低于此值视为“UI 无效/已死亡”，不狂按补药
