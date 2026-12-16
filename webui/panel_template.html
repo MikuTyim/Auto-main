@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auto-main 配置面板</title>
+<style>
+:root{
+  --bg:#0d1017; --bg2:#121722; --panel:#161c28; --panel2:#1c2331; --line:#283143;
+  --text:#e7ebf3; --dim:#a3adc0; --muted:#748096; --accent:#f0a53a; --accent2:#ffc46b;
+  --green:#3ec07d; --amber:#e2a83f; --red:#e05d52; --blue:#5aa9e6; --violet:#a98be0;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --radius:10px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 85% -10%,rgba(240,165,58,.10),transparent 60%),
+    radial-gradient(900px 500px at 0% 0%,rgba(90,169,230,.07),transparent 55%),
+    var(--bg);
+  color:var(--text);
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+code{font-family:var(--mono)}
+button{font:inherit;color:inherit}
+a{color:var(--accent2)}
+.topbar{
+  position:sticky;top:0;z-index:40;
+  display:flex;align-items:center;gap:18px;padding:12px 22px;
+  background:rgba(13,16,23,.88);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);
+}
+.brand{display:flex;align-items:center;gap:12px;min-width:250px}
+.logo{
+  width:34px;height:34px;border-radius:9px;flex:0 0 auto;
+  background:linear-gradient(140deg,var(--accent),#c9762a);
+  display:grid;place-items:center;font-weight:800;color:#1a1206;font-size:16px;
+  box-shadow:0 6px 18px rgba(240,165,58,.22);
+}
+.brand h1{font-size:15px;margin:0;letter-spacing:.2px}
+.brand p{margin:1px 0 0;font-size:11.5px;color:var(--muted)}
+.stats{display:flex;gap:8px;flex-wrap:wrap;flex:1}
+.stat{
+  border:1px solid var(--line);background:var(--panel);border-radius:999px;
+  padding:5px 11px;font-size:12px;color:var(--dim);white-space:nowrap;
+}
+.stat b{color:var(--text);font-size:13px;margin-left:4px}
+.stat.warn b{color:var(--accent2)}
+.stat.bad b{color:var(--red)}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{
+  border:1px solid var(--line);background:var(--panel2);border-radius:8px;
+  padding:7px 13px;cursor:pointer;font-size:12.5px;transition:.15s;
+  white-space:nowrap;
+}
+.btn:hover{border-color:#3c4a63;background:#232c3c}
+.btn.primary{background:linear-gradient(140deg,var(--accent),#d98a2a);border-color:#e2a04a;color:#1a1206;font-weight:600}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.btn.ghost{background:transparent}
+.btn.sm{padding:4px 9px;font-size:12px;border-radius:7px}
+.layout{display:grid;grid-template-columns:246px minmax(0,1fr);gap:20px;padding:18px 22px 40px;align-items:start;max-width:1560px;margin:0 auto}
+.sidebar{position:sticky;top:74px;display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 90px)}
+.searchBox{position:relative}
+.searchBox input{
+  width:100%;padding:9px 32px 9px 11px;border-radius:9px;border:1px solid var(--line);
+  background:var(--panel);color:var(--text);outline:none;font-size:13px;
+}
+.searchBox input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(240,165,58,.12)}
+.searchBox .kbd{
+  position:absolute;right:8px;top:50%;transform:translateY(-50%);
+  font-family:var(--mono);font-size:11px;color:var(--muted);
+  border:1px solid var(--line);border-radius:5px;padding:1px 5px;background:var(--bg2);
+}
+.nav{
+  overflow:auto;border:1px solid var(--line);background:var(--panel);
+  border-radius:var(--radius);padding:6px;flex:1;min-height:0;
+}
+.navItem{
+  width:100%;display:flex;align-items:center;gap:8px;justify-content:space-between;
+  padding:8px 9px;border-radius:7px;border:0;background:transparent;cursor:pointer;
+  color:var(--dim);font-size:12.5px;text-align:left;
+}
+.navItem:hover{background:var(--panel2);color:var(--text)}
+.navItem.active{background:rgba(240,165,58,.12);color:var(--accent2)}
+.navItem .cnt{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.navItem .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);display:none}
+.navItem.dirty .dot{display:inline-block}
+.legend{border:1px solid var(--line);background:var(--panel);border-radius:var(--radius);padding:10px 11px;font-size:11.5px;color:var(--muted);display:grid;gap:6px}
+.legend .row{display:flex;align-items:center;gap:7px}
+.legend .sw{width:9px;height:9px;border-radius:3px;flex:0 0 auto}
+.main{min-width:0;display:flex;flex-direction:column;gap:16px}
+.notice{
+  display:flex;gap:10px;align-items:flex-start;
+  border:1px solid rgba(240,165,58,.3);background:rgba(240,165,58,.07);
+  border-radius:var(--radius);padding:10px 13px;font-size:12.5px;color:#e9c88d;
+}
+.notice b{color:var(--accent2)}
+.notice code{color:#f3d9ae}
+.toolbar{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  border:1px solid var(--line);background:var(--panel);border-radius:var(--radius);padding:9px 11px;
+  position:sticky;top:74px;z-index:30;backdrop-filter:blur(8px);
+}
+.chip{
+  border:1px solid var(--line);background:var(--bg2);color:var(--dim);
+  border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer;transition:.15s;
+}
+.chip:hover{color:var(--text);border-color:#3c4a63}
+.chip.active{background:rgba(240,165,58,.16);border-color:rgba(240,165,58,.55);color:var(--accent2)}
+.chip .n{font-family:var(--mono);font-size:11px;margin-left:4px;opacity:.85}
+.toolbar .spacer{flex:1}
+.toolbar .hint{font-size:11.5px;color:var(--muted)}
+details.overview{
+  border:1px solid var(--line);background:var(--panel);border-radius:var(--radius);overflow:hidden;
+}
+details.overview>summary{
+  cursor:pointer;padding:12px 14px;font-weight:600;font-size:13.5px;display:flex;gap:10px;align-items:center;
+  list-style:none;
+}
+details.overview>summary::-webkit-details-marker{display:none}
+details.overview>summary::before{content:"+";font-family:var(--mono);color:var(--accent);width:12px}
+details.overview[open]>summary::before{content:"−"}
+details.overview>summary span{font-weight:400;color:var(--muted);font-size:12px}
+.featureGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:9px;padding:0 13px 13px}
+.feature{
+  border:1px solid var(--line);background:var(--bg2);border-radius:8px;padding:9px 11px;
+}
+.feature .fh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.feature .fn{font-size:12.5px;font-weight:600}
+.feature .fc{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.feature p{margin:5px 0 0;font-size:11.5px;color:var(--muted);line-height:1.5}
+.status{font-size:10.5px;padding:2px 6px;border-radius:5px;white-space:nowrap;border:1px solid transparent}
+.status.ok{color:var(--green);background:rgba(62,192,125,.1);border-color:rgba(62,192,125,.3)}
+.status.partial{color:var(--amber);background:rgba(226,168,63,.1);border-color:rgba(226,168,63,.3)}
+.status.code{color:var(--blue);background:rgba(90,169,230,.1);border-color:rgba(90,169,230,.28)}
+.status.missing{color:var(--muted);background:rgba(116,128,150,.1);border-color:rgba(116,128,150,.3)}
+.group{border:1px solid var(--line);background:var(--panel);border-radius:12px;overflow:hidden;scroll-margin-top:130px}
+.ghead{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:16px;
+  padding:13px 16px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(255,255,255,.025),transparent);
+}
+.ghead h2{margin:0;font-size:14.5px;letter-spacing:.2px}
+.ghead p{margin:4px 0 0;font-size:12px;color:var(--muted)}
+.gcount{font-size:11.5px;color:var(--muted);white-space:nowrap;font-family:var(--mono);padding-top:3px}
+.field{padding:14px 16px;border-bottom:1px solid var(--line);position:relative}
+.field:last-child{border-bottom:0}
+.field.modified{background:linear-gradient(90deg,rgba(240,165,58,.07),transparent 55%);box-shadow:inset 3px 0 0 var(--accent)}
+.field.invalid{background:linear-gradient(90deg,rgba(224,93,82,.08),transparent 55%);box-shadow:inset 3px 0 0 var(--red)}
+.fhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.ftitle{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+.fname{font-size:13.5px;font-weight:600}
+.fkey{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.badges{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.badge{
+  font-size:10.5px;line-height:1;padding:3px 6px;border-radius:5px;
+  border:1px solid var(--line);color:var(--muted);background:var(--bg2);white-space:nowrap;
+}
+.badge.type{font-family:var(--mono);color:#9fb4d8;border-color:rgba(90,169,230,.25);background:rgba(90,169,230,.08)}
+.badge.hot{color:var(--green);border-color:rgba(62,192,125,.35);background:rgba(62,192,125,.09)}
+.badge.restart{color:var(--amber);border-color:rgba(226,168,63,.35);background:rgba(226,168,63,.09)}
+.badge.unused{color:var(--muted)}
+.badge.risk{color:#f0a08e;border-color:rgba(224,93,82,.35);background:rgba(224,93,82,.09)}
+.badge.lock{color:var(--violet);border-color:rgba(169,139,224,.4);background:rgba(169,139,224,.1)}
+.badge.modified{display:none;color:var(--accent2);border-color:rgba(240,165,58,.5);background:rgba(240,165,58,.14)}
+.field.modified .badge.modified{display:inline-block}
+.resetBtn{
+  flex:0 0 auto;border:1px solid var(--line);background:transparent;color:var(--muted);
+  border-radius:7px;padding:4px 9px;font-size:11.5px;cursor:pointer;
+}
+.resetBtn:hover:not(:disabled){color:var(--accent2);border-color:rgba(240,165,58,.45)}
+.resetBtn:disabled{opacity:.32;cursor:not-allowed}
+.fbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:18px;margin-top:9px;align-items:start}
+.fdesc{margin:0;font-size:12.5px;color:var(--dim);line-height:1.65;max-width:76ch}
+.riskNote{margin:6px 0 0;font-size:11.5px;color:#e2a08e;line-height:1.55}
+.lockNote{margin:6px 0 0;font-size:11.5px;color:#b9a6e8;line-height:1.55}
+.fmeta{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:9px;font-size:11.5px;color:var(--muted);align-items:center}
+.fmeta b{font-family:var(--mono);font-weight:500;color:var(--dim)}
+.field.modified .fmeta .fcur b{color:var(--accent2)}
+.fmeta .fdef.changed b{text-decoration:line-through;color:var(--muted)}
+.fmeta .sep{width:1px;height:11px;background:var(--line)}
+.fref{cursor:help;border-bottom:1px dotted var(--muted)}
+.ferr{margin:7px 0 0;font-size:11.5px;color:var(--red);display:none}
+.field.invalid .ferr{display:block}
+.fctl{display:flex;justify-content:flex-end;align-items:flex-start;min-height:32px}
+.field.invalid .fctl input,.field.invalid .fctl select{border-color:var(--red)!important;box-shadow:0 0 0 2px rgba(224,93,82,.12)}
+input[type=number],input[type=text],select{
+  background:var(--bg2);border:1px solid var(--line);color:var(--text);border-radius:7px;
+  padding:7px 9px;font-size:12.5px;outline:none;transition:.15s;
+}
+input[type=number]{width:104px;font-family:var(--mono)}
+input[type=text]{width:100%;min-width:150px}
+select{min-width:120px;max-width:100%}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(240,165,58,.1)}
+input::placeholder{color:#5c687d}
+.numWrap{display:flex;align-items:center;gap:7px}
+.unit{font-size:11.5px;color:var(--muted);font-family:var(--mono)}
+.pair{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.pair label{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.pair input[type=number]{width:88px}
+.regionGrid{display:grid;grid-template-columns:repeat(2,auto);gap:7px 10px;justify-content:end}
+.regionGrid label{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)}
+.regionGrid input[type=number]{width:84px}
+.switch{display:inline-flex;align-items:center;gap:9px;cursor:pointer;user-select:none}
+.switch input{position:absolute;opacity:0;width:0;height:0}
+.switch .track{
+  width:44px;height:24px;border-radius:999px;background:var(--bg2);
+  border:1px solid #3a455c;position:relative;transition:.16s;flex:0 0 auto;
+}
+.switch .track::after{
+  content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;
+  background:#93a0b6;transition:.16s;
+}
+.switch input:checked + .track{background:rgba(240,165,58,.25);border-color:var(--accent)}
+.switch input:checked + .track::after{transform:translateX(20px);background:var(--accent)}
+.switch .switchLabel{font-size:12px;color:var(--dim);min-width:24px}
+.readonlyBox{border:1px dashed rgba(169,139,224,.35);background:rgba(169,139,224,.06);border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:12px;color:#c9bcec;word-break:break-all}
+.buffList{display:flex;flex-direction:column;gap:7px;width:100%;max-width:340px}
+.buffRow{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.buffRow select{width:112px;min-width:0}
+.buffRow input[type=number]{width:84px}
+.iconBtn{
+  border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:6px;
+  width:26px;height:28px;cursor:pointer;line-height:1;font-size:13px;
+}
+.iconBtn:hover{color:var(--red);border-color:rgba(224,93,82,.45)}
+.emptyRow{font-size:11.5px;color:var(--muted);text-align:right}
+.footer{
+  margin-top:18px;border-top:1px solid var(--line);padding:16px 22px 30px;color:var(--muted);
+  font-size:11.5px;line-height:1.8;max-width:1560px;margin-left:auto;margin-right:auto;
+}
+.footer code{color:var(--dim)}
+.modalWrap{
+  position:fixed;inset:0;z-index:100;background:rgba(5,7,11,.72);backdrop-filter:blur(4px);
+  display:none;align-items:center;justify-content:center;padding:20px;
+}
+.modalWrap.open{display:flex}
+.modal{
+  width:min(980px,100%);max-height:88vh;background:var(--panel);border:1px solid var(--line);
+  border-radius:14px;display:flex;flex-direction:column;box-shadow:0 30px 80px rgba(0,0,0,.5);
+}
+.modalHead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.modalHead h3{margin:0;font-size:14.5px}
+.tabs{display:flex;gap:6px}
+.tab{border:1px solid var(--line);background:var(--bg2);color:var(--dim);border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer}
+.tab.active{color:var(--accent2);border-color:rgba(240,165,58,.5);background:rgba(240,165,58,.13)}
+.modalBody{padding:14px 16px;overflow:auto}
+.modalBody pre{
+  margin:0;background:#0b0e14;border:1px solid var(--line);border-radius:9px;padding:13px;
+  font-family:var(--mono);font-size:12px;line-height:1.65;white-space:pre-wrap;word-break:break-word;
+  color:#cfd7e6;max-height:52vh;overflow:auto;
+}
+.modalFoot{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
+.modalFoot .spacer{flex:1}
+.hintList{margin:0;padding-left:18px;font-size:12.5px;color:var(--dim);line-height:1.85}
+.hintList b{color:var(--text)}
+.hintList code{color:var(--accent2)}
+.subHead{margin:16px 0 6px;font-size:12.5px;color:var(--text);font-weight:600}
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);
+  background:#202838;border:1px solid #3a455c;border-radius:9px;padding:9px 15px;font-size:12.5px;
+  color:var(--text);box-shadow:0 12px 30px rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:.22s;z-index:200;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.hidden{display:none!important}
+@media (max-width:1080px){
+  .fbody{grid-template-columns:minmax(0,1fr)}
+  .fctl{justify-content:flex-start}
+}
+@media (max-width:900px){
+  .layout{grid-template-columns:minmax(0,1fr);padding:14px 12px 30px}
+  .sidebar{position:static;max-height:none;flex-direction:row;flex-wrap:wrap;align-items:flex-start}
+  .sidebar .searchBox{flex:1 1 100%}
+  .nav{display:flex;gap:6px;overflow-x:auto;flex:1 1 100%;max-height:none;padding:5px}
+  .navItem{white-space:nowrap;flex:0 0 auto;width:auto}
+  .legend{display:none}
+  .toolbar{position:static}
+  .topbar{flex-wrap:wrap}
+  .brand{min-width:0}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">A</div>
+    <div>
+      <h1>Auto-main 配置面板</h1>
+      <p>冒险岛怀旧服 · 纯视觉自动练级 · 离线网页原型</p>
+    </div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="actions">
+    <button class="btn" id="btnHelp">使用说明</button>
+    <button class="btn primary" id="btnExport">导出改动</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="searchBox">
+      <input id="search" type="search" placeholder="搜索名称 / 键名 / 说明…" autocomplete="off">
+      <span class="kbd">/</span>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="legend">
+      <div class="row"><span class="sw" style="background:var(--green)"></span>运行时读取，可热更新</div>
+      <div class="row"><span class="sw" style="background:var(--amber)"></span>导入时绑定，需重启</div>
+      <div class="row"><span class="sw" style="background:var(--violet)"></span>只读保护，不参与导出</div>
+      <div class="row"><span class="sw" style="background:var(--accent)"></span>左侧色条 = 已修改</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="notice">
+      <div>
+        <b>只读约束：</b><code>CLASS_*</code> 类别映射锁定（与 best.pt 绑定），不参与导出；
+        本页是离线前端原型，<b>不会写入</b> <code>src/config.py</code>，也不改动按键释放与停机链路。
+      </div>
+    </div>
+
+    <details class="overview" open>
+      <summary>功能模块覆盖 <span id="featureSummary"></span></summary>
+      <div class="featureGrid" id="featureGrid"></div>
+    </details>
+
+    <div class="toolbar">
+      <div id="chips" style="display:flex;gap:7px;flex-wrap:wrap"></div>
+      <div class="spacer"></div>
+      <span class="hint" id="filterHint"></span>
+    </div>
+
+    <div id="groups"></div>
+    <div id="emptySearch" class="hidden" style="padding:26px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px">
+      没有匹配的字段，换个关键词或筛选条件试试。
+    </div>
+  </main>
+</div>
+
+<footer class="footer">
+  <div>数据源：<code>src/config.py</code>（AST 静态解析）· 生成时间：<code>__BUILD_TIME__</code> · 字段清单：<code>webui/config_schema.json</code></div>
+  <div>打开方式：直接双击本文件即可；若浏览器限制本地存储，可在仓库根目录执行 <code>python -m http.server 8000</code> 后访问 <code>http://localhost:8000/webui/config_panel.html</code>。</div>
+  <div>说明：默认值、类型、分组、引用位置均由生成脚本自动读取；修改只保存在浏览器 localStorage，导出后自行粘贴或接入后端。</div>
+</footer>
+
+<div class="modalWrap" id="modal">
+  <div class="modal">
+    <div class="modalHead">
+      <h3 id="modalTitle">导出改动</h3>
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-tab="yaml">YAML 片段</button>
+        <button class="tab" data-tab="diff">逐项 Diff</button>
+        <button class="tab" data-tab="help">接线说明</button>
+      </div>
+    </div>
+    <div class="modalBody" id="modalBody"></div>
+    <div class="modalFoot" id="modalFoot">
+      <span class="hint" id="exportHint"></span>
+      <span class="spacer"></span>
+      <button class="btn" id="btnCopy">复制</button>
+      <button class="btn" id="btnDownload">下载文件</button>
+      <button class="btn ghost" id="btnClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SCHEMA = __SCHEMA_JSON__;
+const BUILD_TIME = "__BUILD_TIME__";
+const LS_KEY = "auto-main-config-draft-v1";
+
+const fields = SCHEMA.fields;
+const fieldMap = new Map(fields.map(f => [f.key, f]));
+const groups = SCHEMA.groups;
+const keyOptions = SCHEMA.keyOptions || [];
+const clone = v => JSON.parse(JSON.stringify(v));
+const defaults = {};
+fields.forEach(f => { defaults[f.key] = clone(f.default); });
+
+let state = {};
+fields.forEach(f => { state[f.key] = clone(f.default); });
+const errors = new Map();
+let filter = "all";
+let query = "";
+let draftRestored = false;
+
+const $ = sel => document.querySelector(sel);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = v => (v === "" || v === null || v === undefined) ? NaN : Number(v);
+const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+function toast(msg) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("show"), 1900);
+}
+
+/* ── 取值校验 ─────────────────────────────────────────── */
+function bad(msg) { return { ok: false, error: msg }; }
+function good(value) { return { ok: true, value }; }
+
+function coerce(f, v) {
+  if (f.control === "switch") {
+    return typeof v === "boolean" ? good(v) : bad("应为开关值");
+  }
+  if (f.control === "number") {
+    const n = typeof v === "number" ? v : num(v);
+    if (!Number.isFinite(n)) return bad("请输入有效数字");
+    if (f.type === "int" && !Number.isInteger(n)) return bad("需要整数");
+    if (f.min !== null && f.min !== undefined && n < f.min) return bad("不能小于 " + f.min);
+    if (f.max !== null && f.max !== undefined && n > f.max) return bad("不能大于 " + f.max);
+    return good(n);
+  }
+  if (f.control === "range" || f.control === "size") {
+    if (!Array.isArray(v) || v.length !== 2) return bad("需要两个数值");
+    const a = num(v[0]), b = num(v[1]);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return bad("请输入两个数值");
+    if (f.control === "size") {
+      if (a <= 0 || b <= 0) return bad("宽高必须大于 0");
+      if (f.min !== null && f.min !== undefined && (a < f.min || b < f.min)) return bad("不能小于 " + f.min);
+      if (f.max !== null && f.max !== undefined && (a > f.max || b > f.max)) return bad("不能大于 " + f.max);
+    } else {
+      if (a > b) return bad("最小值不能大于最大值");
+      if (f.min !== null && f.min !== undefined && (a < f.min || b < f.min)) return bad("不能小于 " + f.min);
+      if (f.max !== null && f.max !== undefined && (a > f.max || b > f.max)) return bad("不能大于 " + f.max);
+    }
+    return good([a, b]);
+  }
+  if (f.control === "region") {
+    if (!v || typeof v !== "object") return bad("区域格式错误");
+    const out = {};
+    for (const k of ["x", "y", "width", "height"]) {
+      const n = num(v[k]);
+      if (!Number.isFinite(n) || !Number.isInteger(n)) return bad("区域参数需为整数");
+      if (n < 0) return bad("区域参数不能为负数");
+      out[k] = n;
+    }
+    if (out.width < 1 || out.height < 1) return bad("宽高必须大于 0");
+    return good(out);
+  }
+  if (f.control === "bufflist") {
+    if (!Array.isArray(v)) return bad("格式错误");
+    const seen = new Set(), out = [];
+    for (const item of v) {
+      const key = String((item && item.key) || "").trim();
+      if (!key) return bad("Buff 键不能为空");
+      if (!(f.options || []).includes(key)) return bad("不支持的按键 " + key);
+      if (seen.has(key)) return bad("Buff 键 " + key + " 重复");
+      seen.add(key);
+      const cd = num(item.cooldown);
+      if (!Number.isFinite(cd) || cd < 0) return bad("冷却必须是非负数");
+      out.push({ key, cooldown: cd });
+    }
+    return good(out);
+  }
+  if (f.control === "select" || f.control === "key") {
+    return (f.options || []).includes(v) ? good(v) : bad("不在可选范围内");
+  }
+  if (typeof v !== "string") return bad("应为文本");
+  if (!f.allowEmpty && !v.trim()) return bad("不能为空");
+  return good(v);
+}
+
+function isDirty(key) { return !eq(state[key], defaults[key]); }
+function fieldCount(mode) {
+  return fields.filter(f => f.apply.mode === mode).length;
+}
+
+/* ── 格式化 ───────────────────────────────────────────── */
+function fmt(f, v) {
+  if (v === null || v === undefined) return "—";
+  switch (f.control) {
+    case "switch": return v ? "开启" : "关闭";
+    case "range": return v[0] + " ~ " + v[1] + (f.unit ? " " + f.unit : "");
+    case "size": return v[0] + " × " + v[1];
+    case "region": return "x " + v.x + ", y " + v.y + ", " + v.width + "×" + v.height;
+    case "bufflist": return v.length ? v.map(x => x.key + " / " + x.cooldown + "s").join("，") : "（空）";
+    default:
+      if (Array.isArray(v)) return v.join(", ");
+      if (typeof v === "string") return v === "" ? '""（空）' : v;
+      return String(v);
+  }
+}
+
+function fmtYamlScalar(f, v) {
+  if (typeof v === "boolean") return v ? "true" : "false";
+  if (typeof v === "number") {
+    if (f.type === "float" && Number.isInteger(v)) return v.toFixed(1);
+    return String(v);
+  }
+  return JSON.stringify(String(v));
+}
+
+function yamlBlock(f, v, indent) {
+  const pad = " ".repeat(indent);
+  if (f.control === "bufflist") {
+    if (!v.length) return " []";
+    return "\n" + v.map(item =>
+      pad + "- key: " + JSON.stringify(item.key) + "\n" +
+      pad + "  cooldown: " + (Number.isInteger(item.cooldown) ? item.cooldown.toFixed(1) : item.cooldown)
+    ).join("\n");
+  }
+  if (f.control === "region") {
+    return "\n" + pad + "x: " + v.x + "\n" + pad + "y: " + v.y + "\n" +
+      pad + "width: " + v.width + "\n" + pad + "height: " + v.height;
+  }
+  if (Array.isArray(v)) {
+    return " [" + v.map(x => fmtYamlScalar(f, x)).join(", ") + "]";
+  }
+  return " " + fmtYamlScalar(f, v);
+}
+
+function changedFields() {
+  return fields.filter(f => !f.locked && isDirty(f.key));
+}
+
+function buildYaml() {
+  const list = changedFields();
+  const head = [
+    "# Auto-main 配置改动片段（仅包含与默认值不同的字段）",
+    "# 生成时间: " + new Date().toLocaleString("zh-CN", {hour12: false}),
+    "# 来源页面: webui/config_panel.html（离线原型，不会自动写入 src/config.py）",
+    "# 只读字段 CLASS_* 与模型类别映射绑定，已排除。",
+  ];
+  if (!list.length) return head.concat(["# 暂无改动。"]).join("\n") + "\n";
+  const body = list.map(f => {
+    const note = "  # " + f.label + "（默认 " + fmt(f, defaults[f.key]) + "）";
+    return f.key + ":" + yamlBlock(f, state[f.key], 2) + note;
+  });
+  return head.concat([""], body).join("\n") + "\n";
+}
+
+function diffValue(f, v) {
+  if (f.control === "bufflist" || f.control === "region") return JSON.stringify(v);
+  if (Array.isArray(v)) return "[" + v.map(x => fmtYamlScalar(f, x)).join(", ") + "]";
+  return fmtYamlScalar(f, v).trim();
+}
+
+function buildDiff() {
+  const list = changedFields();
+  const head = ["# 逐项差异：默认值 → 当前值"];
+  if (!list.length) return head.concat(["# 暂无改动。"]).join("\n") + "\n";
+  const body = [];
+  for (const f of list) {
+    body.push("- " + f.key + ": " + diffValue(f, defaults[f.key]));
+    body.push("+ " + f.key + ": " + diffValue(f, state[f.key]));
+    body.push("");
+  }
+  return head.concat([""], body).join("\n");
+}
+
+/* ── 控件渲染 ─────────────────────────────────────────── */
+function optionsHTML(f, current) {
+  return (f.options || []).map(o =>
+    '<option value="' + esc(o) + '"' + (o === current ? " selected" : "") + ">" +
+    (o === "" ? "（空 = 自动）" : esc(o)) + "</option>"
+  ).join("");
+}
+
+function buffOptionsHTML(current) {
+  return (keyOptions || []).map(o =>
+    '<option value="' + esc(o) + '"' + (o === current ? " selected" : "") + ">" + esc(o) + "</option>"
+  ).join("");
+}
+
+function buffRowsHTML(f, value) {
+  if (!value.length) return '<div class="emptyRow">暂无 Buff，点击下方添加</div>';
+  return value.map((item, i) =>
+    '<div class="buffRow">' +
+      '<select data-key="' + f.key + '" data-part="buff" data-index="' + i + '" data-buff="key">' +
+        buffOptionsHTML(item.key) + "</select>" +
+      '<input type="number" min="0" max="3600" step="1" data-key="' + f.key +
+        '" data-part="buff" data-index="' + i + '" data-buff="cooldown" value="' + esc(item.cooldown) + '">' +
+      '<span class="unit">秒</span>' +
+      '<button class="iconBtn" data-act="delBuff" data-index="' + i + '" title="删除该 Buff">×</button>' +
+    "</div>"
+  ).join("");
+}
+
+function controlHTML(f) {
+  const v = state[f.key];
+  switch (f.control) {
+    case "switch":
+      return '<label class="switch"><input type="checkbox" data-key="' + f.key + '" data-part="v"' +
+        (v ? " checked" : "") + '><span class="track"></span>' +
+        '<span class="switchLabel">' + (v ? "开启" : "关闭") + "</span></label>";
+    case "number":
+      return '<div class="numWrap"><input type="number" data-key="' + f.key + '" data-part="v" value="' + esc(v) +
+        '"' + (f.min !== null ? ' min="' + f.min + '"' : "") + (f.max !== null ? ' max="' + f.max + '"' : "") +
+        ' step="' + (f.step || 1) + '">' +
+        (f.unit ? '<span class="unit">' + esc(f.unit) + "</span>" : "") + "</div>";
+    case "range":
+      return '<div class="pair">' +
+        '<label>最小 <input type="number" data-key="' + f.key + '" data-part="lo" value="' + esc(v[0]) +
+        '" step="' + (f.step || 1) + '"' + (f.min !== null ? ' min="' + f.min + '"' : "") +
+        (f.max !== null ? ' max="' + f.max + '"' : "") + "></label>" +
+        '<label>最大 <input type="number" data-key="' + f.key + '" data-part="hi" value="' + esc(v[1]) +
+        '" step="' + (f.step || 1) + '"' + (f.min !== null ? ' min="' + f.min + '"' : "") +
+        (f.max !== null ? ' max="' + f.max + '"' : "") + "></label>" +
+        (f.unit ? '<span class="unit">' + esc(f.unit) + "</span>" : "") + "</div>";
+    case "size":
+      return '<div class="pair">' +
+        '<label>宽 <input type="number" data-key="' + f.key + '" data-part="w" value="' + esc(v[0]) +
+        '" step="1" min="' + (f.min || 1) + '" max="' + (f.max || 9999) + '"></label>' +
+        '<label>高 <input type="number" data-key="' + f.key + '" data-part="h" value="' + esc(v[1]) +
+        '" step="1" min="' + (f.min || 1) + '" max="' + (f.max || 9999) + '"></label></div>';
+    case "region":
+      return '<div class="regionGrid">' + ["x", "y", "width", "height"].map(k => {
+        const label = {x: "X", y: "Y", width: "宽", height: "高"}[k];
+        return '<label>' + label + ' <input type="number" data-key="' + f.key + '" data-part="' + k +
+          '" value="' + esc(v[k]) + '" step="1" min="0"></label>';
+      }).join("") + "</div>";
+    case "select":
+    case "key":
+      return '<select data-key="' + f.key + '" data-part="v">' + optionsHTML(f, v) + "</select>";
+    case "bufflist":
+      return '<div class="buffList" id="buff-' + f.key + '">' + buffRowsHTML(f, v) +
+        '<div style="text-align:right"><button class="btn sm" data-act="addBuff">添加 Buff</button></div></div>';
+    case "readonly":
+      return '<div class="readonlyBox">' + esc(fmt(f, v)) + "</div>";
+    default:
+      return '<input type="text" data-key="' + f.key + '" data-part="v" value="' + esc(v) + '"' +
+        (f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : "") +
+        (f.suggestions ? ' list="dl-' + f.key + '"' : "") + ">" +
+        (f.suggestions ? '<datalist id="dl-' + f.key + '">' +
+          f.suggestions.map(s => '<option value="' + esc(s) + '">').join("") + "</datalist>" : "");
+  }
+}
+
+function applyBadge(f) {
+  if (f.apply.mode === "hot") return '<span class="badge hot" title="' + esc(f.apply.note) + '">运行时生效</span>';
+  if (f.apply.mode === "unused") return '<span class="badge unused" title="' + esc(f.apply.note) + '">代码未引用</span>';
+  return '<span class="badge restart" title="' + esc(f.apply.note) + '">需重启</span>';
+}
+
+function rangeText(f) {
+  if (f.control === "switch") return "开 / 关";
+  if (f.control === "key") return "可选 " + (f.options || []).length + " 个键名（扫描码表）";
+  if (f.control === "select") return "可选 " + (f.options || []).join(" / ");
+  if (f.control === "bufflist") return "可增删；冷却 ≥ 0 秒";
+  if (f.control === "region") return "整数坐标，宽高 ≥ 1";
+  if (f.control === "readonly") return "只读";
+  if (f.control === "path") return "路径（相对项目根目录或绝对路径）";
+  if (f.control === "text") return f.allowEmpty ? "文本，可留空" : "文本";
+  if (f.min !== null && f.min !== undefined) {
+    return "范围 " + f.min + " ~ " + f.max + (f.unit ? " " + f.unit : "");
+  }
+  return "";
+}
+
+function fieldHTML(f) {
+  const dirty = !f.locked && isDirty(f.key);
+  const refTitle = f.refs.length ? "引用位置：" + f.refs.join("、") : "没有引用记录";
+  const range = rangeText(f);
+  return '<div class="field' + (dirty ? " modified" : "") + '" id="f-' + f.key + '" data-key="' + f.key + '">' +
+    '<div class="fhead"><div>' +
+      '<div class="ftitle"><span class="fname">' + esc(f.label) + "</span>" +
+        '<code class="fkey">config.' + f.key + "</code></div>" +
+      '<div class="badges">' +
+        '<span class="badge type">' + f.type + "</span>" +
+        applyBadge(f) +
+        (f.risk ? '<span class="badge risk" title="' + esc(f.risk.text) + '">谨慎</span>' : "") +
+        (f.locked ? '<span class="badge lock">只读</span>' : "") +
+        '<span class="badge modified">已修改</span>' +
+      "</div>" +
+    "</div>" +
+    '<button class="resetBtn" data-act="reset" data-key="' + f.key + '"' + (dirty ? "" : " disabled") +
+      ' title="恢复默认值">重置</button></div>' +
+    '<div class="fbody"><div class="fleft">' +
+      '<p class="fdesc">' + esc(f.desc) + "</p>" +
+      (f.risk ? '<p class="riskNote">注意：' + esc(f.risk.text) + "</p>" : "") +
+      (f.locked ? '<p class="lockNote">只读：' + esc(f.lockReason) + "</p>" : "") +
+      '<div class="fmeta">' +
+        '<span class="fdef' + (dirty ? " changed" : "") + '">默认 <b>' + esc(fmt(f, defaults[f.key])) + "</b></span>" +
+        '<span class="sep"></span>' +
+        '<span class="fcur">当前 <b>' + esc(fmt(f, state[f.key])) + "</b></span>" +
+        (range ? '<span class="sep"></span><span class="frange">' + esc(range) + "</span>" : "") +
+        '<span class="sep"></span><span class="fref" title="' + esc(refTitle) + '">引用 ' + f.refCount + " 处</span>" +
+      "</div>" +
+      '<div class="ferr"></div>' +
+    "</div>" +
+    '<div class="fctl" id="ctl-' + f.key + '">' + controlHTML(f) + "</div>" +
+    "</div></div>";
+}
+
+function groupHTML(g, index) {
+  const members = g.keys.map(k => fieldMap.get(k)).filter(Boolean).filter(matchFilter);
+  if (!members.length) return "";
+  return '<section class="group" id="group-' + index + '" data-index="' + index + '">' +
+    '<div class="ghead"><div><h2>' + esc(g.title) + "</h2><p>" + esc(g.desc) + "</p></div>" +
+    '<div class="gcount">' + members.length + " / " + g.fieldCount + " 项</div></div>" +
+    '<div class="fields">' + members.map(fieldHTML).join("") + "</div></section>";
+}
+
+/* ── 筛选与渲染 ───────────────────────────────────────── */
+function matchFilter(f) {
+  if (filter === "modified" && (f.locked || !isDirty(f.key))) return false;
+  if (filter === "hot" && f.apply.mode !== "hot") return false;
+  if (filter === "restart" && f.apply.mode !== "restart") return false;
+  if (filter === "risk" && !f.risk) return false;
+  if (filter === "locked" && !f.locked) return false;
+  if (!query) return true;
+  const q = query.toLowerCase();
+  return [f.key, f.label, f.desc, f.groupTitle, f.featureName, f.unit]
+    .join(" ").toLowerCase().includes(q);
+}
+
+function renderGroups() {
+  let html = "", shown = 0;
+  groups.forEach((g, i) => {
+    const part = groupHTML(g, i);
+    if (part) {
+      html += part;
+      shown += g.keys.map(k => fieldMap.get(k)).filter(matchFilter).length;
+    }
+  });
+  $("#groups").innerHTML = html;
+  $("#emptySearch").classList.toggle("hidden", shown > 0);
+  $("#filterHint").textContent = "当前显示 " + shown + " / " + fields.length + " 个字段";
+  refreshNav();
+}
+
+function renderNav() {
+  $("#nav").innerHTML = groups.map((g, i) => {
+    const dirty = g.keys.some(k => { const f = fieldMap.get(k); return f && !f.locked && isDirty(k); });
+    return '<button class="navItem' + (dirty ? " dirty" : "") + '" data-nav="' + i + '">' +
+      "<span>" + esc(g.title) + '</span><span style="display:flex;align-items:center;gap:6px">' +
+      '<span class="dot"></span><span class="cnt">' + g.fieldCount + "</span></span></button>";
+  }).join("");
+}
+
+function refreshNav() {
+  document.querySelectorAll("[data-nav]").forEach(btn => {
+    const idx = Number(btn.dataset.nav);
+    const g = groups[idx];
+    const dirty = g.keys.some(k => { const f = fieldMap.get(k); return f && !f.locked && isDirty(k); });
+    btn.classList.toggle("dirty", dirty);
+  });
+}
+
+function refreshStats() {
+  const modified = changedFields().length;
+  const invalid = errors.size;
+  $("#stats").innerHTML =
+    '<span class="stat">字段<b>' + fields.length + "</b></span>" +
+    '<span class="stat">可编辑<b>' + (fields.length - SCHEMA.lockedCount) + "</b></span>" +
+    '<span class="stat">运行时生效<b>' + fieldCount("hot") + "</b></span>" +
+    '<span class="stat' + (modified ? " warn" : "") + '">已修改<b>' + modified + "</b></span>" +
+    (invalid ? '<span class="stat bad">校验失败<b>' + invalid + "</b></span>" : "");
+  const exportBtn = $("#btnExport");
+  exportBtn.disabled = invalid > 0;
+  exportBtn.title = invalid ? "存在校验失败的字段，请先修正" : "导出改动的 YAML 片段与 diff";
+  const mod = $("#chip-modified .n");
+  if (mod) mod.textContent = modified;
+}
+
+function refreshField(key) {
+  const f = fieldMap.get(key);
+  if (!f) return;
+  const row = document.getElementById("f-" + key);
+  if (!row) return;
+  const dirty = !f.locked && isDirty(key);
+  row.classList.toggle("modified", dirty);
+  row.classList.toggle("invalid", errors.has(key));
+  const defEl = row.querySelector(".fdef");
+  if (defEl) {
+    defEl.classList.toggle("changed", dirty);
+    defEl.querySelector("b").textContent = fmt(f, defaults[key]);
+  }
+  const curEl = row.querySelector(".fcur b");
+  if (curEl) curEl.textContent = fmt(f, state[key]);
+  const reset = row.querySelector('[data-act="reset"]');
+  if (reset) reset.disabled = !dirty && !errors.has(key);
+  const errEl = row.querySelector(".ferr");
+  if (errEl) errEl.textContent = errors.get(key) || "";
+  const sw = row.querySelector(".switchLabel");
+  if (sw) sw.textContent = state[key] ? "开启" : "关闭";
+}
+
+function refreshAllFields() {
+  fields.forEach(f => refreshField(f.key));
+}
+
+function saveDraft() {
+  try {
+    const values = {};
+    changedFields().forEach(f => { values[f.key] = state[f.key]; });
+    localStorage.setItem(LS_KEY, JSON.stringify({ version: 1, savedAt: Date.now(), values }));
+  } catch (e) { /* 隐私模式/本地文件限制时忽略 */ }
+}
+
+function loadDraft() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (!data || data.version !== 1 || !data.values) return;
+    for (const [key, value] of Object.entries(data.values)) {
+      const f = fieldMap.get(key);
+      if (!f || f.locked) continue;
+      const r = coerce(f, value);
+      if (r.ok) state[key] = r.value;
+    }
+    draftRestored = changedFields().length > 0;
+  } catch (e) { /* 损坏的草稿直接忽略 */ }
+}
+
+/* ── 编辑提交 ─────────────────────────────────────────── */
+function commit(key, value) {
+  const f = fieldMap.get(key);
+  if (!f || f.locked) return;
+  const r = coerce(f, value);
+  if (!r.ok) {
+    errors.set(key, r.error);
+  } else {
+    errors.delete(key);
+    state[key] = r.value;
+  }
+  refreshField(key);
+  refreshStats();
+  refreshNav();
+  saveDraft();
+}
+
+function readControl(el) {
+  const key = el.dataset.key;
+  const f = fieldMap.get(key);
+  const row = document.getElementById("f-" + key);
+  if (!f || !row) return;
+  if (f.control === "switch") {
+    commit(key, el.checked);
+    return;
+  }
+  if (f.control === "number") {
+    commit(key, el.value);
+    return;
+  }
+  if (f.control === "range") {
+    commit(key, [row.querySelector('[data-part="lo"]').value, row.querySelector('[data-part="hi"]').value]);
+    return;
+  }
+  if (f.control === "size") {
+    commit(key, [row.querySelector('[data-part="w"]').value, row.querySelector('[data-part="h"]').value]);
+    return;
+  }
+  if (f.control === "region") {
+    const obj = {};
+    ["x", "y", "width", "height"].forEach(k => {
+      const input = row.querySelector('[data-part="' + k + '"]');
+      obj[k] = input ? input.value : "";
+    });
+    commit(key, obj);
+    return;
+  }
+  if (f.control === "bufflist") {
+    const rows = row.querySelectorAll(".buffRow");
+    const list = [];
+    rows.forEach(r => {
+      list.push({
+        key: r.querySelector('[data-buff="key"]').value,
+        cooldown: r.querySelector('[data-buff="cooldown"]').value,
+      });
+    });
+    commit(key, list);
+    return;
+  }
+  commit(key, el.value);
+}
+
+function rerenderControl(key) {
+  const f = fieldMap.get(key);
+  const box = document.getElementById("ctl-" + key);
+  if (f && box) box.innerHTML = controlHTML(f);
+}
+
+function onEdit(event) {
+  const el = event.target;
+  if (!el || !el.dataset || !el.dataset.key) return;
+  const f = fieldMap.get(el.dataset.key);
+  if (!f || f.locked) return;
+  if (el.type === "checkbox" || el.tagName === "SELECT") {
+    if (event.type !== "change") return;
+  } else if (event.type !== "input") {
+    return;
+  }
+  readControl(el);
+}
+
+function onClick(event) {
+  const btn = event.target.closest("[data-act]");
+  if (btn) {
+    const act = btn.dataset.act;
+    if (act === "reset") {
+      resetField(btn.dataset.key);
+    } else if (act === "addBuff") {
+      addBuff();
+    } else if (act === "delBuff") {
+      removeBuff(Number(btn.dataset.index));
+    }
+    return;
+  }
+  const nav = event.target.closest("[data-nav]");
+  if (nav) {
+    const section = document.getElementById("group-" + nav.dataset.nav);
+    if (section) section.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.querySelectorAll("[data-nav]").forEach(b => b.classList.toggle("active", b === nav));
+  }
+}
+
+function addBuff() {
+  const f = fieldMap.get("BUFF_SKILLS");
+  if (!f) return;
+  const used = new Set((state[f.key] || []).map(x => x.key));
+  const candidate = (f.options || []).find(k => !used.has(k)) || (f.options || [])[0] || "1";
+  const next = (state[f.key] || []).concat([{ key: candidate, cooldown: 180 }]);
+  const r = coerce(f, next);
+  if (!r.ok) { toast(r.error); return; }
+  errors.delete(f.key);
+  state[f.key] = r.value;
+  rerenderControl(f.key);
+  refreshField(f.key);
+  refreshStats();
+  saveDraft();
+}
+
+function removeBuff(index) {
+  const f = fieldMap.get("BUFF_SKILLS");
+  if (!f) return;
+  const next = (state[f.key] || []).filter((_, i) => i !== index);
+  const r = coerce(f, next);
+  if (!r.ok) { toast(r.error); return; }
+  errors.delete(f.key);
+  state[f.key] = r.value;
+  rerenderControl(f.key);
+  refreshField(f.key);
+  refreshStats();
+  saveDraft();
+}
+
+/* ── 重置 ─────────────────────────────────────────────── */
+function resetField(key) {
+  const f = fieldMap.get(key);
+  if (!f || f.locked) return;
+  state[key] = clone(defaults[key]);
+  errors.delete(key);
+  rerenderControl(key);
+  refreshField(key);
+  refreshStats();
+  refreshNav();
+  saveDraft();
+  toast("已恢复默认值：" + f.label);
+}
+
+function resetAll() {
+  if (!confirm("确定把所有字段恢复为默认值？这会清空当前草稿。")) return;
+  fields.forEach(f => { state[f.key] = clone(f.default); });
+  errors.clear();
+  try { localStorage.removeItem(LS_KEY); } catch (e) {}
+  renderGroups();
+  refreshStats();
+  renderNav();
+  toast("已全部恢复默认值");
+}
+
+/* ── 导出弹窗 ─────────────────────────────────────────── */
+let activeTab = "yaml";
+
+function helpHTML() {
+  return '<ol class="hintList">' +
+    "<li><b>本页定位：</b>离线前端原型。所有控件只修改浏览器内存与 localStorage，不写 <code>src/config.py</code>，不启动/停止脚本，不发送任何按键。</li>" +
+    "<li><b>打开方式：</b>直接双击 <code>webui/config_panel.html</code>；或仓库根目录执行 <code>python -m http.server 8000</code>，访问 <code>http://localhost:8000/webui/config_panel.html</code>。</li>" +
+    "<li><b>字段来源：</b>由 <code>tools/gen_config_webui.py</code> 解析 <code>src/config.py</code> 生成；类型、默认值、分组、引用位置均为自动读取，说明/范围/风险为人工标注。</li>" +
+    "<li><b>生效方式：</b>标「运行时生效」的字段在代码中以 <code>cfg.X</code> 读取；标「需重启」的字段在模块导入时已绑定，改 <code>config.py</code> 后必须重启进程。</li>" +
+    "</ol>" +
+    '<div class="subHead">接线真实配置（下一阶段，需要改后端）</div>' +
+    '<ol class="hintList">' +
+    "<li><b>方案 A（推荐，改动小）：</b>新增 <code>config_overrides.yaml</code> 并在 <code>config.py</code> 末尾覆盖读取；网页后端提供 <code>GET/POST /api/config</code> 读写该文件，保存前做备份与白名单校验。热更新字段在下一次读取时生效，init 字段提示重启。</li>" +
+    "<li><b>方案 B（直接改常量）：</b>后端用 AST 重写 <code>src/config.py</code> 中白名单常量的值，修改前备份原文件、拒绝 <code>CLASS_*</code>，保存后返回 <code>restart_required</code>。</li>" +
+    "<li><b>不要做：</b>运行中动态 <code>importlib.reload(config)</code> 而不重启——已 <code>from .config import X</code> 的模块仍持有旧值，会出现「看起来改了但没生效」。</li>" +
+    "<li><b>边界：</b>不改 <code>models/best.pt</code> 与类别映射；不动 <code>controller.release_all</code> / <code>keyboard_backend</code> 的 atexit 抬键链路与本轮停机逻辑。</li>" +
+    "</ol>";
+}
+
+function modalContent(tab) {
+  if (tab === "help") return helpHTML();
+  if (tab === "diff") return "<pre>" + esc(buildDiff()) + "</pre>";
+  return "<pre>" + esc(buildYaml()) + "</pre>";
+}
+
+function openModal(tab) {
+  activeTab = tab || "yaml";
+  $("#modal").classList.add("open");
+  $("#modalTitle").textContent = activeTab === "help" ? "使用与接线说明" : "导出改动";
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === activeTab));
+  $("#modalBody").innerHTML = modalContent(activeTab);
+  const isExport = activeTab !== "help";
+  $("#btnCopy").classList.toggle("hidden", !isExport);
+  $("#btnDownload").classList.toggle("hidden", !isExport);
+  $("#exportHint").textContent = isExport
+    ? "共 " + changedFields().length + " 项改动；只读字段不导出。"
+    : "";
+  if (isExport && errors.size) {
+    $("#exportHint").textContent = "存在 " + errors.size + " 个校验失败字段，请先在页面中修正。";
+  }
+}
+
+function closeModal() { $("#modal").classList.remove("open"); }
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("已复制到剪贴板");
+  } catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand("copy");
+      toast("已复制到剪贴板");
+    } catch (err) {
+      toast("复制失败，请手动选择文本");
+    }
+    document.body.removeChild(ta);
+  }
+}
+
+function downloadText(text, name) {
+  const blob = new Blob([text], { type: "text/yaml;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+  toast("已下载 " + name);
+}
+
+/* ── 概览 / 芯片 ─────────────────────────────────────── */
+function renderFeatures() {
+  const statusText = { config: "已覆盖", partial: "部分覆盖", code: "代码内固定", missing: "未实现" };
+  const cls = { config: "ok", partial: "partial", code: "code", missing: "missing" };
+  $("#featureGrid").innerHTML = SCHEMA.features.map(f =>
+    '<div class="feature"><div class="fh"><span class="fn">' + esc(f.name) + "</span>" +
+    '<span class="status ' + cls[f.kind] + '">' + statusText[f.kind] + "</span></div>" +
+    '<div class="fc">' + (f.fieldCount ? f.fieldCount + " 个字段" + (f.editableCount !== f.fieldCount ? "（可编辑 " + f.editableCount + "）" : "") : "无配置项") + "</div>" +
+    "<p>" + esc(f.note) + "</p></div>"
+  ).join("");
+  const covered = SCHEMA.features.filter(f => f.fieldCount > 0).length;
+  $("#featureSummary").textContent = covered + " 个模块有字段 / 共 " + SCHEMA.features.length + " 个模块";
+}
+
+const CHIPS = [
+  ["all", "全部"], ["modified", "已修改"], ["hot", "运行时生效"],
+  ["restart", "需重启"], ["risk", "有风险"], ["locked", "只读"],
+];
+
+function renderChips() {
+  $("#chips").innerHTML =
+    CHIPS.map(([id, label]) =>
+      '<button class="chip' + (filter === id ? " active" : "") + '" data-chip="' + id + '">' +
+      label + (id === "modified" ? '<span class="n" id="chip-modified">' + changedFields().length + "</span>" : "") +
+      "</button>"
+    ).join("") +
+    '<span style="width:1px;height:18px;background:var(--line);margin:0 3px"></span>' +
+    '<button class="chip" data-act="resetAll" style="color:var(--dim)">全部重置</button>';
+}
+
+/* ── 初始化 ───────────────────────────────────────────── */
+function boot() {
+  loadDraft();
+  renderFeatures();
+  renderChips();
+  renderGroups();
+  refreshStats();
+  renderNav();
+  refreshAllFields();
+  if (draftRestored) {
+    setTimeout(() => toast("已恢复上次未导出的草稿（" + changedFields().length + " 项改动）"), 300);
+  }
+
+  $("#search").addEventListener("input", e => {
+    query = e.target.value.trim();
+    renderGroups();
+  });
+
+  $("#chips").addEventListener("click", e => {
+    const chip = e.target.closest("[data-chip]");
+    if (chip) {
+      filter = chip.dataset.chip;
+      renderChips();
+      renderGroups();
+      return;
+    }
+    if (e.target.closest('[data-act="resetAll"]')) resetAll();
+  });
+
+  document.addEventListener("input", onEdit);
+  document.addEventListener("change", onEdit);
+  document.addEventListener("click", onClick);
+
+  $("#btnExport").addEventListener("click", () => {
+    if (errors.size) {
+      toast("有 " + errors.size + " 个字段校验失败，请先修正");
+      return;
+    }
+    openModal("yaml");
+  });
+  $("#btnHelp").addEventListener("click", () => openModal("help"));
+  $("#btnClose").addEventListener("click", closeModal);
+  $("#modal").addEventListener("click", e => { if (e.target === $("#modal")) closeModal(); });
+  $("#tabs").addEventListener("click", e => {
+    const tab = e.target.closest(".tab");
+    if (!tab) return;
+    activeTab = tab.dataset.tab;
+    openModal(activeTab);
+  });
+  $("#btnCopy").addEventListener("click", () => {
+    copyText(activeTab === "diff" ? buildDiff() : buildYaml());
+  });
+  $("#btnDownload").addEventListener("click", () => {
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (activeTab === "diff") downloadText(buildDiff(), "auto-main-config-" + stamp + ".diff");
+    else downloadText(buildYaml(), "auto-main-config-" + stamp + ".yaml");
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") closeModal();
+    if (e.key === "/" && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "SELECT") {
+      e.preventDefault();
+      $("#search").focus();
+    }
+  });
+
+  // 轻量滚动高亮
+  let ticking = false;
+  window.addEventListener("scroll", () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      let active = null;
+      document.querySelectorAll(".group").forEach(sec => {
+        if (sec.getBoundingClientRect().top <= 180) active = sec.dataset.index;
+      });
+      document.querySelectorAll("[data-nav]").forEach(b => b.classList.toggle("active", b.dataset.nav === active));
+      ticking = false;
+    });
+  }, { passive: true });
+}
+
+boot();
+</script>
+</body>
+</html>
