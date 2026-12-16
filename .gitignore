@@ -36,6 +36,10 @@ best.pt
 logs/
 *.log
 
+# 键盘驱动随仓库分发（Interception 1.0.1，非商业用途 LGPL 3.0），
+# 安装器是 exe，需要从上面的 *.exe 规则里排除
+!vendor/interception/**
+
 # Large data files
 *.pth
 *.weights

@@ -1,0 +1,16 @@
+Interception 1.0.1 —— 来源与校验
+=================================
+
+来源：用户提供的 Interception.zip（官方 oblitum/Interception 1.0.1 发行包）
+版本：1.0.1（interception.dll 版本资源；发行包 2018-03-25）
+许可证：非商业用途 LGPL 3.0（见 licenses/non-commercial-usage/LGPL 3.0.txt）；
+        商业用途需另行取得作者授权（见 licenses/commercial-usage/）。
+签名：PE 无 Authenticode 证书表（未签名），安装器会在本机创建驱动并需要管理员权限。
+
+SHA-256
+-------
+ab88164c11b1b48488772d4c3bfaa4509d5b0ae9dbc5a691dc4f96f0260443c8  library/x64/interception.dll
+9e1def27b804df9ba97fd07f9de835c70660ae568c00950102f70034e293a684  library/x86/interception.dll
+e137863a79da797f08e7a137280ff2a123809044a888fd75ce9c973198915abe  command line installer/install-interception.exe
+
+本目录只保留运行/安装/授权所需文件；官方包里的 samples/（仅 x86 示例 exe）未纳入仓库。
