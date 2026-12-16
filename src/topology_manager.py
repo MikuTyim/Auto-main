@@ -495,6 +495,12 @@ class TopologyManager:
                 self.errors.append(f"拓扑目录里没有 {name!r}")
                 return None
         topo = load_topology(path=path)
+        if getattr(topo, "sample", False):
+            # 示例/模板的坐标全是编的，激活它去挂机会直接走掉平台。
+            self.errors.append(
+                f"{name}: 这是示例拓扑（sample=true），不可用于挂机；"
+                f"请复制成自己的地图名并重新标定")
+            return None
         if not topo.active:
             # 常见情况：目录里混进了别的项目的地图 JSON（没有 platforms 字段）。
             # parse_topology 对“没有 platforms”不会产出 error，这里补一句人话，
@@ -505,27 +511,44 @@ class TopologyManager:
         self.current = name
         return topo
 
+    def _load_first_usable(self):
+        """目录里第一个真正可用的拓扑（跳过示例/损坏/外部 JSON）。"""
+        for name in self.names:
+            topo = self.load(name)
+            if topo is not None:
+                return topo, name
+        return None, ""
+
     def reload(self):
-        """重新扫目录并重载当前地图；返回 (topology|None, message)。"""
+        """重新扫目录并重载当前地图；返回 (topology|None, message)。
+
+        previous 为空（首次加载）时挑第一个可用拓扑；previous 已从目录消失时
+        不再兜底 names[0]——旧行为会把示例/外部 JSON 静默当成本图，F5 一按就
+        用错拓扑挂机。这时返回 None，让调用方提示用户按 F6 显式选择。
+        """
         previous = self.current
         self.scan()
         if previous and previous in self.index:
             topo = self.load(previous)
             return topo, (f"重载 {previous}" if topo else f"{previous} 重载失败")
-        if self.names:
-            topo = self.load(self.names[0])
-            if topo is None:
-                # 目录里全是别项目的 JSON（没有 platforms）时别报“改载成功”
-                return None, f"{self.names[0]} 加载失败（目录里没有合法拓扑？）"
-            return topo, f"原拓扑已消失，改载 {self.names[0]}"
-        return None, "拓扑目录为空或不存在"
+        if previous:
+            return None, (f"原拓扑 {previous} 已不在拓扑目录，未自动改载其它图；"
+                          f"请按 F6 显式选择")
+        topo, name = self._load_first_usable()
+        if topo is None:
+            return None, "拓扑目录里没有可用拓扑（示例/损坏/外部 JSON 都会被跳过）"
+        return topo, f"首次加载 {name}"
 
     def switch_next(self):
         name = self.next_name()
         if not name:
             return None, "没有可切换的拓扑"
         topo = self.load(name)
-        return topo, (f"切换到 {name}" if topo else f"{name} 加载失败")
+        if topo is not None:
+            return topo, f"切换到 {name}"
+        # 失败原因（示例/损坏/坐标系不符）要直接带给 F6，不能只说“加载失败”
+        reason = self.errors[-1] if self.errors else "未知原因"
+        return None, f"{name} 加载失败：{reason}"
 
     # ── 过图识图（第八阶段）──────────────────────────────────────────
     def recognize(self, frame, ocr=None, roi=None, size=None):

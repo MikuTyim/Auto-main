@@ -285,6 +285,11 @@ PLATFORM_EDGE_MARGIN = 40       # 距平台 x_min/x_max 的安全边距（像素
 PLATFORM_EDGE_MIN_WIDTH = 80    # 平台窄到 2*边距都放不下时不留边距
 TOPOLOGY_STEP_TIMEOUT = 4.0     # 单段路径（走到梯子/下跳点）超时（秒）
 TOPOLOGY_STEP_RETRY_SEC = 6.0   # 受阻目标平台的暂时避让时长
+# 拓扑坐标参考分辨率（窗口客户区宽, 高）。parse_topology 用它校验 y_band 是否
+# 落在当前分层坐标系、edge.x 是否在窗口内；窗口不是 1366×768 时必须先改这里，
+# 否则校验会把“按别的分辨率标定的拓扑”判成不可用（这是刻意的 fail-closed：
+# 坐标系不一致时按 x/y 走位只会走错平台）。
+MAP_TOPOLOGY_REF_SIZE = (1366, 768)
 
 # ----- 卡死看门狗（第五阶段）-----
 STUCK_WATCHDOG_ENABLED = True
@@ -295,6 +300,9 @@ STUCK_ESCAPE_MAX = 3            # 窗口内脱困次数达到该值转为安全�
 STUCK_ESCAPE_WINDOW_SEC = 30.0  # 统计“连续脱困”的时间窗口
 STUCK_ESCAPE_MOVE_SEC = 0.35    # 反向微移持续时间（非阻塞，按 now 计时）
 STUCK_PAUSE_SEC = 15.0          # 连续脱困无效后的安全暂停时长
+# 最近踢过一脚（攻击）的宽限秒数：站桩打怪时小地图黄点本来就不动，
+# 该窗口内出过手就不能把“无位移”记成卡死。0=只认“有目标且在停止半径内”。
+STUCK_ENGAGED_ATTACK_SEC = 2.0
 
 # ----- 离线标定（第五阶段）-----
 # --calib-image 没给 --calib-box 时，用画面中心这块相对区域当怪物框示意

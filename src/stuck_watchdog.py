@@ -8,7 +8,9 @@
 判定输入：
   · point          小地图黄点 (mx, my)；None 表示本轮小地图不可用（直接放行）；
   · enabled        外部暂停（CrowdGuard / HP-MP 异常）时为 False，看门狗不动作；
-  · ladder_failures 换台/抓梯累计失败次数（成功换层后由 FSM 清零）。
+  · ladder_failures 换台/抓梯累计失败次数（成功换层后由 FSM 清零）；
+  · engaged        正在站桩输出（有目标且在停止半径内/刚出过手）：只对齐锚点，
+                   不把“小地图没动”记成卡死（否则打怪 5.5s 就被反向微移）。
 
 输出 dict：
   {"stuck": bool, "severity": None|"soft"|"pause", "reason": str}
@@ -47,7 +49,14 @@ class StuckWatchdog:
         self.anchor_at = 0.0
         return len(self.escapes)
 
-    def update(self, now, point, enabled=True, ladder_failures=0):
+    def update(self, now, point, enabled=True, ladder_failures=0,
+               engaged=False):
+        """推进一帧判定。
+
+        engaged=True 表示“正在站桩输出”（有目标且在停止半径内，或刚出过手）：
+        此时小地图黄点不动是预期行为，只对齐锚点、不累计“无位移”，否则每
+        5.5s 就会反向微移一次、连续三次后安全暂停（P0 实测现场）。
+        """
         now = float(now)
         result = {"stuck": False, "severity": None, "reason": ""}
         if not cfg.STUCK_WATCHDOG_ENABLED or not enabled or point is None:
@@ -67,6 +76,12 @@ class StuckWatchdog:
                                   round(max(0.0, now - self.anchor_at), 2)),
                     "move_px": None, "climb_fails": failures,
                     "escape_count": len(self.escapes)}
+
+        if engaged:
+            # 站桩输出：无位移不计，但锚点跟着走，目标一死立刻重新起算
+            self.anchor = (float(point[0]), float(point[1]))
+            self.anchor_at = now
+            return result
 
         if self.anchor is None:
             self.anchor = (float(point[0]), float(point[1]))

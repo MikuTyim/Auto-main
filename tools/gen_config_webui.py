@@ -704,6 +704,19 @@ FIELDS.update({
         "标记检测节流", "标记检测节流（秒），10Hz 足够跟层。",
         "_SPEC 未登记；与主循环帧率相关，代码不做范围校验。",
         step=0.01, unit="秒"),
+    "MINIMAP_TRUST_AGE_SEC": F(
+        "层基准信任窗口", "距最近一次真实检出的时长在该窗口内就继续用小地图层；"
+        "必须大于检测节流间隔，否则节流帧会反复翻回屏幕带号。",
+        min=0, max=5, step=0.05, unit="秒"),
+    "MINIMAP_CANVAS_MIN_MEAN": F(
+        "画布亮度下限", "小地图 ROI 平均灰度低于该值判为没有画布（被关/过图动画）；0=关闭该判据。",
+        min=0, max=255, step=1),
+    "MINIMAP_CANVAS_DARK_RATIO": F(
+        "画布暗像素占比下限", "灰度低于暗像素阈值的像素占比低于该值判为没有画布；0=关闭该判据。",
+        min=0, max=1, step=0.01),
+    "MINIMAP_CANVAS_DARK_LEVEL": F(
+        "画布暗像素阈值", "灰度低于该值算「暗像素」，参与上面的占比判据。",
+        min=0, max=255, step=1),
     "PLATFORM_LAYER_SOURCE": S("层基准来源", "auto=小地图可用就用、无效回退屏幕；screen=强制屏幕 Y；minimap=优先小地图。",
                                control="select", options=["auto", "screen", "minimap"]),
 
@@ -748,6 +761,10 @@ FIELDS.update({
         "受阻平台避让时长", "受阻目标平台的暂时避让时长。",
         "_SPEC 未登记；与地图切换节奏相关，代码不做范围校验。",
         step=0.5, unit="秒"),
+    "MAP_TOPOLOGY_REF_SIZE": F(
+        "拓扑参考分辨率", "拓扑 JSON 的坐标参考（窗口客户区宽, 高）；"
+        "y_band 与 edge.x 的校验都按它，窗口不是 1366×768 时必须同步改。",
+        control="size", min=0, max=4096, step=1, unit="px"),
 
     # 卡死看门狗（第五阶段）
     "STUCK_WATCHDOG_ENABLED": S("卡死看门狗开关", "小地图黄点长时间无位移或爬梯连续失败时脱困/暂停。"),
@@ -779,6 +796,10 @@ FIELDS.update({
         "安全暂停时长", "连续脱困无效后的安全暂停时长。",
         "_SPEC 未登记；与容错策略相关，代码不做范围校验。",
         step=1, unit="秒"),
+    "STUCK_ENGAGED_ATTACK_SEC": F(
+        "战斗期无位移宽限", "最近出过手的该秒数内，小地图不动不算卡死"
+        "（站桩打怪的正常现象）；0=只认「有目标且在停止半径内」。",
+        min=0, max=10, step=0.1, unit="秒"),
 
     # 离线标定（第五阶段）
     "CALIB_DEFAULT_BOX": U(

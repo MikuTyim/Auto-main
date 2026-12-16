@@ -239,6 +239,11 @@ class AutoMapleStory:
             self.controller, cfg.CHANNEL_SWITCH_STEPS, "channel")
         self.topology_manager = TopologyManager()
         self._last_diagnose_log = 0.0
+        # 已提示过“该图缺指纹”的地图名：每张图只提示一次，不按 20s 周期刷通用告警
+        self._missing_fp_warned = set()
+        # 强制小地图分层但不可信（minimap_required）时的告警限频与抬键标记
+        self._last_minimap_gap_warn = 0.0
+        self._minimap_gap_released = False
 
         # 第八阶段：掉线守护 + 低血兜底（默认关闭；关闭时主循环整块跳过）
         self.login_guard = LoginGuard()
@@ -326,6 +331,7 @@ class AutoMapleStory:
             logger.info("🗺️ 未配置平台拓扑，使用纯分层模式%s",
                         ("；加载警告: " + topo.error_text())
                         if topo.errors else "")
+        self._log_topology_errors(topo)
         if cfg.OVERRIDE_ENABLED and self.override.source is not None:
             logger.info("🎮 外部接管信号源=%s（失联 %.0fs 后按 %s 处理）",
                         self.override.source.name,
@@ -372,9 +378,13 @@ class AutoMapleStory:
             if cfg.MAP_TOPOLOGY_NAME:
                 topo = manager.load(cfg.MAP_TOPOLOGY_NAME)
                 if topo is not None:
-                    self.fsm.reset_after_map_change(time.time(), topo)
+                    self._reset_after_map_change(time.time(), topo)
                     logger.info("🗺️ 已按 MAP_TOPOLOGY_NAME 加载 %s",
                                 cfg.MAP_TOPOLOGY_NAME)
+                else:
+                    reason = manager.errors[-1] if manager.errors else "未知原因"
+                    logger.error("🗺️ MAP_TOPOLOGY_NAME=%s 加载失败：%s（保持纯分层模式）",
+                                 cfg.MAP_TOPOLOGY_NAME, reason)
         else:
             logger.info("🗂️ 拓扑目录 %s 为空/不存在（单拓扑模式）",
                         manager.directory)
@@ -385,11 +395,7 @@ class AutoMapleStory:
                         float(cfg.MAP_CHANGE_MIN_DIFF),
                         float(cfg.MAP_FP_MIN_SCORE),
                         manager.fingerprint_summary())
-            if manager.missing_fingerprints():
-                logger.warning("🛰️ 缺少指纹的地图: %s（用 "
-                               "python -m tools.collect_map_fingerprint "
-                               "--name <地图名> 采集；缺指纹的图不会被自动切到）",
-                               ", ".join(manager.missing_fingerprints()[:5]))
+            self._warn_missing_fingerprints(manager)
             for line in manager.fp_errors:
                 logger.warning("🛰️ 指纹库: %s", line)
         else:
@@ -763,7 +769,10 @@ class AutoMapleStory:
                  and self.crowd_guard.pause_requested)
         direction = (self.crowd_guard.avoid_direction(
             player, others, frame_width) if avoid else None)
-        # 第五阶段：避让也要防掉台——贴平台边界就折返/停住
+        # 第五阶段：避让也要防掉台——贴平台边界就折返/停住。
+        # 暂停期间主循环不再走 fsm.update()，边界会停在上一个平台，必须按当前
+        # 平台刷新，否则 avoid 会拿旧边界把角色推出平台（P1）。
+        self.fsm.refresh_bounds(player)
         direction = self.fsm.safe_direction(player, direction)
         # avoid 模式下不清方向，避免每帧 keyUp→keyDown 抖动
         action = self.fsm.suspend(wall, reason, clear_direction=not avoid)
@@ -772,6 +781,22 @@ class AutoMapleStory:
         if direction:
             action = f"{action} | 向{direction}避让"
         return action
+
+    def _minimap_required_step(self, wall):
+        """强制小地图分层但小地图不可信：抬键暂停 + 限频告警。
+
+        band()=(None,"minimap") 是“要求小地图但不可信”的显式信号。此时绝不能
+        回退屏幕带号继续走位（会按错的层去爬梯/追怪），按接口约定暂停等待。
+        """
+        if not getattr(self, "_minimap_gap_released", False):
+            self.controller.release_all()
+            self._minimap_gap_released = True
+        last = float(getattr(self, "_last_minimap_gap_warn", 0.0) or 0.0)
+        if (float(wall) - last) >= 5.0:
+            self._last_minimap_gap_warn = float(wall)
+            logger.warning("🧭 PLATFORM_LAYER_SOURCE=minimap 但小地图不可信"
+                           "（minimap_required）：已暂停走位，等待小地图恢复")
+        return self.fsm.suspend(wall, "强制小地图分层但不可信，暂停等待")
 
     # ── 可视化 ──────────────────────────────────────────────────────
     def draw_visualization(self, img, dets, player, target, dist, action_text):
@@ -959,15 +984,26 @@ class AutoMapleStory:
                 self._low_hp_logged = info["triggers"]
                 logger.warning("🩸 %s", info.get("reason") or "补药后仍低血")
 
+    def _reset_after_map_change(self, wall, topology=None):
+        """换图/换线统一入口：同时复位 FSM 与小地图层基准（LayerResolver）。
+
+        只调 fsm.reset_after_map_change 会留下旧的小地图检测态/层 key，
+        换图后前 0.25s 仍按上一张图的层去选拓扑节点（P1）。
+        """
+        return self.fsm.reset_after_map_change(
+            wall, topology, resolver=getattr(self, "layer", None))
+
     def _apply_topology(self, topo, message, source="manual", score=None):
         """热切拓扑的唯一入口：三个调用点必须共用这一套签名。
 
         source/score 保留给自动识图（手动 F5/F6 传 manual/None），message 只进
         日志；以前定义里少了这两个参数，自动切图一触发就 TypeError。
+        这里把 topo.errors 全文打出来：只报节点数会让“y_band 填错/坐标系不符”
+        看起来像加载成功，实际运行中 node_for 永远命中不到。
         """
         now = time.time()
         self.controller.release_all()
-        self.fsm.reset_after_map_change(now, topo)
+        self._reset_after_map_change(now, topo)
         self._crowd_escalated = False
         self.anomaly.reset_baselines(now)
         self.topology_source = str(source or "manual")
@@ -978,6 +1014,21 @@ class AutoMapleStory:
                     self.topology_source,
                     "" if self.topology_score is None
                     else f" 分数={self.topology_score:.2f}")
+        self._log_topology_errors(topo)
+
+    def _log_topology_errors(self, topo):
+        """把拓扑校验问题逐条打全（ERROR）；空列表不输出。"""
+        errors = list(getattr(topo, "errors", ()) or ())
+        if not errors:
+            return
+        logger.error("🗂️ 拓扑校验发现 %d 条问题（按此拓扑走位可能不可用）：",
+                     len(errors))
+        for line in errors:
+            logger.error("🗂️   %s", line)
+        if not getattr(topo, "active", False):
+            logger.error("🗂️ 拓扑在该分层模式下不可用（PLATFORM_LAYER_SOURCE=%s），"
+                         "已回退纯分层模式；请核对 y_band/x 标定",
+                         cfg.PLATFORM_LAYER_SOURCE)
 
     def _reload_topology(self):
         topo, message = self.topology_manager.reload()
@@ -1064,6 +1115,28 @@ class AutoMapleStory:
         self._auto_recognize_map(wall, img)
         return event
 
+    def _warn_missing_fingerprints(self, manager, names=None):
+        """缺指纹的地图：每张图一次性明确提示“无法自动切换”。
+
+        旧实现只在启动时打一条汇总 WARNING，运行中识图失败又只有通用原因，
+        真机上很难对上“到底哪张图没采指纹”。这里按地图名去重，只提示一次。
+        """
+        targets = list(names if names is not None
+                       else manager.missing_fingerprints())
+        warned = getattr(self, "_missing_fp_warned", None)
+        if warned is None:
+            warned = set()
+            self._missing_fp_warned = warned
+        fresh = [name for name in targets if name not in warned]
+        if not fresh:
+            return []
+        warned.update(fresh)
+        for name in fresh:
+            logger.warning("🛰️ 该图缺指纹，无法自动切换：%s（采集："
+                           "python -m tools.collect_map_fingerprint --name %s）",
+                           name, name)
+        return fresh
+
     def _auto_recognize_map(self, wall, img):
         """识别当前帧属于哪张图；命中才 load(name) 热切，未命中只告警。"""
         if (wall - float(getattr(self, "_last_map_switch_at",
@@ -1091,6 +1164,9 @@ class AutoMapleStory:
                            result.reason or "无指纹库",
                            result.candidate_text(3) or "[]",
                            manager.current or "none")
+            if not manager.fingerprints:
+                # 一台机器上一张指纹都没采：直接点名缺指纹的图，别只给通用原因
+                self._warn_missing_fingerprints(manager)
             return False
         if result.name == manager.current:
             self._map_switch_note = f"仍是 {result.name}"
@@ -1201,6 +1277,8 @@ class AutoMapleStory:
                         if self.anomaly.paused else "ok"),
             "feet_y": (f"{player.bottom_center[1]:.0f}"
                        if player is not None else "none"),
+            # 玩家 x：同一 y_band 多平台时靠它消歧（diagnose 的 layer_hit 用）
+            "x": (player.center[0] if player is not None else None),
         }
         # 第八阶段：候选地图/分数/当前拓扑来源/是否在过图判定中
         recognition = getattr(self, "map_recognition", None) or MapRecognition()
@@ -1532,7 +1610,7 @@ class AutoMapleStory:
                             logger.info("✅ 已回到游戏画面：复位检测基准，恢复挂机")
                             self.anomaly.reset_baselines(wall)
                             # 重新登录后地图可能已经变了：清路径与瞬态，重新规划
-                            self.fsm.reset_after_map_change(wall)
+                            self._reset_after_map_change(wall)
                             self._pause_keys_released = False
                             self._last_fsm_state = ""
                     self.hp_percent, self.mp_percent = self.ui_detector.detect_both(img)
@@ -1619,7 +1697,7 @@ class AutoMapleStory:
                             logger.info("🚪 换线/回城完成：重置拓扑/寻路并恢复巡逻")
                             self._crowd_escalated = False
                             self.crowd_guard.escalated = False
-                            self.fsm.reset_after_map_change(wall)
+                            self._reset_after_map_change(wall)
                             self.anomaly.reset_baselines(wall)
                         elif status in ("timeout", "aborted"):
                             logger.error("🚪 换线/回城失败: %s"
@@ -1639,16 +1717,23 @@ class AutoMapleStory:
                         allow_switch = not (self.anomaly.paused
                                             or self.crowd_guard.pause_requested)
                         mm_valid = bool(self.minimap_state.get("valid"))
-                        action = self.fsm.update(
-                            player, self.monster_targets, dets.ladders,
-                            now=wall, frame_width=dets.width,
-                            allow_switch=allow_switch,
-                            layer_band=self.layer_band,
-                            layer_source=self.layer_band_source,
-                            minimap_point=(self.minimap_state.get("point")
-                                           if mm_valid else None),
-                            minimap_valid=mm_valid,
-                            stuck_enabled=allow_switch)
+                        if self.layer_band is None \
+                                and self.layer_band_source == "minimap":
+                            # 强制只用小地图但本帧不可信：按接口约定不静默回退
+                            # 屏幕带号（那样会用错层继续走位），抬键暂停并告警。
+                            action = self._minimap_required_step(wall)
+                        else:
+                            self._minimap_gap_released = False
+                            action = self.fsm.update(
+                                player, self.monster_targets, dets.ladders,
+                                now=wall, frame_width=dets.width,
+                                allow_switch=allow_switch,
+                                layer_band=self.layer_band,
+                                layer_source=self.layer_band_source,
+                                minimap_point=(self.minimap_state.get("point")
+                                               if mm_valid else None),
+                                minimap_valid=mm_valid,
+                                stuck_enabled=allow_switch)
                     self._sync_target_view()
                     self._log_fsm_transitions()
                     target, dist = self.target_detection, self.target_dist

@@ -108,6 +108,26 @@ def _map_switch_line(map_switch):
                 text, info.get("reason", "") or "none"))
 
 
+def _layer_hit(topology, layer_band, feet_y, x):
+    """layer key 命中的平台 id；没拓扑/没命中返回 "none"。
+
+    单独打印是为了让“y_band 填错”一眼可见：band 有值但 hit=none 说明运行时
+    layer key 与拓扑节点对不上，此时防掉台/换台都不会真正生效。
+    """
+    if topology is None or not getattr(topology, "active", False):
+        return "none"
+    try:
+        fy = None if feet_y in (None, "", "none") else float(feet_y)
+    except (TypeError, ValueError):
+        fy = None
+    try:
+        px = None if x is None else float(x)
+    except (TypeError, ValueError):
+        px = None
+    node = topology.node_for(layer_band, fy, x=px)
+    return "none" if node is None else str(node.platform_id)
+
+
 def build_diagnose_lines(layer_source="screen", layer_band=None, minimap=None,
                          ladders=(), topology=None, topology_name="",
                          override=None, record=None, extra=None,
@@ -115,9 +135,12 @@ def build_diagnose_lines(layer_source="screen", layer_band=None, minimap=None,
     """拼诊断日志；所有参数都可缺失，函数本身不抛异常。"""
     extra = extra or {}
     lines = []
-    lines.append("[诊断] layer source=%s band=%s | minimap %s | "
+    lines.append("[诊断] layer source=%s band=%s layer_hit=%s | minimap %s | "
                  "feet_y=%s" % (
-                     layer_source, layer_band, _minimap_state(minimap),
+                     layer_source, layer_band,
+                     _layer_hit(topology, layer_band, extra.get("feet_y"),
+                                extra.get("x")),
+                     _minimap_state(minimap),
                      extra.get("feet_y", "none")))
 
     total, matched, xs = _ladder_match(ladders, topology)
