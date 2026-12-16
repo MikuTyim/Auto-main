@@ -10,6 +10,7 @@
 | 基线 | `7d4428b`（`docs: 补齐推送对账哈希与文件数`） |
 | 应用结果 | `git apply --3way` 13 个文件全部干净应用，无冲突、无 fuzz |
 | 复审前远端 | `git fetch` + `ls-remote origin main` 均为 `7d4428b…`；PR #37 为 OPEN / CONFLICTING 未合并，**远端未被推进**，基线有效 |
+| 推送时远端 | 复审期间远端前进了 9 个提交到 `3474726`（PR #38–#41）：补丁本体 13 个文件的改动**已被同样内容合入**，因此本次推送只是 `3474726..6aa6f9b` 的 5 文件增量（4 处文案修正 + 本文档），无重复引入、无 force |
 | 复审约束 | 保留 upstream 功能、不删测试、不放宽阈值 |
 
 复审结论：**通过**。仅修正 3 处误导性提示/注释（不改行为、不改阈值、不删断言），四条自检全部复现产出方数字。
@@ -163,6 +164,8 @@ python -m tools.verify_webui_panel    → 通过 39，失败 0（7.5s）
 
 ## 7. 提交与推送
 
-- 代码：13 个文件（`src/` 7 + `tools/` 4 + `webui/` 2）+ 本文档，单次提交。
-- 推送：`git -c credential.helper='!gh auth git-credential' push origin main`（未使用 force）。
-- 对账：`git ls-remote origin main` 与本地 `HEAD` 一致（哈希见提交记录）。
+- 补丁本体（13 文件）已在复审期间由 PR #38–#41 合入 `main`（基线 `7d4428b` → `3474726`），内容与本补丁逐字节一致，无需重复引入。
+- 本次提交只含复审增量：`src/combat_fsm.py`、`src/config.py`、`src/detector.py`、`src/preflight.py` 的 4 处文案修正（17 行）+ 本文档。
+- 推送：`git -c credential.helper='!gh auth git-credential' push origin HEAD:main` → `3474726..6aa6f9b`（fast-forward，未使用 force）。
+- 对账：`git ls-remote origin main` = `6aa6f9b4bc66ea055f366b887091edff1303df6a`，与本地 `HEAD` 一致。
+- 注：本地 `main` 指针仍停在旧基线，推送用的是 `HEAD:main`；如后续基于本地 `main` 操作，先 `git rebase origin/main`。
