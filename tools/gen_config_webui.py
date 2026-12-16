@@ -747,6 +747,19 @@ FIELDS.update({
         min=0, max=128, step=1),
     "PLATFORM_LAYER_SOURCE": S("层基准来源", "auto=小地图可用就用、无效回退屏幕；screen=强制屏幕 Y；minimap=优先小地图。",
                                control="select", options=["auto", "screen", "minimap"]),
+    # 状态估计消费点（第一步）：默认全关，关闭时 band() 仍走 LayerResolver。
+    "POSE_ESTIMATOR_ENABLED": F(
+        "姿态估计器", "打开后用 PoseEstimator（Kalman + 短按冲量 + 吸附）替代 LayerResolver 算层基准。",
+        risk={"level": "high", "text": "默认关闭；未真机核对前打开可能翻错层，导致走位/换台用错平台。"}),
+    "POSE_SNAP_ENABLED": F(
+        "拓扑吸附", "允许按拓扑平台/绳梯对估计位置做吸附；仅在姿态估计器打开时生效。",
+        risk={"level": "medium", "text": "吸附层错会把角色判到相邻平台。"}),
+    "POSE_IMPULSE_ENABLED": F(
+        "短按冲量", "把方向短按的冲量并入速度估计；仅在姿态估计器打开时生效。",
+        risk={"level": "low", "text": "只影响本帧速度估计，不直接改按键。"}),
+    "POSE_VISION_ENABLED": F(
+        "视觉弱观测", "接入 YOLO 相机位移弱观测（位置权重恒为 0，仅写诊断量）。",
+        risk={"level": "low", "text": "默认关闭；只影响诊断，不改变走位。"}),
 
     # 打不动拉黑（第三阶段）
     "TARGET_NO_DAMAGE_SEC": S("无掉血判定时长", "持续锁定超过该时长才检查是否掉血。",
@@ -806,6 +819,16 @@ FIELDS.update({
     "NAV_STATE_RELOAD_SEC": F(
         "导航状态热重载间隔", "规划时最多每该秒数检查一次 nav_state.json 是否变化；0=每次规划都检查。",
         min=0, max=60, step=0.5, unit="秒"),
+    "NAV_STEP_EXECUTOR_ENABLED": F(
+        "步骤执行器", "打开后换台步骤改走 motion_control + step_executor（非阻塞状态机 + 回执）；"
+        "关闭走原路径，两者同输入下结果一致。",
+        risk={"level": "medium", "text": "新路径默认关闭；切换前请先用自检确认 A/B 等价。"}),
+    "NAV_CORRIDOR_ENABLED": F(
+        "走廊修正与恢复", "走向连接点时检测横向偏移并纠正，长时间无位移则小跳脱困；仅新执行器路径生效。",
+        risk={"level": "low", "text": "默认关闭；关闭时不额外按键，与改造前行为一致。"}),
+    "NAV_CORRIDOR_MARGIN_PX": F(
+        "走廊放宽", "走廊以路径起点与连接点为准向左右各放宽该像素；超出视为偏移。",
+        min=0, max=400, step=5, unit="px"),
     "MAP_TOPOLOGY_REF_SIZE": F(
         "拓扑参考分辨率", "拓扑 JSON 的坐标参考（窗口客户区宽, 高）；"
         "y_band 与 edge.x 的校验都按它，窗口不是 1366×768 时必须同步改。",
