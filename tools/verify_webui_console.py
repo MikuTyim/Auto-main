@@ -7,9 +7,12 @@
   · 读端容错：文件缺失 / 空文件 / 半截 JSON / 非对象都返回原因，不抛异常；
   · 数据优先级：CombatFSM.snapshot_state() 优先，未合入时 getattr 兜底；
   · 命令：白名单/参数校验、原子写、seq 幂等、过期丢弃、stop 未接线要报错；
+  · 航点：[x, band] 与旧整数写法、范围/数量上限、apply_command 接线；
   · HTTP：/api/telemetry（200 原样 / 503 空壳）、/api/command、
-    /api/topology（as_dict 含 executable）、/api/nav_state；
-  · 页面：console.html 含 250ms 轮询与 4Hz 提示；GET / 返回控制台。
+    /api/topology（as_dict 含 executable）、/api/nav_state、/api/maps；
+  · 页面：console.html 含 250ms 轮询与 4Hz 提示；右侧编辑面板（切图下拉、
+    OCR 灰显、航点增删改/保存、惩罚表/清空、禁用边开关与不可执行灰显）；
+    顶部待命只显示不发命令；GET / 返回控制台。
 
 跑法：python -m tools.verify_webui_console
 最后一行固定包含「通过 N，失败 N（共 N 项检查）」。
@@ -66,7 +69,7 @@ class FakeFSM:
         self.state = state
         self._path = [{"action": "ladder", "to": 2}]
         self._path_goal = 2
-        self.path_index = 0
+        self._path_done = 2
         self.suspended = []
         self.resumed = []
         self.topology = make_topology()
@@ -193,6 +196,12 @@ def test_build_payload():
           payload["state"])
     check("FSM 路径 steps 从 _path 兜底", payload["path"]["steps"] == 1)
     check("FSM 路径 goal", payload["path"]["goal"] == 2)
+    check("FSM 路径 index 从 _path_done 兜底", payload["path"]["index"] == 2,
+          payload["path"])
+    fake = FakeFSM()
+    fake.path_index = 99          # 旧字段必须完全不再被读取
+    check("path_view 不读已不存在的 path_index",
+          tm.path_view(fake)["index"] == 2, tm.path_view(fake))
     check("惩罚从拓扑读取", payload["edge_state"]["penalties"][0]["count"] == 3,
           payload["edge_state"])
     check("禁用边从拓扑读取", "drop:2>3" in payload["edge_state"]["disabled"])
@@ -297,6 +306,124 @@ def test_commands():
     check("更高 seq 重新生效", (poller.poll(2000.0) or {}).get("seq") == 4)
 
 
+# ───────────────────────── 4b. 航点格式与边界 ─────────────────────────
+def test_waypoints():
+    print("\n【4b】set_route 航点格式（[x, band] / 旧整数）与边界")
+    cmd = uc.normalize_command({
+        "seq": 1, "cmd": "set_route",
+        "args": {"enabled": True,
+                 "waypoints": [[100, 1004], [200, None], 300]}})
+    check("[x, band] 与旧整数写法都归一化",
+          cmd["args"]["waypoints"] == [[100.0, 1004], [200.0, None],
+                                       [300.0, None]], cmd["args"])
+    check("enabled 原样保留", cmd["args"]["enabled"] is True)
+    single = uc.normalize_command({"seq": 2, "cmd": "set_route",
+                                   "args": {"waypoints": [[50]]}})
+    check("[x] 单元素按不限层", single["args"]["waypoints"] == [[50.0, None]],
+          single["args"])
+    coerce = uc.normalize_command({"seq": 3, "cmd": "set_route",
+                                   "args": {"waypoints": [[100.5, "7"]]}})
+    check("x 收小数、band 收数字字符串",
+          coerce["args"]["waypoints"] == [[100.5, 7]], coerce["args"])
+    check("缺省 enabled=True", coerce["args"]["enabled"] is True)
+    neg = uc.normalize_command({"seq": 4, "cmd": "set_route",
+                                "args": {"waypoints": [], "index": -3}})
+    check("index 负数归零", neg["args"]["index"] == 0, neg["args"])
+
+    bad = [
+        ({"waypoints": [[-1, None]]}, "x 为负"),
+        ({"waypoints": [[100000, None]]}, "x 超上限"),
+        ({"waypoints": [[10, -1]]}, "band 为负"),
+        ({"waypoints": [[10, 100001]]}, "band 超上限"),
+        ({"waypoints": [[10, 1.5]]}, "band 非整数"),
+        ({"waypoints": [[10, True]]}, "band 是布尔"),
+        ({"waypoints": [[True, None]]}, "x 是布尔"),
+        ({"waypoints": [["abc", None]]}, "x 非数字"),
+        ({"waypoints": [[1, 2, 3]]}, "三元素"),
+        ({"waypoints": [[]]}, "空数组元素"),
+        ({"waypoints": [[1, None]] * (uc.ROUTE_MAX_WAYPOINTS + 1)}, "数量超上限"),
+    ]
+    for args, label in bad:
+        try:
+            uc.normalize_command({"seq": 5, "cmd": "set_route", "args": args})
+            check(f"航点{label}被拒", False, "未抛 ValueError")
+        except ValueError:
+            check(f"航点{label}被拒", True)
+
+    limit = uc.normalize_command({
+        "seq": 6, "cmd": "set_route",
+        "args": {"waypoints": [[1, None]] * uc.ROUTE_MAX_WAYPOINTS}})
+    check("恰好上限数量可用",
+          len(limit["args"]["waypoints"]) == uc.ROUTE_MAX_WAYPOINTS)
+
+
+def test_route_wiring():
+    print("\n【4c】set_route 接线：FSM 只有 apply_command 入口")
+    from src.combat_fsm import CombatFSM
+    check("CombatFSM 没有 set_route 方法（只能走 apply_command）",
+          not hasattr(CombatFSM, "set_route"))
+    check("CombatFSM 有 apply_command", callable(
+        getattr(CombatFSM, "apply_command", None)))
+
+    class ApplyOnlyFSM:
+        def __init__(self):
+            self.calls = []
+
+        def apply_command(self, cmd, args):
+            self.calls.append((cmd, args))
+            return {"ok": True, "error": None}
+
+    fsm = ApplyOnlyFSM()
+    check("apply_route 回退 apply_command",
+          uc.apply_route(fsm, [[150, None]], index=0, enabled=False)
+          == (True, None)
+          and fsm.calls == [("set_route",
+                             {"waypoints": [[150, None]], "enabled": False})],
+          fsm.calls)
+
+    class FailingFSM:
+        def apply_command(self, _cmd, _args):
+            return {"ok": False, "error": "航点只在内存生效"}
+
+    check("apply_route 透传失败原因",
+          uc.apply_route(FailingFSM(), [[1, None]])[0] is False
+          and "内存生效" in uc.apply_route(FailingFSM(), [[1, None]])[1])
+
+    class SetterFSM:
+        def __init__(self):
+            self.got = None
+
+        def set_route(self, waypoints, index=0, enabled=True):
+            self.got = (waypoints, index, enabled)
+
+        def apply_command(self, *_a, **_k):
+            raise AssertionError("有 set_route 时不该走 apply_command")
+
+    setter_fsm = SetterFSM()
+    check("有 set_route 时优先直调",
+          uc.apply_route(setter_fsm, [[1, 2]], index=3, enabled=True)
+          == (True, None) and setter_fsm.got == ([[1, 2]], 3, True),
+          setter_fsm.got)
+    check("两个入口都没有时返回 (None, None)",
+          uc.apply_route(uc.CommandRouter(fsm=FakeFSM()).fsm, []) == (None, None))
+
+    router = uc.CommandRouter(fsm=ApplyOnlyFSM())
+    ack = router.apply({"seq": 30, "ts": time.time(), "cmd": "set_route",
+                        "args": {"waypoints": [[10, None]]}})
+    check("路由缺省路径也回退 apply_command",
+          ack["ok"] is True and router.fsm.calls, ack)
+
+    # main.py 依赖 cv2/win32，Linux 沙箱无法 import；改读源码确认接线已换到
+    # apply_route（分发逻辑在同包的 ui_command 里，可直接单测）。
+    source = (ROOT / "src" / "main.py").read_text(encoding="utf-8")
+    start = source.index("def _ui_set_route")
+    body = source[start:source.index("def _poll_ui_command", start)]
+    check("main._ui_set_route 调用 apply_route",
+          "apply_route(self.fsm" in body, body[:200])
+    check("main._ui_set_route 把 FSM 的 ok/error 带回 ack",
+          "ok, error = apply_route" in body and "return ok, error" in body)
+
+
 def test_router():
     print("\n【5】命令路由与 ack")
     fsm = FakeFSM()
@@ -387,6 +514,21 @@ def test_http():
         "maps": {"demo": {"disabled_edges": [
             {"action": "ladder", "from": 1, "to": 2}]}},
     }), encoding="utf-8")
+    # /api/maps 的样本：一张带展示名的可用图、一张示例图、一个坏 JSON
+    (topo_dir / "forest.json").write_text(json.dumps({
+        "map_name": "森林",
+        "platforms": [
+            {"platform_id": 1, "y_band": 1001, "x_min": 0, "x_max": 900},
+        ],
+        "edges": [],
+    }), encoding="utf-8")
+    (topo_dir / "sample.json").write_text(json.dumps({
+        "map_name": "示例", "sample": True,
+        "platforms": [
+            {"platform_id": 1, "y_band": 0, "x_min": 0, "x_max": 100},
+        ],
+    }), encoding="utf-8")
+    (topo_dir / "broken.json").write_text('{"platforms": [', encoding="utf-8")
 
     telemetry_path = TMP / "http" / "telemetry.json"
     command_path = TMP / "http" / "ui_command.json"
@@ -484,6 +626,23 @@ def test_http():
               body["disabled"])
         check("nav_state 容错无错误", body["errors"] == [], body["errors"])
 
+        status, raw, _ = http_request(port, "GET", "/api/maps")
+        body = json.loads(raw.decode("utf-8"))
+        labels = {item["name"]: item["label"] for item in body.get("maps", [])}
+        check("/api/maps 200", status == 200 and body["ok"] is True, status)
+        check("只回可用地图（排除 sample / 坏 JSON）",
+              sorted(labels) == ["demo", "forest"] and body["count"] == 2,
+              labels)
+        check("展示名取 map_name（缺失时退回索引键）",
+              labels.get("forest") == "森林" and labels.get("demo") == "demo",
+              labels)
+        check("不可用拓扑写进 errors",
+              any("sample" in e for e in body["errors"])
+              and any("读取失败" in e for e in body["errors"]),
+              body["errors"])
+        check("dir 指向拓扑目录",
+              str(body["dir"]).endswith("topologies"), body["dir"])
+
         status, raw, _ = http_request(port, "GET", "/")
         text = raw.decode("utf-8", errors="replace")
         check("GET / 是控制台", status == 200 and "AUTO-MAIN 控制台" in text,
@@ -492,6 +651,36 @@ def test_http():
         check("页面含四态按钮", all(x in text for x in
                                    ("恢复运行", "待命", "暂停", "急停")))
         check("页面引用 SVG 拓扑画布", 'id="topoSvg"' in text)
+        check("待命按钮置灰并注明自动进入",
+              'id="standbyBtn" disabled' in text
+              and "无目标时系统自动进入待命" in text)
+        check("待命不再重复发 pause", text.count('data-cmd="pause"') == 1,
+              text.count('data-cmd="pause"'))
+        check("切图下拉读 /api/maps",
+              'id="mapSelect"' in text and '"/api/maps"' in text
+              and 'switch_map", {name' in text)
+        check("跟随 OCR 灰显并标注未实现",
+              "未实现" in text and 'id="ocrFollow" disabled' in text
+              and "disabledPanel" in text)
+        check("航点编辑：增删改 + 保存走命令文件",
+              all(x in text for x in ('id="wpAdd"', 'id="wpList"',
+                                      'id="routeSave"', "collectWaypoints",
+                                      'sendCommand("set_route"')))
+        check("航点显示当前 index", 'id="routeIndex"' in text)
+        check("惩罚表显示四元组并支持清空",
+              'id="penaltyList"' in text and "walk_x" in text
+              and 'sendCommand("clear_penalties"' in text)
+        check("禁用边按拓扑边列表渲染",
+              'id="disabledList"' in text and "renderEdgeToggles" in text
+              and "topology.edges" in text)
+        check("禁用边开关发 set_disabled",
+              'sendCommand("set_disabled"' in text)
+        check("不可执行边开关禁用且灰显",
+              "box.disabled = !executable" in text and "不可执行" in text)
+        check("命令 seq 单调（避免同毫秒撞号丢命令）",
+              "lastSeq + 1" in text)
+        check("航点脏标记防止刷新覆盖编辑",
+              "routeDirty" in text and "maybeLoadRoute" in text)
         status, raw, _ = http_request(port, "GET", "/config")
         text = raw.decode("utf-8", errors="replace")
         check("GET /config 仍是配置面板", status == 200 and "AUTO-MAIN" in text,
@@ -512,6 +701,8 @@ def main():
     test_build_payload()
     test_atomic_and_read()
     test_commands()
+    test_waypoints()
+    test_route_wiring()
     test_router()
     test_http()
     print("-" * 62)

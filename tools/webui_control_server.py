@@ -16,6 +16,7 @@
     POST /api/command           原子写 logs/ui_command.json，主循环 ≤5Hz 轮询
     GET  /api/topology?name=    返回 MapTopology.as_dict()（含 executable 标记）
     GET  /api/nav_state         返回当前地图的 nav_state.json sidecar 快照
+    GET  /api/maps              返回拓扑目录里可用地图（索引键 + 展示名）
 
 页面每 250ms（4Hz）轮询 /api/telemetry；命令结果由主循环写回 telemetry 的
 cmd_ack，页面无需长连接。
@@ -323,6 +324,36 @@ def _rel(path):
         return str(Path(path).resolve().relative_to(ROOT))
     except (OSError, ValueError):
         return str(path)
+
+
+def usable_maps(directory=None):
+    """拓扑目录里真正能用于挂机的地图：索引键 + JSON 里的展示名。
+
+    「可用」与 TopologyManager.load() 同一口径：没有 platforms（别的项目的
+    JSON）、sample=true（坐标是编的示例）都不算；但这里只读文件、不改动
+    管理器的 current/errors，免得刷新一下下拉框就把正在跑的地图状态搅乱。
+    展示名取 map_name，缺失时退回索引键，页面显示的是玩家认得的名字。
+    """
+    manager = _topology_manager(directory)
+    maps, errors = [], []
+    for name in manager.names:
+        path = manager.index.get(name) or ""
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            errors.append(f"{name}: 读取失败（{exc}）")
+            continue
+        if not isinstance(data, dict) or not data.get("platforms"):
+            errors.append(f"{name}: 没有 platforms 字段")
+            continue
+        if data.get("sample"):
+            errors.append(f"{name}: 示例拓扑（sample=true），不可挂机")
+            continue
+        label = str(data.get("map_name") or "").strip() or name
+        maps.append({"name": name, "label": label, "path": _rel(path)})
+    return {"ok": True, "dir": _rel(manager.directory),
+            "count": len(maps), "maps": maps, "errors": errors}
 
 
 def telemetry_map_name(path=TELEMETRY_PATH):
@@ -842,6 +873,10 @@ class ControlHandler(BaseHTTPRequestHandler):
                 return
             if path == "/api/topology":
                 self._serve_topology()
+                return
+            if path == "/api/maps":
+                # 手动切图下拉：只回可用地图，展示名用 JSON 里的 map_name。
+                self._send_json(200, usable_maps(self.server.topology_dir))
                 return
             if path == "/api/nav_state":
                 name = (parse_qs(urlparse(self.path).query).get("name")
