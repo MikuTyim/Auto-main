@@ -1,0 +1,1676 @@
+From 5628fe35fc861acc4df6c5292e55c9caf7f24db2 Mon Sep 17 00:00:00 2001
+From: xunjing-agent <xunjing-agent@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 10:54:21 +0800
+Subject: [PATCH] =?UTF-8?q?feat(combat):=20=E6=8C=82=E6=9C=BA=E6=A0=B8?=
+ =?UTF-8?q?=E5=BF=83=E7=AC=AC=E4=B8=80=E9=98=B6=E6=AE=B5=20=E7=BE=A4?=
+ =?UTF-8?q?=E6=94=BB/Buff/=E6=8B=BE=E5=8F=96/=E6=8B=9F=E4=BA=BA=E5=8C=96?=
+ =?UTF-8?q?=E6=8A=96=E5=8A=A8/=E6=97=A0=E6=80=AA=E5=B7=A1=E9=80=BB/?=
+ =?UTF-8?q?=E6=8B=89=E9=BB=91=E8=84=B1=E5=9B=B0/=E5=AE=89=E5=85=A8?=
+ =?UTF-8?q?=E4=B8=8B=E8=B7=B3?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- config: 新增群攻阈值与半径、Buff 列表、拾取节奏、抖动范围、巡逻与梯子、拉黑超时、下跳时序配置
+- detector: Ladder 单独输出到 frame.ladders，不污染 players/monsters；类别解析抽成 resolve_class_ids 便于离线自检
+- controller: 按键改为按下+tick松开的非阻塞保持（带抖动）；攻击/跳跃冷却加抖动；群攻选键；Buff/拾取/抓梯键；安全下跳时序与超时退避
+- combat_fsm: 新增战斗/巡逻状态机（周边怪数、Buff 冷却、拾取间隙、1.5s 无怪巡逻、梯子尝试、同目标超时/卡死拉黑与过期、下跳）
+- main: 接入 CombatFSM，每帧 tick 收尾按键，绘制 Ladder 与状态 HUD
+- verify: 原 15 项断言全保留，新增群攻/Buff/拾取/抖动/巡逻/Ladder/拉黑/下跳覆盖（共 77 项全通过）
+---
+ src/combat_fsm.py          | 436 +++++++++++++++++++++++++++++++++++
+ src/config.py              |  57 +++++
+ src/controller.py          | 238 ++++++++++++++++---
+ src/detector.py            |  57 +++--
+ src/main.py                |  74 +++---
+ tools/verify_yolo_logic.py | 454 ++++++++++++++++++++++++++++++++++++-
+ 6 files changed, 1225 insertions(+), 91 deletions(-)
+ create mode 100644 src/combat_fsm.py
+
+diff --git a/src/combat_fsm.py b/src/combat_fsm.py
+new file mode 100644
+index 0000000..9e40416
+--- /dev/null
++++ b/src/combat_fsm.py
+@@ -0,0 +1,436 @@
++"""
++战斗/巡逻状态机（挂机核心第一阶段，不接小地图/拓扑）。
++
++职责边界：
++  · 只做“看检测结果 → 决定按键”的决策，不截图、不推理、不阻塞睡眠；
++  · 玩家由 main 的 _update_player/select_player 负责，这里只消费 monsters/ladders；
++  · 所有按键都走 GameController，冷却/抖动/保持时长也由控制器统一实现；
++  · 所有时限都吃外部传入的 now（默认 time.time），方便离线自检用假时钟测边界。
++
++本模块解决的问题：
++  · 视野内长时间无怪时左右巡逻，并按概率尝试爬梯换层（Ladder 由 detector 单独暴露）；
++  · 同一只怪打太久 / 想走却走不动 → 临时拉黑该坐标 + 跳跃脱困，黑名单到期自动恢复；
++  · ALLOW_BELOW_LAYER_TARGET=True 时，对下方目标走“按住下 + 点跳”的安全下跳时序；
++  · Buff 按各自冷却补放、拾取只在无目标或攻击间隙触发、群攻阈值按周边半径统计。
++"""
++
++from __future__ import annotations
++
++import math
++import random
++import time
++from dataclasses import dataclass
++
++from . import config as cfg
++from .utils import select_nearest_monster
++
++
++def _center(obj):
++    if obj is None:
++        return None
++    if hasattr(obj, "center"):
++        return obj.center
++    try:
++        return (float(obj[0]), float(obj[1]))
++    except Exception:                                            # noqa: BLE001
++        return None
++
++
++def _feet(obj):
++    if obj is None:
++        return None
++    if hasattr(obj, "bottom_center"):
++        return obj.bottom_center
++    return _center(obj)
++
++
++def _dist(a, b):
++    if a is None or b is None:
++        return float("inf")
++    return math.hypot(a[0] - b[0], a[1] - b[1])
++
++
++@dataclass
++class BlackEntry:
++    """黑名单条目：记住被拉黑时的坐标，到期自动失效。"""
++    x: float
++    y: float
++    expire_at: float
++    name: str = ""
++
++
++class TargetBlacklist:
++    """临时目标黑名单（带过期时间，绝不永久拉黑）。"""
++
++    def __init__(self, ttl=None, radius=None):
++        self.ttl = float(cfg.TARGET_BLACKLIST_SEC if ttl is None else ttl)
++        self.radius = float(cfg.TARGET_BLACKLIST_RADIUS
++                            if radius is None else radius)
++        self.entries = []
++
++    def purge(self, now):
++        self.entries = [e for e in self.entries if e.expire_at > now]
++        return len(self.entries)
++
++    def add(self, target, now):
++        """按检测框中心拉黑；同一位置重复拉黑只保留最晚到期的那条。"""
++        c = _center(target)
++        if c is None:
++            return None
++        self.purge(now)
++        for e in self.entries:
++            if _dist((e.x, e.y), c) <= self.radius:
++                e.expire_at = max(e.expire_at, now + self.ttl)
++                return e
++        entry = BlackEntry(c[0], c[1], now + self.ttl,
++                           str(getattr(target, "name", "")))
++        self.entries.append(entry)
++        return entry
++
++    def blocked(self, target, now):
++        """目标是否落在某个未过期黑名单条目附近。"""
++        self.purge(now)
++        c = _center(target)
++        if c is None:
++            return False
++        return any(_dist((e.x, e.y), c) <= self.radius for e in self.entries)
++
++    def __len__(self):
++        return len(self.entries)
++
++
++class BuffScheduler:
++    """Buff 冷却表：每个键独立冷却，同一 Buff 在冷却内不会被重复按。"""
++
++    def __init__(self, specs=None):
++        specs = cfg.BUFF_SKILLS if specs is None else specs
++        self.specs = []
++        seen = set()
++        for item in specs or ():
++            try:
++                key = str(item.get("key") or "").strip()
++                cooldown = max(0.0, float(item.get("cooldown", 0.0)))
++            except Exception:                                    # noqa: BLE001
++                continue
++            if not key or key in seen:
++                continue          # 重复键只保留第一条，避免同一 Buff 连按两次
++            seen.add(key)
++            self.specs.append((key, cooldown))
++        self._last = {}
++
++    def due(self, now):
++        return [key for key, cooldown in self.specs
++                if (now - self._last.get(key, float("-inf"))) >= cooldown]
++
++    def mark(self, key, now):
++        self._last[key] = float(now)
++
++    def remaining(self, key, now):
++        for k, cooldown in self.specs:
++            if k == key:
++                last = self._last.get(k)
++                if last is None:
++                    return 0.0
++                return max(0.0, cooldown - (now - last))
++        return 0.0
++
++
++class CombatFSM:
++    """战斗/巡逻闭环。update() 每帧调用一次，返回给 UI 显示的动作文本。"""
++
++    def __init__(self, controller, clock=None, rng=None):
++        self.controller = controller
++        self.clock = clock or time.time
++        if clock is not None:
++            # 状态机与控制器必须用同一个时钟，否则冷却判断会错位
++            controller.clock = clock
++        self.rng = rng or random.Random()
++        self.blacklist = TargetBlacklist()
++        self.buffs = BuffScheduler()
++
++        self.state = "idle"           # idle/patrol/combat/escape/downjump/no_player
++        self.target = None
++        self.target_dist = None
++        self.nearby_count = 0
++        self.last_action = "等待中"
++
++        self._idle_since = None       # 视野内开始无怪的时刻
++        self._patrol_dir = None
++        self._patrol_until = 0.0
++        self._ladder_target = None
++        self._ladder_until = 0.0
++        self._ladder_retry_at = 0.0
++
++        self._lock_target = None      # 当前锁定目标的坐标参照
++        self._lock_since = 0.0
++        self._stuck_pos = None
++        self._stuck_since = 0.0
++
++        self._last_pickup = float("-inf")
++
++    # ── 对外主入口 ──────────────────────────────────────────────────
++    def update(self, player, monsters, ladders=(), now=None, frame_width=0):
++        now = self.clock() if now is None else float(now)
++        monsters = list(monsters or ())
++        ladders = list(ladders or ())
++        self.blacklist.purge(now)
++        self.nearby_count = self._count_nearby(player, monsters)
++
++        # 下跳时序不依赖是否还有目标：只要还在进行就先按时间推进，
++        # 否则目标一消失，“下”键就会一直按着不放。
++        if self.controller.down_jump_active():
++            self.controller.update_down_jump(now)
++
++        buff_text = self._cast_due_buffs(now)
++
++        if player is None:
++            self.controller.set_direction(None)
++            self._reset_lock()
++            self._reset_patrol()
++            self._idle_since = None
++            self.state = "no_player"
++            self.target = None
++            self.target_dist = None
++            return self._say("未检测到玩家（已释放方向键）")
++
++        target, dist = self._select_target(player, monsters, now)
++        self.target = target
++        self.target_dist = dist
++
++        if target is None:
++            self._reset_lock()
++            if self.controller.down_jump_active():
++                # 下跳还没收尾：站着等时序走完，别边走边下跳
++                self.controller.set_direction(None)
++                self.state = "downjump"
++                return self._say("安全下跳收尾中（无目标）")
++            action = self._patrol(now, player, ladders, frame_width)
++            attacked = False
++        else:
++            self._idle_since = None
++            self._patrol_dir = None
++            self._ladder_target = None
++            prev_attack = self.controller.last_attack_time
++            action = self._combat(now, player, target, dist)
++            attacked = self.controller.last_attack_time != prev_attack
++
++        action = self._maybe_pickup(now, target, attacked, action)
++        if buff_text:
++            action = f"{action} | {buff_text}"
++        return self._say(action)
++
++    # ── 目标选择 ────────────────────────────────────────────────────
++    def _select_target(self, player, monsters, now):
++        pool = [m for m in monsters if not self.blacklist.blocked(m, now)]
++        target, dist = select_nearest_monster(pool, player, self.target)
++        if target is None and cfg.ALLOW_BELOW_LAYER_TARGET:
++            target, dist = self._pick_below(player, pool)
++        return target, dist
++
++    def _pick_below(self, player, monsters):
++        """ALLOW_BELOW_LAYER_TARGET=True 时补选“下方的怪”。
++
++        utils.target_score 在导入时就绑定了常量，这里单独挑，避免为改配置
++        去重写已经稳定的目标选择逻辑。
++        """
++        pf = _feet(player)
++        if pf is None:
++            return None, None
++        best, best_score = None, float("inf")
++        for m in monsters:
++            mf = _feet(m)
++            if mf is None:
++                continue
++            dy = mf[1] - pf[1]
++            if dy <= float(cfg.SAME_PLATFORM_THRESHOLD):
++                continue
++            if dy > float(cfg.TARGET_MAX_VERTICAL):
++                continue
++            score = abs(mf[0] - pf[0]) + dy * 1.5
++            if score < best_score:
++                best, best_score = m, score
++        if best is None:
++            return None, None
++        return best, _dist(_center(player), _center(best))
++
++    def _count_nearby(self, player, monsters):
++        """群攻阈值用：只数玩家周边半径内的怪，不用全屏怪数。"""
++        pc = _center(player)
++        if pc is None:
++            return 0
++        radius = float(cfg.GROUP_ATTACK_RADIUS)
++        return sum(1 for m in monsters
++                   if _dist(pc, _center(m)) <= radius)
++
++    # ── 战斗 / 卡死脱困 ─────────────────────────────────────────────
++    def _combat(self, now, player, target, dist):
++        controller = self.controller
++        if self._lock_expired(now, player, target, dist):
++            entry = self.blacklist.add(target, now)
++            controller.set_direction(None)
++            jumped = controller.try_jump(now)
++            self._reset_lock()
++            # 拉黑后别原地发呆：立刻进入无怪巡逻计时
++            self._idle_since = now
++            self.state = "escape"
++            blocked = f"{entry.name}" if entry is not None else "目标"
++            return (f"拉黑 {blocked} 并跳跃脱困"
++                    f"{'' if jumped else '（跳跃冷却中）'}")
++
++        dy = _feet(target)[1] - _feet(player)[1]
++        if (dy > float(cfg.SAME_PLATFORM_THRESHOLD)
++                and dy <= float(cfg.TARGET_MAX_VERTICAL)):
++            if cfg.ALLOW_BELOW_LAYER_TARGET:
++                return self._below_layer_step(now)
++
++        self.state = "combat"
++        return controller.update_combat(
++            player, target, dist, monster_count=self.nearby_count)
++
++    def _below_layer_step(self, now):
++        controller = self.controller
++        if controller.down_jump_active():
++            controller.set_direction(None)
++            self.state = "downjump"
++            return "安全下跳中"
++        if controller.start_down_jump(now):
++            self.state = "downjump"
++            return "安全下跳：按住下 + 点跳"
++        # 冷却/退避中：站着等，绝不连发第二次
++        controller.set_direction(None)
++        self.state = "downjump_wait"
++        return "下跳冷却/退避中，等待"
++
++    def _lock_expired(self, now, player, target, dist):
++        """同一目标锁定过久，或想走却走不动 → 需要拉黑脱困。"""
++        tc = _center(target)
++        lc = _center(self._lock_target)
++        if lc is None or _dist(tc, lc) > float(cfg.TARGET_BLACKLIST_RADIUS):
++            self._lock_target = target
++            self._lock_since = now
++        locked = (now - self._lock_since) >= float(cfg.TARGET_LOCK_TIMEOUT)
++        stuck = self._update_stuck(now, player, dist)
++        return locked or stuck
++
++    def _update_stuck(self, now, player, dist):
++        """只有“想移动（目标在停止半径外）但位移很小”才算卡死。"""
++        if dist is None or dist <= float(cfg.ATTACK_STOP_RADIUS):
++            self._stuck_pos = None
++            return False
++        pc = _center(player)
++        if pc is None:
++            self._stuck_pos = None
++            return False
++        if self._stuck_pos is None or _dist(pc, self._stuck_pos) > float(
++                cfg.TARGET_STUCK_MOVE_PX):
++            self._stuck_pos = pc
++            self._stuck_since = now
++            return False
++        return (now - self._stuck_since) >= float(cfg.TARGET_STUCK_TIMEOUT)
++
++    def _reset_lock(self):
++        self._lock_target = None
++        self._lock_since = 0.0
++        self._stuck_pos = None
++        self._stuck_since = 0.0
++
++    # ── 无怪巡逻 ────────────────────────────────────────────────────
++    def _patrol(self, now, player, ladders, frame_width):
++        controller = self.controller
++        if self._idle_since is None:
++            self._idle_since = now
++        idle = now - self._idle_since
++        if idle < float(cfg.IDLE_PATROL_SEC):
++            controller.set_direction(None)
++            self.state = "idle"
++            return f"待机（视野无怪 {idle:.1f}s）"
++
++        ladder_action = self._ladder_step(now, player, ladders)
++        if ladder_action:
++            return ladder_action
++
++        if self._patrol_dir is None or now >= self._patrol_until:
++            self._patrol_dir = self.rng.choice(("left", "right"))
++            lo, hi = cfg.PATROL_SWITCH_SEC
++            self._patrol_until = now + self.rng.uniform(float(lo), float(hi))
++
++        # 贴边就折返，避免一直往墙里走
++        margin = float(cfg.PATROL_EDGE_MARGIN)
++        px = _center(player)[0]
++        if frame_width and px <= margin:
++            self._patrol_dir = "right"
++        elif frame_width and px >= float(frame_width) - margin:
++            self._patrol_dir = "left"
++
++        controller.set_direction(self._patrol_dir)
++        self.state = "patrol"
++        return f"巡逻（无怪 {idle:.1f}s，向{self._patrol_dir}）"
++
++    def _ladder_step(self, now, player, ladders):
++        """无怪巡逻时按概率尝试爬梯换层；同一时间只追一个梯子。"""
++        controller = self.controller
++
++        # 正在接近某把梯子：继续走，超时才放弃（梯子短暂漏检也仍按记忆位置走）
++        if self._ladder_target is not None:
++            if now > self._ladder_until:
++                self._ladder_target = None
++                return ""
++
++        if self._ladder_target is None:
++            if not ladders or now < self._ladder_retry_at:
++                return ""
++            if self.rng.random() > float(cfg.LADDER_TRY_PROB):
++                return ""
++            px, py = _center(player)
++            self._ladder_target = min(
++                ladders, key=lambda l: _dist(_center(l), (px, py)))
++            self._ladder_until = now + float(cfg.LADDER_APPROACH_TIMEOUT)
++
++        lc = _center(self._ladder_target)
++        px = _center(player)[0]
++        if abs(lc[0] - px) <= float(cfg.LADDER_APPROACH_TOLERANCE):
++            self._ladder_retry_at = now + float(cfg.LADDER_COOLDOWN)
++            self._ladder_target = None
++            controller.press_ladder()
++            return "抓梯尝试换层"
++        self._patrol_dir = "right" if lc[0] > px else "left"
++        self._patrol_until = now + float(cfg.PATROL_SWITCH_SEC[0])
++        controller.set_direction(self._patrol_dir)
++        return f"走向梯子（{abs(lc[0] - px):.0f}px）"
++
++    def _reset_patrol(self):
++        self._patrol_dir = None
++        self._patrol_until = 0.0
++        self._ladder_target = None
++        self._ladder_until = 0.0
++
++    # ── Buff / 拾取 ─────────────────────────────────────────────────
++    def _cast_due_buffs(self, now):
++        if self.controller.down_jump_active():
++            return ""
++        # 每帧最多补一个 Buff：两个技能同一帧按下容易互相顶掉
++        due = self.buffs.due(now)
++        if not due:
++            return ""
++        key = due[0]
++        self.controller.press_buff(key)
++        self.buffs.mark(key, now)
++        return f"Buff {key}"
++
++    def _maybe_pickup(self, now, target, attacked, action):
++        """拾取只在无目标或攻击间隙触发，且不打断刚发出的攻击。"""
++        if attacked or self.controller.down_jump_active():
++            return action
++        if (now - self._last_pickup) < float(cfg.PICKUP_INTERVAL):
++            return action
++        if target is not None and self.controller.attack_ready_in(now) < float(
++                cfg.PICKUP_ATTACK_GAP):
++            return action
++        self.controller.press_pickup()
++        self._last_pickup = now
++        return f"{action} | 拾取"
++
++    # ── 小工具 ──────────────────────────────────────────────────────
++    def _say(self, action):
++        self.last_action = action
++        return action
+diff --git a/src/config.py b/src/config.py
+index 6ea15f4..f1285ca 100644
+--- a/src/config.py
++++ b/src/config.py
+@@ -28,9 +28,12 @@ DEVICE = ""               # ""=自动；"cpu"；"0"=第一张 GPU
+ # 优先按名字识别；模型 names 变了也不怕，只要名字仍叫 Player/怪物名。
+ CLASS_PLAYER_NAME = "Player"
+ CLASS_MONSTER_NAMES = ("Mushroom", "Pig", "Slime", "Snail", "Stump")
++# 梯子单独一类：巡逻时用来尝试换层。它不能被算进 monsters，否则会被当目标攻击。
++CLASS_LADDER_NAME = "Ladder"
+ # 兜底 ID（模型 names 缺失或用户手动指定时使用）
+ CLASS_PLAYER = 4
+ CLASS_MONSTER = [2, 3, 5, 6, 7]
++CLASS_LADDER = 1
+ 
+ # ----- 游戏键位 -----
+ KEY_LEFT = "left"
+@@ -55,6 +58,60 @@ JUMP_DY_THRESHOLD = 55    # 目标**高于自己**超过此值才考虑跳（低
+ JUMP_HORIZONTAL_MAX = 130 # 目标水平距离在此范围内才起跳
+ MOVE_DELAY = 0.2          # 兼容旧代码；新控制器不再阻塞等待
+ 
++# ----- 群攻 / 单攻 -----
++# ⚠️ 占位键：KEY_ATTACK_GROUP 默认 "r"，务必按游戏内实际技能键位修改。
++KEY_ATTACK_GROUP = "r"
++GROUP_ATTACK_MONSTER_COUNT = 3   # 周边怪数 >= 该值用群攻，否则单攻
++GROUP_ATTACK_RADIUS = 220        # “周边”统计半径（像素，按角色中心）——不是全屏怪数
++
++# ----- Buff 技能 -----
++# ⚠️ 占位键：默认 "5"/"6"，请按游戏内 Buff 技能键位修改；cooldown 为冷却秒数。
++# 用列表而不是固定字段，方便以后加第三个/第四个 Buff。
++BUFF_SKILLS = [
++    {"key": "5", "cooldown": 180.0},
++    {"key": "6", "cooldown": 180.0},
++]
++
++# ----- 拾取 -----
++KEY_PICKUP = "z"          # 拾取键（游戏内拾取/捡物键）
++PICKUP_INTERVAL = 1.8     # 两次拾取的最小间隔，避免一路狂按
++PICKUP_ATTACK_GAP = 0.18  # 只在“攻击冷却剩余 >= 该值”的间隙拾取，不打断攻击
++
++# ----- 拟人化（按键保持 / 攻击跳跃冷却抖动）-----
++HUMANIZE_ENABLED = True
++# 按键按下保持时间范围（秒）；非阻塞实现：到点由 controller.tick 松键
++KEY_HOLD_SEC = (0.045, 0.085)
++# 抖动分布："uniform"=均匀；"normal"=正态（截断在 [0, spread]，不会短于基础冷却）
++JITTER_DISTRIBUTION = "uniform"
++ATTACK_COOLDOWN_JITTER = 0.10   # 攻击冷却在 ATTACK_DELAY 之上额外随机 0~该值
++JUMP_COOLDOWN_JITTER = 0.12     # 跳跃冷却在 JUMP_COOLDOWN 之上额外随机 0~该值
++
++# ----- 无怪巡逻 -----
++IDLE_PATROL_SEC = 1.5        # 视野内无目标超过该时间就左右巡逻，不再原地待机
++PATROL_SWITCH_SEC = (1.2, 2.6)  # 单方向巡逻持续时间的随机范围
++PATROL_EDGE_MARGIN = 90      # 距离画面左右边缘小于该像素就折返，避免撞墙
++# ⚠️ 占位键：抓梯用“上”方向键；国服默认就是 ↑，如改键请同步修改。
++KEY_LADDER_GRAB = "up"
++LADDER_TRY_PROB = 0.35       # 每次巡逻决策尝试爬梯的概率（避免每次都钻梯子）
++LADDER_COOLDOWN = 8.0        # 两次抓梯尝试之间的冷却
++LADDER_APPROACH_TOLERANCE = 70   # 离梯子水平距离在此范围内才按抓梯键
++LADDER_APPROACH_TIMEOUT = 3.0    # 走向梯子的最长时间，超时就放弃换层
++
++# ----- 同目标超时 / 卡死脱困 -----
++TARGET_LOCK_TIMEOUT = 8.0    # 锁定同一只怪超过该秒数还没打死 → 临时拉黑
++TARGET_STUCK_TIMEOUT = 2.0   # 想走却走不动超过该秒数 → 判定卡死
++TARGET_STUCK_MOVE_PX = 14    # 玩家位移小于该像素视为“没动”
++TARGET_BLACKLIST_SEC = 12.0  # 拉黑有效期：过期自动恢复，不能永久漏怪
++TARGET_BLACKLIST_RADIUS = 50.0  # 判定“同一只怪”/黑名单命中的像素半径
++
++# ----- 安全下跳（ALLOW_BELOW_LAYER_TARGET=True 时生效）-----
++KEY_DOWN = "down"            # 下方向键
++DOWN_JUMP_HOLD_SEC = 0.12    # 先按住“下”多久再点跳
++DOWN_JUMP_TOTAL_SEC = 0.40   # 整个下跳时序的总时长（下键保持到此时刻）
++DOWN_JUMP_TIMEOUT = 1.2      # 超时保护：超过该时间仍未完成就松键并退避
++DOWN_JUMP_COOLDOWN = 1.5     # 两次下跳之间的冷却
++DOWN_JUMP_BACKOFF = 1.0      # 下跳失败/超时后的额外退避
++
+ # ----- 玩家本体识别/跟踪 -----
+ # 自己的角色在画面中的大致位置（0~1 相对坐标）。用来从多个 Player 中选“我”。
+ PLAYER_ANCHOR_X = 0.50
+diff --git a/src/controller.py b/src/controller.py
+index 78b2a70..7c59aab 100644
+--- a/src/controller.py
++++ b/src/controller.py
+@@ -7,6 +7,13 @@
+   · 攻击、跳跃、补药都有独立冷却；
+   · 目标在可跳高差内时自动起跳接近；
+   · 退出/异常统一释放所有按键，避免角色一直跑。
++
++2026-12-16 挂机核心第一阶段：
++  · 按键改为“按下 → 记下松键时刻 → tick() 到点松开”，保持时间带随机抖动；
++    这样拟人化不需要在关键路径里sleep；
++  · 攻击/跳跃冷却在基础值上叠加随机抖动（均匀或正态，可配）；
++  · 群攻/单攻按周边怪数选键；新增 Buff/拾取/抓梯按键；
++  · 新增“按住下 → 点跳 → 保持总时长 → 松开”的安全下跳时序，带冷却与超时退避。
+ """
+ 
+ from __future__ import annotations
+@@ -26,6 +33,7 @@ except Exception:                                                # noqa: BLE001
+         _input = None
+         _INPUT_BACKEND = "none"
+ 
++from . import config as cfg
+ from .config import (
+     ATTACK_DELAY, ATTACK_RADIUS, ATTACK_STOP_RADIUS, DEBUG_MODE,
+     HEAL_COOLDOWN, HP_THRESHOLD, JUMP_COOLDOWN, JUMP_DY_THRESHOLD,
+@@ -39,19 +47,57 @@ def _log(msg):
+         print(msg)
+ 
+ 
++def hold_seconds():
++    """一次按键的保持时长（秒），在 KEY_HOLD_SEC 范围内随机。"""
++    lo, hi = cfg.KEY_HOLD_SEC
++    lo, hi = float(lo), float(hi)
++    if hi < lo:
++        lo, hi = hi, lo
++    return random.uniform(lo, hi)
++
++
++def jitter_seconds(base, spread):
++    """返回 base + 抖动；抖动 ∈ [0, spread]。
++
++    只往上加、不往下减，保证实际冷却不会短于配置的基础值（不会越打越快）。
++    正态分布也截断到 [0, spread]，避免长尾把冷却拉得过长。
++    """
++    base = float(base)
++    spread = float(spread)
++    if not cfg.HUMANIZE_ENABLED or spread <= 0.0:
++        return base
++    if str(cfg.JITTER_DISTRIBUTION).lower() == "normal":
++        value = random.gauss(spread / 2.0, spread / 4.0)
++        value = min(max(value, 0.0), spread)
++    else:
++        value = random.uniform(0.0, spread)
++    return base + value
++
++
+ class GameController:
+     """游戏控制器。"""
+ 
+     def __init__(self):
++        self.clock = time.time        # 可替换成假时钟，方便离线自检
+         self.last_attack_time = 0.0
+         self.last_jump_time = 0.0
+         self.last_heal_time = 0.0
+         self.last_mp_time = 0.0
++        self.last_down_jump_time = 0.0
+         self.held_dir = None          # 'left' / 'right' / None
+         self.last_hp_percent = 1.0
+         self.last_mp_percent = 1.0
+         self.backend = _INPUT_BACKEND
+         self._last_action = "等待中"
++        # 非阻塞按键：key -> 该松开的时刻；由 tick() 统一收尾
++        self._pending_up = {}
++        self._attack_ready_at = 0.0
++        self._jump_ready_at = 0.0
++        self._downjump = None         # 下跳时序状态；None 表示不在下跳
++        self._downjump_ready_at = 0.0
++
++    def _now(self):
++        return float(self.clock())
+ 
+     # ── 底层按键 ─────────────────────────────────────────────────────
+     def _key_down(self, key):
+@@ -71,29 +117,52 @@ class GameController:
+             _log(f"⚠️ keyUp({key}) 失败: {e}")
+ 
+     def _press(self, key):
+-        if _input is None:
+-            return
+-        try:
+-            _input.press(key)
+-        except Exception as e:                                   # noqa: BLE001
+-            _log(f"⚠️ press({key}) 失败: {e}")
++        """按一下：立即按下，tick() 到点松开（保持时间带抖动）。
++
++        不再调用阻塞的 _input.press / sleep，主循环不会因为按键而停顿。
++        """
++        hold = hold_seconds()
++        self._pending_up.pop(key, None)
++        self._key_down(key)
++        self._pending_up[key] = self._now() + hold
++
++    def tick(self, now=None):
++        """主循环每帧调用：松开所有到点的按键。"""
++        now = self._now() if now is None else float(now)
++        for key, deadline in list(self._pending_up.items()):
++            if now >= deadline:
++                self._pending_up.pop(key, None)
++                self._key_up(key)
++
++    def _hold(self, key):
++        """持续按住：清掉这个键可能残留的“到点松开”计划。"""
++        self._pending_up.pop(key, None)
++        self._key_down(key)
++
++    def _let_go(self, key):
++        self._pending_up.pop(key, None)
++        self._key_up(key)
+ 
+     def set_direction(self, direction):
+         """按住/松开一个方向键；同一方向不重复发送。"""
+         if direction == self.held_dir:
+             return
+         if self.held_dir == "left":
+-            self._key_up(KEY_LEFT)
++            self._let_go(KEY_LEFT)
+         elif self.held_dir == "right":
+-            self._key_up(KEY_RIGHT)
++            self._let_go(KEY_RIGHT)
+         self.held_dir = direction
+         if direction == "left":
+-            self._key_down(KEY_LEFT)
++            self._hold(KEY_LEFT)
+         elif direction == "right":
+-            self._key_down(KEY_RIGHT)
++            self._hold(KEY_RIGHT)
+ 
+     def release_all(self):
+         """退出/异常时兜底：绝不能把方向键留在按下状态。"""
++        for key in list(self._pending_up):
++            self._pending_up.pop(key, None)
++            self._key_up(key)
++        self._cancel_down_jump()
+         self.set_direction(None)
+         self._last_action = "已停止（按键已释放）"
+ 
+@@ -118,20 +187,47 @@ class GameController:
+         if self.held_dir == want:
+             return
+         self.set_direction(None)
+-        key = KEY_RIGHT if dx > 0 else KEY_LEFT
+-        self._key_down(key)
+-        time.sleep(0.02)
+-        self._key_up(key)
++        self._press(KEY_RIGHT if dx > 0 else KEY_LEFT)
++
++    # ── 攻击 / 跳跃（带拟人化冷却）──────────────────────────────────
++    def attack_ready_in(self, now=None):
++        """距离下一次允许攻击还有多少秒（0 表示现在就能打）。"""
++        now = self._now() if now is None else float(now)
++        return max(0.0, self._attack_ready_at - now)
++
++    def try_attack(self, monster_count=0, now=None):
++        """冷却就绪时发一次攻击；周边怪数够就用群攻键。返回是否真的按下。"""
++        now = self._now() if now is None else float(now)
++        if now < self._attack_ready_at:
++            return False
++        group = int(monster_count) >= int(cfg.GROUP_ATTACK_MONSTER_COUNT)
++        key = cfg.KEY_ATTACK_GROUP if group else KEY_ATTACK
++        self._press(key)
++        self.last_attack_time = now
++        self._attack_ready_at = now + jitter_seconds(
++            ATTACK_DELAY, cfg.ATTACK_COOLDOWN_JITTER)
++        return True
++
++    def try_jump(self, now=None):
++        """冷却就绪时跳一次。返回是否真的按下。"""
++        now = self._now() if now is None else float(now)
++        if now < self._jump_ready_at:
++            return False
++        self._press(KEY_JUMP)
++        self.last_jump_time = now
++        self._jump_ready_at = now + jitter_seconds(
++            JUMP_COOLDOWN, cfg.JUMP_COOLDOWN_JITTER)
++        return True
+ 
+     # ── 新的战斗决策 ────────────────────────────────────────────────
+-    def update_combat(self, player, target, dist=None):
++    def update_combat(self, player, target, dist=None, monster_count=0):
+         """每帧调用：返回本次动作文本（move/attack/jump/idle）。"""
+         if player is None or target is None:
+             self.set_direction(None)
+             self._last_action = "待机（无目标）"
+             return self._last_action
+ 
+-        now = time.time()
++        now = self._now()
+         px, py = player.center
+         tx, ty = target.center
+         p_feet = player.bottom_center[1]
+@@ -154,46 +250,116 @@ class GameController:
+         can_jump = (
+             dy <= -JUMP_DY_THRESHOLD
+             and abs(dx) <= JUMP_HORIZONTAL_MAX
+-            and (now - self.last_jump_time) >= JUMP_COOLDOWN
++            and now >= self._jump_ready_at
+         )
+-        if can_jump:
+-            self._press(KEY_JUMP)
+-            self.last_jump_time = now
++        if can_jump and self.try_jump(now):
+             self._last_action = f"跳跃接近上方目标 (高差 {dy:+.0f}px)"
+             _log(f"🦘 {self._last_action}")
+             return self._last_action
+ 
+-        # 3) 攻击：进入攻击半径且冷却结束
+-        if dist <= ATTACK_RADIUS and (now - self.last_attack_time) >= ATTACK_DELAY:
++        # 3) 攻击：进入攻击半径且冷却结束（周边怪多就换群攻键）
++        if dist <= ATTACK_RADIUS:
+             self.ensure_facing_target((px, py), (tx, ty))
+-            self._press(KEY_ATTACK)
+-            self.last_attack_time = now
+-            self._last_action = f"攻击 (距离 {dist:.0f}px)"
+-            _log(f"⚔️ {self._last_action}")
+-            return self._last_action
++            if self.try_attack(monster_count, now):
++                group = int(monster_count) >= int(cfg.GROUP_ATTACK_MONSTER_COUNT)
++                tag = f"群攻/{monster_count}只" if group else "单攻"
++                self._last_action = f"{tag} (距离 {dist:.0f}px)"
++                _log(f"⚔️ {self._last_action}")
++                return self._last_action
+ 
+         if dist > ATTACK_RADIUS:
+             self._last_action = f"移动接近 (距离 {dist:.0f}px)"
+         elif dist > ATTACK_STOP_RADIUS:
+             self._last_action = f"调整站位 (距离 {dist:.0f}px)"
+         else:
+-            self._last_action = f"等攻击冷却 (距离 {dist:.0f}px)"
++            self._last_action = f"{tag_text(monster_count)}等攻击冷却 (距离 {dist:.0f}px)"
+         return self._last_action
+ 
+     def attack_monster(self, player_pos, target_pos, dist):
+         """兼容旧接口：发出一次攻击（不控制移动）。"""
+-        now = time.time()
++        now = self._now()
+         if dist is not None and dist <= ATTACK_RADIUS \
+                 and (now - self.last_attack_time) > ATTACK_DELAY:
+             self.ensure_facing_target(player_pos, target_pos)
+-            self._press(KEY_ATTACK)
+-            self.last_attack_time = now
+-            return True
++            return self.try_attack(0, now)
+         return False
+ 
+     def jump(self):
+         self._press(KEY_JUMP)
+ 
++    # ── 其它技能键 ──────────────────────────────────────────────────
++    def press_buff(self, key):
++        """补 Buff：到点由状态机调用，同一 Buff 不会在冷却内重复按。"""
++        if not key:
++            return False
++        self._press(str(key))
++        return True
++
++    def press_pickup(self):
++        self._press(cfg.KEY_PICKUP)
++
++    def press_ladder(self):
++        """抓梯：默认用“上”方向键，具体键位见 config.KEY_LADDER_GRAB。"""
++        self._press(cfg.KEY_LADDER_GRAB)
++
++    # ── 安全下跳（按住下 → 点跳 → 保持总时长 → 松开）──────────────
++    def down_jump_active(self):
++        return self._downjump is not None
++
++    def start_down_jump(self, now=None):
++        """开始一次安全下跳。冷却中/正在下跳时返回 False，绝不连发。"""
++        now = self._now() if now is None else float(now)
++        if self._downjump is not None or now < self._downjump_ready_at:
++            return False
++        # 必须先松开左右：按住方向时“下+跳”会被游戏判定成斜跳/普通跳
++        self.set_direction(None)
++        self._key_down(cfg.KEY_DOWN)
++        self._downjump = {"t0": now, "jumped_at": None}
++        self.last_down_jump_time = now
++        # 先占住冷却位，防止同一帧被重复 start
++        self._downjump_ready_at = now + float(cfg.DOWN_JUMP_COOLDOWN) \
++            + jitter_seconds(0.0, cfg.JUMP_COOLDOWN_JITTER)
++        return True
++
++    def update_down_jump(self, now=None):
++        """推进下跳时序；返回 idle/holding/jumping/done/timeout。"""
++        state = self._downjump
++        if state is None:
++            return "idle"
++        now = self._now() if now is None else float(now)
++        elapsed = now - state["t0"]
++
++        # 超时保护：宁可松键退避，也不能一直按着“下”
++        if elapsed > float(cfg.DOWN_JUMP_TIMEOUT):
++            self._cancel_down_jump()
++            self._downjump_ready_at = now + float(cfg.DOWN_JUMP_BACKOFF)
++            _log("⚠️ 安全下跳超时，已松开下键并退避")
++            return "timeout"
++
++        if state["jumped_at"] is None:
++            if elapsed >= float(cfg.DOWN_JUMP_HOLD_SEC):
++                self._press(KEY_JUMP)
++                state["jumped_at"] = now
++                self._jump_ready_at = now + jitter_seconds(
++                    JUMP_COOLDOWN, cfg.JUMP_COOLDOWN_JITTER)
++                return "jumping"
++            return "holding"
++
++        total = max(float(cfg.DOWN_JUMP_HOLD_SEC) + 0.05,
++                    float(cfg.DOWN_JUMP_TOTAL_SEC))
++        if elapsed >= total:
++            self._key_up(cfg.KEY_DOWN)
++            self._downjump = None
++            self._downjump_ready_at = now + jitter_seconds(
++                cfg.DOWN_JUMP_COOLDOWN, cfg.JUMP_COOLDOWN_JITTER)
++            return "done"
++        return "jumping"
++
++    def _cancel_down_jump(self):
++        if self._downjump is not None:
++            self._downjump = None
++            self._key_up(cfg.KEY_DOWN)
++
+     # ── 补药 ────────────────────────────────────────────────────────
+     def heal(self):
+         self._press(KEY_HEAL)
+@@ -205,7 +371,7 @@ class GameController:
+ 
+     def auto_heal(self, hp_percent, mp_percent, last_heal_time=None):
+         """自动补血/补蓝，返回新的上次补药时间。"""
+-        now = time.time()
++        now = self._now()
+         self.last_hp_percent = float(hp_percent)
+         self.last_mp_percent = float(mp_percent)
+         if last_heal_time is None:
+@@ -224,3 +390,9 @@ class GameController:
+             self.last_heal_time = now + random.uniform(0.0, 0.03)
+             return self.last_heal_time
+         return last_heal_time
++
++
++def tag_text(monster_count):
++    """攻击冷却提示里的“单攻/群攻”标签，和 try_attack 的选键保持一致。"""
++    return "群攻" if int(monster_count) >= int(
++        cfg.GROUP_ATTACK_MONSTER_COUNT) else "单攻"
+diff --git a/src/detector.py b/src/detector.py
+index 8b00280..955b650 100644
+--- a/src/detector.py
++++ b/src/detector.py
+@@ -4,6 +4,7 @@
+ 关键改动（2026-12-09）：
+   · 类别按模型自带的 names 解析，不再盲目信任硬编码 ID；
+   · Player 与 Monster 分开输出，怪物列表永远不含玩家；
++  · Ladder 单独输出到 frame.ladders（巡逻换层用），不混进 monsters；
+   · 多 Player 时按“画面锚点 + 上一帧位置”选出自己的角色，避免把路人当本体；
+   · 输出框底边（脚底）坐标，供同层判断使用；
+   · 推理异常只记日志并返回空结果，不把主循环打崩。
+@@ -20,13 +21,28 @@ import numpy as np
+ from ultralytics import YOLO
+ 
+ from .config import (
+-    CLASS_MONSTER, CLASS_MONSTER_NAMES, CLASS_PLAYER, CLASS_PLAYER_NAME,
+-    CONF_THRESHOLD, DEVICE, IMGSZ, IOU_THRESHOLD, MAX_DET,
+-    MONSTER_CONF_THRESHOLD, PLAYER_ANCHOR_RADIUS, PLAYER_ANCHOR_X,
+-    PLAYER_ANCHOR_Y, PLAYER_CONF_THRESHOLD, PLAYER_TRACK_MAX_DIST, USE_HALF,
++    CLASS_LADDER, CLASS_LADDER_NAME, CLASS_MONSTER, CLASS_MONSTER_NAMES,
++    CLASS_PLAYER, CLASS_PLAYER_NAME, CONF_THRESHOLD, DEVICE, IMGSZ,
++    IOU_THRESHOLD, MAX_DET, MONSTER_CONF_THRESHOLD, PLAYER_ANCHOR_RADIUS,
++    PLAYER_ANCHOR_X, PLAYER_ANCHOR_Y, PLAYER_CONF_THRESHOLD,
++    PLAYER_TRACK_MAX_DIST, USE_HALF,
+ )
+ 
+ 
++def resolve_class_ids(names, wanted, fallback=()):
++    """按模型 names 解析类别 ID；names 里没有时才用兜底 ID。
++
++    抽成独立函数是为了能离线单测（不需要真的加载模型）。
++    """
++    wanted = {str(x).strip().lower() for x in wanted}
++    try:
++        ids = {int(k) for k, v in (names or {}).items()
++               if str(v).strip().lower() in wanted}
++    except Exception:                                            # noqa: BLE001
++        ids = set()
++    return ids or {int(x) for x in fallback}
++
++
+ @dataclass
+ class Detection:
+     x1: float
+@@ -75,13 +91,15 @@ class FrameDetections:
+     detections: list = field(default_factory=list)
+     players: list = field(default_factory=list)
+     monsters: list = field(default_factory=list)
++    ladders: list = field(default_factory=list)
+     width: int = 0
+     height: int = 0
+     inference_ms: float = 0.0
+     error: str = ""
+ 
+     def __bool__(self):
+-        return bool(self.detections or self.players or self.monsters)
++        return bool(self.detections or self.players or self.monsters
++                    or self.ladders)
+ 
+     def player(self):
+         return self.players[0] if self.players else None
+@@ -96,16 +114,16 @@ class YoloDetector:
+         self._name_by_id = {int(k): str(v) for k, v in self.names.items()}
+         self._id_by_name = {str(v).strip().lower(): int(k)
+                             for k, v in self.names.items()}
+-        self.player_ids = {
+-            int(k) for k, v in self.names.items()
+-            if str(v).strip().lower() == CLASS_PLAYER_NAME.strip().lower()
+-        } or {int(CLASS_PLAYER)}
+-        self.monster_ids = {
+-            int(k) for k, v in self.names.items()
+-            if str(v).strip().lower() in {str(n).strip().lower()
+-                                          for n in CLASS_MONSTER_NAMES}
+-        } or set(int(x) for x in CLASS_MONSTER)
+-        self.class_filter = sorted(self.player_ids | self.monster_ids)
++        self.player_ids = resolve_class_ids(
++            self.names, (CLASS_PLAYER_NAME,), (CLASS_PLAYER,))
++        self.monster_ids = resolve_class_ids(
++            self.names, CLASS_MONSTER_NAMES, CLASS_MONSTER)
++        # 梯子单独解析：玩家/怪物优先级更高，避免 names 缺失时兜底 ID 撞车
++        self.ladder_ids = resolve_class_ids(
++            self.names, (CLASS_LADDER_NAME,), (CLASS_LADDER,))
++        self.ladder_ids -= (self.player_ids | self.monster_ids)
++        self.class_filter = sorted(
++            self.player_ids | self.monster_ids | self.ladder_ids)
+         self.last_frame = FrameDetections()
+ 
+     # ── 预热 ────────────────────────────────────────────────────────
+@@ -156,7 +174,7 @@ class YoloDetector:
+         return frame
+ 
+     def _parse(self, results, width, height):
+-        dets, players, monsters = [], [], []
++        dets, players, monsters, ladders = [], [], [], []
+         try:
+             boxes = results[0].boxes if results else None
+         except Exception:
+@@ -179,8 +197,13 @@ class YoloDetector:
+             elif cls_id in self.monster_ids:
+                 if conf >= float(MONSTER_CONF_THRESHOLD):
+                     monsters.append(det)
++            elif cls_id in self.ladder_ids:
++                # 梯子只是“可交互地形”，绝不进 monsters，否则会被当攻击目标
++                if conf >= float(CONF_THRESHOLD):
++                    ladders.append(det)
+         return FrameDetections(detections=dets, players=players,
+-                               monsters=monsters, width=width, height=height)
++                               monsters=monsters, ladders=ladders,
++                               width=width, height=height)
+ 
+     # ── 玩家选择（自己的角色）──────────────────────────────────────
+     def select_player(self, frame, last_player=None):
+diff --git a/src/main.py b/src/main.py
+index 69022be..51bdf5c 100644
+--- a/src/main.py
++++ b/src/main.py
+@@ -8,6 +8,10 @@
+   · 主循环非阻塞，移动/攻击/跳跃/补药分别冷却，响应更快；
+   · 增加帧率、推理耗时、目标距离、忽略玩家数等日志；
+   · 异常时统一释放按键，不把方向键留在按下状态。
++
++2026-12-16 第一阶段：主循环不再自己写 if/else 战斗分支，改由 CombatFSM
++统一决策（群攻/Buff/拾取/无怪巡逻/拉黑脱困/安全下跳），这里只负责
++截图、推理、玩家跟踪和绘制；每帧调用 controller.tick() 收尾按键保持。
+ """
+ 
+ from __future__ import annotations
+@@ -27,9 +31,10 @@ from .config import (
+     PLAYER_GRACE_SEC, POTION_MIN_VALID, SHOW_WINDOW, WINDOW_TITLE,
+ )
+ from .controller import GameController
++from .combat_fsm import CombatFSM
+ from .detector import FrameDetections, YoloDetector
+ from .ui_detector import UIDetector, UIVisualizer
+-from .utils import is_on_same_platform, select_nearest_monster
++from .utils import is_on_same_platform
+ from .window_manager import (
+     ScreenCapture, ensure_foreground, find_game_window, get_window_rect,
+ )
+@@ -62,6 +67,8 @@ class AutoMapleStory:
+         self.window_hwnd = None
+         self.detector = None
+         self.controller = GameController()
++        # 战斗/巡逻闭环：所有按键决策都交给状态机，主循环只喂检测结果
++        self.fsm = CombatFSM(self.controller)
+         self.capturer = ScreenCapture()
+         self.ui_detector = UIDetector()
+         self.ui_visualizer = UIVisualizer()
+@@ -89,6 +96,7 @@ class AutoMapleStory:
+         self.mp_percent = 1.0
+         self.last_heal_time = 0.0
+         self.ignored_players = 0
++        self.blacklist_count = 0
+ 
+         self._stop_listener = None
+         self._fps_t0 = time.perf_counter()
+@@ -178,18 +186,20 @@ class AutoMapleStory:
+         self.ignored_players = 0
+         return None
+ 
+-    def _update_target(self, dets, player):
+-        current = self.target_detection
+-        target, dist = select_nearest_monster(dets.monsters, player, current)
+-        if target is None:
+-            self.target_detection = None
+-            self.target_pos = None
+-            self.target_dist = None
+-            return None, None
+-        self.target_detection = target
+-        self.target_pos = target.center
+-        self.target_dist = dist
+-        return target, dist
++    # ── 目标状态（选目标在 CombatFSM 内完成）────────────────────────
++    def _sync_target_view(self):
++        """把状态机的目标同步给可视化和日志，避免两处各选一次。"""
++        self.target_detection = self.fsm.target
++        self.target_pos = (self.target_detection.center
++                           if self.target_detection is not None else None)
++        self.target_dist = self.fsm.target_dist
++
++    def _log_blacklist(self):
++        count = len(self.fsm.blacklist)
++        if count > self.blacklist_count:
++            logger.warning("🧱 临时拉黑目标（现有 %d 个，%.0fs 后自动过期）",
++                           count, float(self.fsm.blacklist.ttl))
++        self.blacklist_count = count
+ 
+     # ── 可视化 ──────────────────────────────────────────────────────
+     def draw_visualization(self, img, dets, player, target, dist, action_text):
+@@ -209,6 +219,8 @@ class AutoMapleStory:
+                 color, label, thick = (0, 255, 255), f"TARGET {d.name} {d.conf:.2f}", 3
+             elif d in dets.monsters:
+                 color, label, thick = (0, 255, 0), f"{d.name} {d.conf:.2f}", 2
++            elif d in dets.ladders:
++                color, label, thick = (255, 160, 0), f"LADDER {d.conf:.2f}", 1
+             else:
+                 color, label, thick = (150, 150, 150), d.name, 1
+             p1 = (int(d.x1), int(d.y1))
+@@ -234,6 +246,10 @@ class AutoMapleStory:
+                     (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 0), 2)
+         cv2.putText(annotated, f"Action: {action_text}",
+                     (10, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
++        cv2.putText(annotated,
++                    f"state {self.fsm.state} | nearby {self.fsm.nearby_count} | "
++                    f"ladders {len(dets.ladders)} | blacklist {self.blacklist_count}",
++                    (10, 100), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 160, 0), 1)
+         if target is not None and dist is not None:
+             same = is_on_same_platform(player, target)
+             cv2.putText(annotated,
+@@ -242,7 +258,7 @@ class AutoMapleStory:
+                         f"ignored players {self.ignored_players}",
+                         (10, 76), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 200, 255), 1)
+         cv2.putText(annotated, "q quit | s save",
+-                    (10, 100), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (200, 200, 200), 1)
++                    (10, 124), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (200, 200, 200), 1)
+         return self.ui_visualizer.draw_ui_info(
+             annotated, self.hp_percent, self.mp_percent)
+ 
+@@ -306,20 +322,17 @@ class AutoMapleStory:
+                     self.last_inference_ms = dets.inference_ms
+ 
+                     player = self._update_player(dets, now)
+-                    target, dist = self._update_target(dets, player)
+-
+-                    # 2) 决策/执行（只对 monster 列表，Player 永不成为目标）
+-                    if player is None:
+-                        self.controller.set_direction(None)
+-                        action = "未检测到玩家（已释放方向键）"
+-                        self.target_detection = None
+-                        self.target_pos = None
+-                        self.target_dist = None
+-                    elif target is None:
+-                        self.controller.set_direction(None)
+-                        action = f"待机（附近无怪，怪物{len(dets.monsters)}）"
+-                    else:
+-                        action = self.controller.update_combat(player, target, dist)
++
++                    # 2) 决策/执行：战斗/巡逻/Buff/拾取/脱困全部由状态机完成
++                    #    状态机吃 wall clock；loop 的 now 是 perf_counter，只用于帧率/推理间隔
++                    wall = time.time()
++                    self.controller.tick(wall)
++                    action = self.fsm.update(
++                        player, dets.monsters, dets.ladders,
++                        now=wall, frame_width=dets.width)
++                    self._sync_target_view()
++                    target, dist = self.target_detection, self.target_dist
++                    self._log_blacklist()
+                     self.action_text = action
+ 
+                     # 3) 可视化
+@@ -357,10 +370,11 @@ class AutoMapleStory:
+                               if target is not None and dist is not None
+                               else (target.name if target is not None else "None"))
+                         logger.info("[状态] fps=%.1f 推理=%.1fms 帧=%d 玩家=%s "
+-                                    "目标=%s 路人=%d 操作=%s",
++                                    "目标=%s 路人=%d 状态=%s 周边怪=%d 操作=%s",
+                                     self.fps, self.last_inference_ms,
+                                     self.frame_count, pl, tg,
+-                                    self.ignored_players, action)
++                                    self.ignored_players, self.fsm.state,
++                                    self.fsm.nearby_count, action)
+                     self.error_count = 0
+ 
+                     # 4) 限制主循环帧率，避免空转
+diff --git a/tools/verify_yolo_logic.py b/tools/verify_yolo_logic.py
+index 65716ff..3d8f6fb 100644
+--- a/tools/verify_yolo_logic.py
++++ b/tools/verify_yolo_logic.py
+@@ -1,11 +1,13 @@
+ # -*- coding: utf-8 -*-
+-"""YOLO 玩家/怪物分离与最近目标逻辑自检（2026-12-09）。
++"""YOLO 玩家/怪物分离与战斗巡逻闭环自检（2026-12-09 / 2026-12-16）。
+ 
+ 不需要启动游戏、不发送真实按键：
+   · 用 fake boxes 验证 detector 把 Player 从 monster 列表中剔除；
+   · 验证多个 Player 时按锚点/跟踪选“我”；
+   · 验证同层优先、目标迟滞、异层高差过滤；
+-  · 验证控制器非阻塞移动/攻击/松开按键。
++  · 验证控制器非阻塞移动/攻击/松开按键；
++  · 新增：群攻阈值边界、Buff 冷却、拾取间隔、抖动上下界、
++    无怪 1.5s 巡逻、Ladder 暴露、同目标超时拉黑与过期、安全下跳时序。
+ 
+ 跑法：python -m tools.verify_yolo_logic
+ """
+@@ -13,6 +15,7 @@
+ from __future__ import annotations
+ 
+ import os
++import random
+ import sys
+ import types
+ 
+@@ -20,8 +23,14 @@ import numpy as np
+ 
+ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ 
+-from src.controller import GameController  # noqa: E402
+-from src.detector import Detection, FrameDetections, YoloDetector  # noqa: E402
++from src import config as cfg  # noqa: E402
++from src.combat_fsm import BuffScheduler, CombatFSM  # noqa: E402
++from src.controller import (  # noqa: E402
++    GameController, hold_seconds, jitter_seconds,
++)
++from src.detector import (  # noqa: E402
++    Detection, FrameDetections, YoloDetector, resolve_class_ids,
++)
+ from src.utils import is_on_same_platform, select_nearest_monster  # noqa: E402
+ 
+ PASS = 0
+@@ -43,18 +52,51 @@ def det(name, cx, cy, w=40, h=60, conf=0.9, cls=2):
+                      conf, cls, name)
+ 
+ 
++class Box:
++    def __init__(self, cls, conf, xy):
++        self.cls = [cls]
++        self.conf = [conf]
++        self.xyxy = [np.asarray(xy, dtype=float)]
++
++
++class FakeClock:
++    """可手动推进的假时钟，用来卡 1.5s / 8s / 12s 这类边界。"""
++
++    def __init__(self, t=0.0):
++        self.t = float(t)
++
++    def __call__(self):
++        return self.t
++
++    def set(self, t):
++        self.t = float(t)
++
++
++def make_controller(clock, stub_press=False):
++    """造一个不发真实按键的控制器；事件统一记到返回的 list 里。"""
++    c = GameController()
++    c.clock = clock
++    events = []
++    c._key_down = lambda k: events.append(("down", k))
++    c._key_up = lambda k: events.append(("up", k))
++    if stub_press:
++        c._press = lambda k: events.append(("press", k))
++    return c, events
++
++
++def presses(events, key):
++    return sum(1 for kind, k in events if kind == "press" and k == key)
++
++
++# ───────────────────────── 原有回归（15 项断言）─────────────────────────
++
+ def test_parse_excludes_player():
+     print("\n【1】Player 不进入 monster 列表")
+     d = YoloDetector.__new__(YoloDetector)
+-    d._name_by_id = {2: "Mushroom", 4: "Player", 5: "Slime"}
++    d._name_by_id = {1: "Ladder", 2: "Mushroom", 4: "Player", 5: "Slime"}
+     d.player_ids = {4}
+     d.monster_ids = {2, 5}
+-
+-    class Box:
+-        def __init__(self, cls, conf, xy):
+-            self.cls = [cls]
+-            self.conf = [conf]
+-            self.xyxy = [np.asarray(xy, dtype=float)]
++    d.ladder_ids = {1}
+ 
+     boxes = [Box(4, 0.9, [1, 2, 41, 62]),
+              Box(2, 0.8, [100, 2, 140, 62]),
+@@ -136,11 +178,401 @@ def test_controller():
+     check("release_all 后无方向", c.held_dir is None, f"{c.held_dir}")
+ 
+ 
++# ───────────────────────── 本阶段新增 ─────────────────────────
++
++def test_group_attack():
++    print("\n【5】群攻阈值边界（周边半径统计）")
++    clock = FakeClock(0.0)
++    c, events = make_controller(clock, stub_press=True)
++    threshold = int(cfg.GROUP_ATTACK_MONSTER_COUNT)
++
++    ok = c.try_attack(threshold - 1)
++    got = [k for kind, k in events if kind == "press"][-1]
++    check("周边怪数 = N-1 用单攻", ok and got == cfg.KEY_ATTACK, f"{got}")
++
++    clock.set(10.0)
++    ok = c.try_attack(threshold)
++    got = [k for kind, k in events if kind == "press"][-1]
++    check("周边怪数 = N 用群攻", ok and got == cfg.KEY_ATTACK_GROUP, f"{got}")
++
++    # update_combat 也要把群攻阈值透传下去
++    clock.set(20.0)
++    c2, events2 = make_controller(clock, stub_press=True)
++    player = det("Player", 500, 400, 50, 80, 0.9, 4)
++    target = det("Mushroom", 600, 400, 40, 60, 0.9, 2)
++    c2.update_combat(player, target, 100, monster_count=threshold)
++    check("update_combat 够数发群攻键",
++          presses(events2, cfg.KEY_ATTACK_GROUP) == 1, f"{events2}")
++
++    # “周边”只数半径内的怪，不是全屏怪数
++    clock.set(100.0)
++    c3, _ = make_controller(clock, stub_press=True)
++    fsm = CombatFSM(c3, clock=clock, rng=random.Random(0))
++    near = det("Mushroom", 500 + int(cfg.GROUP_ATTACK_RADIUS) - 5, 400)
++    far = det("Mushroom", 1330, 400)
++    fsm.update(player, [near, far], [], now=100.0, frame_width=1366)
++    check("周边怪数按半径统计（全屏 2 只只算 1 只）",
++          fsm.nearby_count == 1, f"{fsm.nearby_count}")
++
++
++def test_buff_cooldown():
++    print("\n【6】Buff 冷却（同一 Buff 不重复按）")
++    specs = [{"key": "5", "cooldown": 10.0},
++             {"key": "6", "cooldown": 20.0},
++             {"key": "5", "cooldown": 1.0}]
++    scheduler = BuffScheduler(specs)
++    check("重复 Buff 键只保留一条", len(scheduler.specs) == 2,
++          f"{scheduler.specs}")
++    check("初始时全部到点", set(scheduler.due(0.0)) == {"5", "6"},
++          f"{scheduler.due(0.0)}")
++    scheduler.mark("5", 0.0)
++    scheduler.mark("6", 0.0)
++    check("冷却内不重复补", scheduler.due(9.9) == [], f"{scheduler.due(9.9)}")
++    check("到点只补该补的那一个", scheduler.due(10.0) == ["5"],
++          f"{scheduler.due(10.0)}")
++    check("另一个 Buff 未到点不按", "6" not in scheduler.due(19.9),
++          f"{scheduler.due(19.9)}")
++
++    old = cfg.BUFF_SKILLS
++    cfg.BUFF_SKILLS = [{"key": "5", "cooldown": 30.0}]
++    try:
++        clock = FakeClock(0.0)
++        c, events = make_controller(clock, stub_press=True)
++        fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
++        player = det("Player", 500, 400, 50, 80, 0.9, 4)
++        for t in (0.0, 0.5, 1.0, 2.0):
++            clock.set(t)
++            fsm.update(player, [], [], now=t, frame_width=1366)
++        check("状态机到点补 Buff 且不重复按",
++              presses(events, "5") == 1, f"{events}")
++        clock.set(30.0)
++        fsm.update(player, [], [], now=30.0, frame_width=1366)
++        check("冷却结束后会再补一次", presses(events, "5") == 2, f"{events}")
++    finally:
++        cfg.BUFF_SKILLS = old
++
++
++def test_pickup():
++    print("\n【7】拾取节奏（间隔 / 不打断攻击）")
++    clock = FakeClock(0.0)
++    c, events = make_controller(clock, stub_press=True)
++    fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
++    player = det("Player", 500, 400, 50, 80, 0.9, 4)
++
++    fsm.update(player, [], [], now=0.0, frame_width=1366)
++    check("无目标时可以拾取", presses(events, cfg.KEY_PICKUP) == 1, f"{events}")
++    clock.set(0.1)
++    fsm.update(player, [], [], now=0.1, frame_width=1366)
++    check("拾取间隔内不重复按", presses(events, cfg.KEY_PICKUP) == 1,
++          f"{events}")
++    clock.set(float(cfg.PICKUP_INTERVAL) + 0.01)
++    fsm.update(player, [], [], now=float(cfg.PICKUP_INTERVAL) + 0.01,
++               frame_width=1366)
++    check("间隔到点再次拾取", presses(events, cfg.KEY_PICKUP) == 2, f"{events}")
++
++    # 攻击冷却还在进行中的帧（间隔已到）→ 属于“攻击间隙”，可以拾取
++    clock = FakeClock(0.0)
++    c2, events2 = make_controller(clock, stub_press=True)
++    fsm2 = CombatFSM(c2, clock=clock, rng=random.Random(0))
++    mob = det("Mushroom", 600, 400, 40, 60, 0.9, 2)
++    atk_t = float(cfg.PICKUP_INTERVAL) + 0.01
++    clock.set(atk_t)
++    fsm2.update(player, [mob], [], now=atk_t, frame_width=1366)
++    check("攻击帧不插拾取",
++          presses(events2, cfg.KEY_ATTACK) == 1
++          and presses(events2, cfg.KEY_PICKUP) == 0, f"{events2}")
++    gap_t = atk_t + 0.01
++    clock.set(gap_t)
++    fsm2.update(player, [mob], [], now=gap_t, frame_width=1366)
++    check("攻击间隙允许拾取", presses(events2, cfg.KEY_PICKUP) == 1,
++          f"{events2}")
++
++
++def test_humanize_bounds():
++    print("\n【8】拟人化抖动上下界（不是固定周期）")
++    lo, hi = cfg.KEY_HOLD_SEC
++    holds = [hold_seconds() for _ in range(200)]
++    check("按键保持时间在下界之上", all(h >= float(lo) for h in holds),
++          f"{min(holds)}")
++    check("按键保持时间在上界之内", all(h <= float(hi) for h in holds),
++          f"{max(holds)}")
++    check("保持时间不是固定值", len({round(h, 6) for h in holds}) > 1)
++
++    base = float(cfg.ATTACK_DELAY)
++    spread = float(cfg.ATTACK_COOLDOWN_JITTER)
++    delays = [jitter_seconds(base, spread) for _ in range(200)]
++    check("攻击冷却不短于基础值", all(d >= base for d in delays), f"{min(delays)}")
++    check("攻击冷却不超过基础值+抖动上限",
++          all(d <= base + spread for d in delays), f"{max(delays)}")
++    check("攻击冷却不是固定周期", len({round(d, 6) for d in delays}) > 1)
++
++    old = cfg.JITTER_DISTRIBUTION
++    cfg.JITTER_DISTRIBUTION = "normal"
++    try:
++        normal = [jitter_seconds(base, spread) for _ in range(200)]
++        check("正态抖动同样截断在上下界",
++              all(base <= d <= base + spread for d in normal),
++              f"{min(normal)}~{max(normal)}")
++    finally:
++        cfg.JITTER_DISTRIBUTION = old
++
++    # 实际按键为非阻塞：按下后不松，靠 tick() 到点释放
++    clock = FakeClock(5.0)
++    c = GameController()
++    c.clock = clock
++    events = []
++    c._key_down = lambda k: events.append(("down", k))
++    c._key_up = lambda k: events.append(("up", k))
++    c._press("e")
++    check("按下后不阻塞等待", ("up", "e") not in events and "e" in c._pending_up,
++          f"{events}")
++    deadline = c._pending_up["e"]
++    check("保持时间在下界之上", deadline - 5.0 >= float(lo) - 1e-9,
++          f"{deadline - 5.0}")
++    check("保持时间在上界之内", deadline - 5.0 <= float(hi) + 1e-9,
++          f"{deadline - 5.0}")
++    clock.set(deadline - 1e-6)
++    c.tick()
++    check("未到点不松键", ("up", "e") not in events, f"{events}")
++    clock.set(deadline)
++    c.tick()
++    check("到点由 tick 松键", events[-1] == ("up", "e"), f"{events}")
++
++    # 攻击/跳跃冷却也带抖动
++    clock = FakeClock(0.0)
++    c2, _ = make_controller(clock, stub_press=True)
++    c2.try_attack(0)
++    gap = c2._attack_ready_at
++    check("攻击冷却 = ATTACK_DELAY + 抖动",
++          base <= gap <= base + spread, f"{gap}")
++    check("冷却内不会重复攻击", c2.try_attack(0) is False)
++    c2.try_jump(0.0)
++    jump_gap = c2._jump_ready_at
++    check("跳跃冷却 = JUMP_COOLDOWN + 抖动",
++          float(cfg.JUMP_COOLDOWN) <= jump_gap
++          <= float(cfg.JUMP_COOLDOWN) + float(cfg.JUMP_COOLDOWN_JITTER),
++          f"{jump_gap}")
++
++
++def test_patrol():
++    print("\n【9】无怪 1.5s 触发巡逻 / 梯子尝试换层")
++    clock = FakeClock(0.0)
++    c, events = make_controller(clock, stub_press=True)
++    fsm = CombatFSM(c, clock=clock, rng=random.Random(7))
++    player = det("Player", 500, 400, 50, 80, 0.9, 4)
++
++    fsm.update(player, [], [], now=0.0, frame_width=1366)
++    check("无怪 0s 原地待机", c.held_dir is None, f"{c.held_dir}")
++    clock.set(float(cfg.IDLE_PATROL_SEC) - 0.01)
++    fsm.update(player, [], [], now=float(cfg.IDLE_PATROL_SEC) - 0.01,
++               frame_width=1366)
++    check("无怪 1.49s 仍未巡逻", c.held_dir is None, f"{c.held_dir}")
++    clock.set(float(cfg.IDLE_PATROL_SEC) + 0.01)
++    fsm.update(player, [], [], now=float(cfg.IDLE_PATROL_SEC) + 0.01,
++               frame_width=1366)
++    check("超过 1.5s 开始左右巡逻", c.held_dir in ("left", "right"),
++          f"{c.held_dir}")
++    check("巡逻确实按下方向键",
++          any(kind == "down" and k in ("left", "right")
++              for kind, k in events), f"{events}")
++
++    # 梯子：概率拉满，玩家与梯子同 x → 按抓梯键，且冷却内不连按
++    old_prob = cfg.LADDER_TRY_PROB
++    cfg.LADDER_TRY_PROB = 1.0
++    try:
++        clock = FakeClock(0.0)
++        c2, events2 = make_controller(clock, stub_press=True)
++        fsm2 = CombatFSM(c2, clock=clock, rng=random.Random(0))
++        ladder = det("Ladder", 505, 300, 30, 120, 0.8, 1)
++        fsm2.update(player, [], [ladder], now=0.0, frame_width=1366)
++        clock.set(float(cfg.IDLE_PATROL_SEC) + 0.01)
++        fsm2.update(player, [], [ladder],
++                   now=float(cfg.IDLE_PATROL_SEC) + 0.01, frame_width=1366)
++        check("巡逻时按抓梯键", presses(events2, cfg.KEY_LADDER_GRAB) == 1,
++              f"{events2}")
++        clock.set(float(cfg.IDLE_PATROL_SEC) + 1.0)
++        fsm2.update(player, [], [ladder],
++                   now=float(cfg.IDLE_PATROL_SEC) + 1.0, frame_width=1366)
++        check("抓梯冷却内不连按",
++              presses(events2, cfg.KEY_LADDER_GRAB) == 1, f"{events2}")
++    finally:
++        cfg.LADDER_TRY_PROB = old_prob
++
++    # 梯子在远处：先朝梯子走，不直接按抓梯
++    clock = FakeClock(0.0)
++    c3, events3 = make_controller(clock, stub_press=False)
++    fsm3 = CombatFSM(c3, clock=clock, rng=random.Random(0))
++    far_ladder = det("Ladder", 900, 300, 30, 120, 0.8, 1)
++    old_prob = cfg.LADDER_TRY_PROB
++    cfg.LADDER_TRY_PROB = 1.0
++    try:
++        fsm3.update(player, [], [far_ladder], now=0.0, frame_width=1366)
++        clock.set(float(cfg.IDLE_PATROL_SEC) + 0.01)
++        fsm3.update(player, [], [far_ladder],
++                   now=float(cfg.IDLE_PATROL_SEC) + 0.01, frame_width=1366)
++    finally:
++        cfg.LADDER_TRY_PROB = old_prob
++    check("远处梯子先走向它", c3.held_dir == "right", f"{c3.held_dir}")
++    check("没到梯子不抓梯",
++          not any(kind == "down" and k == cfg.KEY_LADDER_GRAB
++                  for kind, k in events3), f"{events3}")
++
++    # 贴左边缘巡逻要折返向右，避免一直撞墙
++    clock = FakeClock(0.0)
++    c4, _ = make_controller(clock, stub_press=True)
++    fsm4 = CombatFSM(c4, clock=clock, rng=random.Random(1))
++    edge_player = det("Player", 30, 400, 50, 80, 0.9, 4)
++    fsm4.update(edge_player, [], [], now=0.0, frame_width=1000)
++    fsm4.update(edge_player, [], [], now=float(cfg.IDLE_PATROL_SEC) + 0.01,
++                frame_width=1000)
++    check("贴左边缘折返向右", c4.held_dir == "right", f"{c4.held_dir}")
++
++
++def test_ladder_exposure():
++    print("\n【10】Ladder 单独暴露，不污染 players/monsters")
++    d = YoloDetector.__new__(YoloDetector)
++    d._name_by_id = {1: "Ladder", 2: "Mushroom", 4: "Player"}
++    d.player_ids = {4}
++    d.monster_ids = {2}
++    d.ladder_ids = {1}
++    boxes = [Box(1, 0.8, [300, 100, 330, 260]),
++             Box(4, 0.9, [1, 2, 41, 62]),
++             Box(2, 0.8, [100, 2, 140, 62])]
++    frame = d._parse([types.SimpleNamespace(boxes=boxes)], 640, 480)
++    check("ladders=1", len(frame.ladders) == 1, f"{frame.ladders}")
++    check("梯子不进 monsters",
++          len(frame.monsters) == 1
++          and all(m.name != "Ladder" for m in frame.monsters),
++          f"{frame.monsters}")
++    check("梯子不影响 players 分离", len(frame.players) == 1, f"{frame.players}")
++    check("按模型 names 解析 Ladder ID",
++          resolve_class_ids({0: "Ground", 1: "Ladder", 2: "Mushroom",
++                             4: "Player"}, ("Ladder",), (1,)) == {1})
++    check("names 缺失时用 CLASS_LADDER 兜底",
++          resolve_class_ids({}, ("Ladder",), (int(cfg.CLASS_LADDER),))
++          == {int(cfg.CLASS_LADDER)})
++
++
++def test_blacklist():
++    print("\n【11】同目标超时拉黑 + 过期恢复")
++    clock = FakeClock(0.0)
++    c, events = make_controller(clock, stub_press=True)
++    fsm = CombatFSM(c, clock=clock, rng=random.Random(0))
++    player = det("Player", 500, 400, 50, 80, 0.9, 4)
++    mob = det("Mushroom", 600, 400, 40, 60, 0.9, 2)
++
++    t = 0.0
++    limit = float(cfg.TARGET_LOCK_TIMEOUT)
++    while t < limit - 0.2:
++        clock.set(t)
++        fsm.update(player, [mob], [], now=t, frame_width=1366)
++        t += 0.1
++    check("锁定未超时不拉黑", len(fsm.blacklist) == 0, f"{len(fsm.blacklist)}")
++    check("超时前一直是同一目标", fsm.target is not None)
++
++    clock.set(limit + 0.1)
++    fsm.update(player, [mob], [], now=limit + 0.1, frame_width=1366)
++    check("超过锁定上限拉黑目标", len(fsm.blacklist) == 1,
++          f"{len(fsm.blacklist)}")
++    check("拉黑当帧执行跳跃脱困",
++          presses(events, cfg.KEY_JUMP) >= 1, f"{events}")
++
++    clock.set(limit + 0.2)
++    fsm.update(player, [mob], [], now=limit + 0.2, frame_width=1366)
++    check("黑名单内的怪不再被锁定", fsm.target is None, f"{fsm.target}")
++
++    future = limit + float(cfg.TARGET_BLACKLIST_SEC) + 1.0
++    clock.set(future)
++    fsm.update(player, [mob], [], now=future, frame_width=1366)
++    check("黑名单过期后自动恢复",
++          len(fsm.blacklist) == 0 and fsm.target is not None,
++          f"{len(fsm.blacklist)} / {fsm.target}")
++
++
++def test_down_jump():
++    print("\n【12】安全下跳时序 / 退避")
++    clock = FakeClock(0.0)
++    c = GameController()
++    c.clock = clock
++    events = []
++    c._key_down = lambda k: events.append(("down", k))
++    c._key_up = lambda k: events.append(("up", k))
++
++    ok = c.start_down_jump(0.0)
++    check("下跳开始先按下 down",
++          ok and events[0] == ("down", cfg.KEY_DOWN), f"{events}")
++    hold = float(cfg.DOWN_JUMP_HOLD_SEC)
++    total = max(hold + 0.05, float(cfg.DOWN_JUMP_TOTAL_SEC))
++
++    clock.set(hold / 2.0)
++    status = c.update_down_jump()
++    check("先按住下、还没跳",
++          status == "holding"
++          and not any(k == cfg.KEY_JUMP for _, k in events), f"{status} {events}")
++
++    clock.set(hold)
++    status = c.update_down_jump()
++    check("按住够久才点跳",
++          status == "jumping" and ("down", cfg.KEY_JUMP) in events,
++          f"{status} {events}")
++
++    clock.set(total - 0.01)
++    status = c.update_down_jump()
++    check("总时长没到不松下键",
++          ("up", cfg.KEY_DOWN) not in events, f"{status} {events}")
++
++    clock.set(total + 0.001)
++    status = c.update_down_jump()
++    check("到总时长松手下键", status == "done"
++          and events[-1] == ("up", cfg.KEY_DOWN), f"{status} {events}")
++    check("冷却内不能连发第二次下跳", c.start_down_jump() is False)
++
++    # 超时路径：不完成时序就松键 + 退避
++    clock.set(total + float(cfg.DOWN_JUMP_COOLDOWN) + 5.0)
++    ok = c.start_down_jump()
++    check("冷却结束可以再次下跳", ok and c.down_jump_active(), f"{ok}")
++    timeout_at = clock.t + float(cfg.DOWN_JUMP_TIMEOUT) + 0.01
++    clock.set(timeout_at)
++    status = c.update_down_jump()
++    check("超时会松开下键", status == "timeout"
++          and events[-1] == ("up", cfg.KEY_DOWN), f"{status} {events}")
++    check("超时后退避期内不可重发", c.start_down_jump() is False)
++
++    # 状态机：ALLOW_BELOW_LAYER_TARGET=True 时对下方目标走安全下跳
++    old = cfg.ALLOW_BELOW_LAYER_TARGET
++    cfg.ALLOW_BELOW_LAYER_TARGET = True
++    try:
++        clock2 = FakeClock(0.0)
++        c2, events2 = make_controller(clock2, stub_press=False)
++        fsm = CombatFSM(c2, clock=clock2, rng=random.Random(0))
++        player = det("Player", 500, 400, 50, 80, 0.9, 4)
++        below = det("Snail", 500, 520, 40, 60, 0.9, 6)
++        fsm.update(player, [below], [], now=0.0, frame_width=1366)
++        check("允许下方目标时选中并开始下跳",
++              fsm.target is below and fsm.state == "downjump"
++              and any(k == cfg.KEY_DOWN for _, k in events2),
++              f"{fsm.state} {events2}")
++        clock2.set(hold)
++        fsm.update(player, [below], [], now=hold, frame_width=1366)
++        check("状态机按时间补跳",
++              any(k == cfg.KEY_JUMP for _, k in events2), f"{events2}")
++    finally:
++        cfg.ALLOW_BELOW_LAYER_TARGET = old
++
++
+ def main():
+     test_parse_excludes_player()
+     test_select_player()
+     test_nearest_target()
+     test_controller()
++    test_group_attack()
++    test_buff_cooldown()
++    test_pickup()
++    test_humanize_bounds()
++    test_patrol()
++    test_ladder_exposure()
++    test_blacklist()
++    test_down_jump()
+     print("-" * 60)
+     print(f"通过 {PASS}，失败 {FAIL}")
+     return 0 if FAIL == 0 else 1
+-- 
+2.47.3
+
