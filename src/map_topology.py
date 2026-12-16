@@ -435,7 +435,7 @@ class MapTopology:
     def edge_cost(self, edge):
         """规划代价 = 1 + 失败惩罚；关闭惩罚开关时恒为 1。"""
         penalty = 0
-        if bool(getattr(cfg, "NAV_EDGE_PENALTY_ENABLED", True)):
+        if bool(getattr(cfg, "NAV_EDGE_PENALTY_ENABLED", False)):
             penalty = int(self.edge_penalties.get(edge.instance_key(), 0))
         return 1.0 + float(penalty)
 
@@ -514,7 +514,7 @@ class MapTopology:
     # ── sidecar 绑定与热重载 ────────────────────────────────────────
     def attach_nav_state(self, topology_path, filename=None):
         """绑定 nav_state.json 并立刻读一次；失败只记录，不抛异常。"""
-        if not bool(getattr(cfg, "NAV_STATE_ENABLED", True)):
+        if not bool(getattr(cfg, "NAV_STATE_ENABLED", False)):
             return self
         try:
             store = NavStateFile(topology_path, filename)
