@@ -31,6 +31,26 @@ def _fmt_point(point):
         return str(point)
 
 
+def minimap_log_text(minimap):
+    """小地图可信度文本：fresh/stale/age（[标定] 日志与诊断行共用）。"""
+    minimap = minimap or {}
+    age = minimap.get("age")
+    return "fresh=%s stale=%s age=%s" % (
+        bool(minimap.get("fresh")), bool(minimap.get("stale")),
+        "n/a" if age is None else "%.1fs" % float(age))
+
+
+def player_detect_text(dets, pick="none"):
+    """感知分级文本（[状态] 与 HUD 共用）：players raw/kept 与选点结果。
+
+    raw/kept 不等 → 置信度过滤问题；相等但 sel=drop → select_player 选点问题；
+    sel=none → 本帧根本没有 Player 框（召回问题）；sel=carry → 沿用上一帧位置。
+    """
+    raw = int(getattr(dets, "player_raw", 0) or 0)
+    kept = len(getattr(dets, "players", ()) or ())
+    return "players raw/kept %d/%d sel=%s" % (raw, kept, pick or "none")
+
+
 def _minimap_state(minimap):
     minimap = minimap or {}
     if minimap.get("valid"):
@@ -39,9 +59,8 @@ def _minimap_state(minimap):
         text = str(minimap["error"])
     else:
         text = "invalid"
-    if minimap.get("stale"):
-        text += " stale"
-    return f"{text} {_fmt_point(minimap.get('point'))}"
+    return "%s %s %s" % (text, _fmt_point(minimap.get("point")),
+                         minimap_log_text(minimap))
 
 
 def _ladder_match(ladders, topology):

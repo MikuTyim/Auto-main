@@ -8,6 +8,11 @@
   · 验证控制器非阻塞移动/攻击/松开按键；
   · 新增：群攻阈值边界、Buff 冷却、拾取间隔、抖动上下界、
     无怪 1.5s 巡逻、Ladder 暴露、同目标超时拉黑与过期、安全下跳时序。
+  · P0-2：Player 置信度分级（raw/kept/sel）与日志字段；
+  · P0-3：小地图 ROI 内缩（剥标题栏）、静态 UI 拉黑、匹配半径与 prefer 有效期；
+    tools/fixtures/minimap 六张真机调试图只校验“不锁徽标/点不恒定”这类结构性质，
+    黄色 HSV 能否命中真角色点标明为 [PENDING] 待真机复核（不计通过）；
+  · P0-4：层基准只在 fresh 且非 stale 时用小地图，日志带 fresh/stale/age。
 
 跑法：python -m tools.verify_yolo_logic
 """
@@ -44,8 +49,9 @@ from src.controller import humanize_pm  # noqa: E402
 from src.custom_config import (  # noqa: E402
     apply_custom_config, parse_simple_yaml,
 )
-from src.dash import DashSkill  # noqa: E402
-from src.diagnose import build_diagnose_lines  # noqa: E402
+from src.diagnose import (  # noqa: E402
+    build_diagnose_lines, minimap_log_text, player_detect_text,
+)
 from src.line_switch import ChannelAction  # noqa: E402
 from src.login_guard import LoginGuard  # noqa: E402
 from src.low_hp_guard import LowHPGuard  # noqa: E402
@@ -60,6 +66,7 @@ from src.topology_manager import (  # noqa: E402
 from src.topology_recorder import TopologyRecorder  # noqa: E402
 from src.minimap_tracker import (  # noqa: E402
     LayerResolver, MinimapTracker, find_self_dot, minimap_roi_points,
+    select_self_dot,
 )
 from src.map_topology import load_topology, parse_topology  # noqa: E402
 from src.monitor import AnomalyMonitor, CrowdGuard  # noqa: E402
@@ -71,6 +78,7 @@ from src.utils import is_on_same_platform, select_nearest_monster  # noqa: E402
 
 PASS = 0
 FAIL = 0
+PENDING = 0
 
 
 def check(name, cond, detail=""):
@@ -81,6 +89,13 @@ def check(name, cond, detail=""):
     else:
         FAIL += 1
         print(f"  [FAIL] {name}  {detail}")
+
+
+def pending(name, detail=""):
+    """待真机复核项：既不算通过也不算失败，但汇总里单独计数，避免被当成绿。"""
+    global PENDING
+    PENDING += 1
+    print(f"  [PENDING] {name}  {detail}")
 
 
 def det(name, cx, cy, w=40, h=60, conf=0.9, cls=2):
@@ -1078,10 +1093,20 @@ def test_no_damage_blacklist():
 
 
 def test_minimap_geometry():
-    print("\n【22】小地图 ROI / 黄点定位")
+    print("\n【22】小地图 ROI（外框 + 内缩）/ 标记定位")
+    outer = minimap_roi_points((480, 640), inset=(0.0, 0.0, 0.0, 0.0))
     roi = minimap_roi_points((480, 640))
-    check("相对 ROI 换算成像素", roi == (0, 0, 141, 125), f"{roi}")
     check("非法帧尺寸返回 None", minimap_roi_points((0, 640)) is None)
+    # 1366×768 真机帧的固定锚点：内缩后 ROI 必须落在面板内且剥掉标题栏
+    full = minimap_roi_points((768, 1366))
+    check("1366×768 内缩 ROI 像素值", full == (9, 63, 147, 187), f"{full}")
+    check("内缩后仍在面板外框内",
+          outer[0] <= roi[0] and outer[1] <= roi[1]
+          and roi[2] <= outer[2] and roi[3] <= outer[3], f"{roi} vs {outer}")
+    check("上边界剥掉标题栏", roi[1] > outer[1], f"{roi} vs {outer}")
+    check("「★新地图」徽标（102..122, 6..17）不在 ROI 内",
+          full[1] > 17 and full[0] <= 102 and full[2] >= 122,
+          f"{full}")
 
     # 合成掩码：4 像素黄点 + 1 像素噪点；面积过滤应只留黄点
     mask = [[0] * 12 for _ in range(10)]
@@ -1133,6 +1158,8 @@ def test_minimap_layer_resolver():
 
     mm = resolver.minimap
     mm.valid = True
+    mm.fresh = True
+    mm.stale = False
     mm.point = (20.0, 20.0)
     band, source = resolver.band(440.0)
     expect = (int(cfg.MINIMAP_LAYER_KEY_OFFSET)
@@ -1165,6 +1192,260 @@ def test_minimap_layer_resolver():
         snap = tracker.update(None, now=102.0)
         check("超过容错窗口判定失效并回退",
               snap["valid"] is False and snap["point"] is None, f"{snap}")
+    finally:
+        cfg.MINIMAP_INTERVAL_SEC = old_interval
+
+
+def test_layer_freshness():
+    print("\n【23b】P0-4 层基准只信 fresh 且非 stale 的小地图点")
+    resolver = LayerResolver()
+    mm = resolver.minimap
+    mm.valid, mm.point = True, (20.0, 20.0)
+    mm.fresh, mm.stale = True, False
+    band, source = resolver.band(440.0)
+    check("fresh 且非 stale 才用 minimap", source == "minimap", f"{source}")
+
+    mm.stale = True
+    band, source = resolver.band(440.0)
+    check("stale=True 时 source 不得为 minimap",
+          source == "screen" and band == platform_band(440.0),
+          f"{band} {source}")
+
+    mm.stale, mm.fresh = False, False
+    band, source = resolver.band(440.0)
+    check("fresh=False 时 source 不得为 minimap",
+          source == "screen" and band == platform_band(440.0),
+          f"{band} {source}")
+
+    snap = resolver.snapshot()
+    check("snapshot 带 fresh/stale/age 字段",
+          all(k in snap for k in ("fresh", "stale", "age")), f"{snap}")
+    text = minimap_log_text({"fresh": False, "stale": True, "age": 0.4})
+    check("标定日志出现 fresh=False 与 age",
+          "fresh=False" in text and "stale=True" in text
+          and "age=0.4s" in text, text)
+
+    old_interval = cfg.MINIMAP_INTERVAL_SEC
+    cfg.MINIMAP_INTERVAL_SEC = 0.0
+    try:
+        tracker = MinimapTracker()
+        tracker.valid, tracker.point = True, (10.0, 30.0)
+        tracker.last_valid_at = 100.0
+        snap = tracker.update(None, now=100.5)
+        check("沿用旧点时 fresh=False 且 age>0",
+              snap["stale"] and snap["fresh"] is False
+              and snap["age"] is not None and snap["age"] >= 0.4,
+              f"{snap}")
+        resolver2 = LayerResolver()
+        resolver2.minimap.valid = True
+        resolver2.minimap.point = (10.0, 30.0)
+        resolver2.minimap.stale = True
+        check("stale 点不参与分层", resolver2.band(440.0)[1] == "screen")
+    finally:
+        cfg.MINIMAP_INTERVAL_SEC = old_interval
+
+
+def test_percept_grading():
+    print("\n【23c】P0-2 Player 置信度分级：raw / kept / 选点丢弃")
+    d = YoloDetector.__new__(YoloDetector)
+    d._name_by_id = {1: "Ladder", 2: "Mushroom", 4: "Player"}
+    d.player_ids = {4}
+    d.monster_ids = {2}
+    d.ladder_ids = {1}
+
+    boxes = [Box(4, 0.20, [400, 300, 460, 390]),
+             Box(2, 0.50, [600, 300, 640, 360]),
+             Box(1, 0.60, [700, 200, 720, 400])]
+    frame = d._parse([types.SimpleNamespace(boxes=boxes)], 1366, 768)
+    check("Player@0.20 → raw=1 kept=0",
+          frame.player_raw == 1 and frame.player_kept == 0,
+          f"raw={frame.player_raw} kept={frame.player_kept}")
+    check("被置信度过滤的框不进 players",
+          len(frame.players) == 0 and frame.player_dropped == 1,
+          f"{frame.players}")
+    check("Mob@0.5 / Ladder@0.6 仍按类别保留",
+          len(frame.monsters) == 1 and len(frame.ladders) == 1,
+          f"mobs={len(frame.monsters)} ladders={len(frame.ladders)}")
+    text = player_detect_text(frame, "conf")
+    check("日志字段齐全（players raw/kept sel）",
+          "players raw/kept 1/0" in text and "sel=conf" in text, text)
+
+    # 有框但被 select_player 丢弃：raw==kept，dist 超过锚点半径
+    far = d._parse([types.SimpleNamespace(
+        boxes=[Box(4, 0.90, [10, 10, 70, 100])])], 1366, 768)
+    check("有框但离锚点太远 → 选点返回 None",
+          far.player_raw == far.player_kept == 1
+          and d.select_player(far) is None,
+          f"raw={far.player_raw} kept={far.player_kept}")
+    check("选点丢弃时日志能区分过滤问题",
+          "sel=drop" in player_detect_text(far, "drop"))
+
+
+def test_minimap_static_ui():
+    print("\n【23d】P0-3 连续 K 帧不动的候选点判为 UI 并拉黑")
+    old_frames = cfg.MINIMAP_STATIC_UI_FRAMES
+    cfg.MINIMAP_STATIC_UI_FRAMES = 3
+    try:
+        badge = (114.0, 12.0, 40)
+        tracker = MinimapTracker()
+        now = 0.0
+        for i in range(3):
+            tracker._update_static_ui(
+                [badge, (60.0 + 10.0 * i, 90.0, 20)], now)
+            now += 0.1
+        blocked = tracker.blacklist_points(now)
+        check("静止徽标被拉黑",
+              any(abs(p[0] - 114) < 2 and abs(p[1] - 12) < 2 for p in blocked),
+              f"{blocked}")
+        dot = select_self_dot([badge, (95.0, 90.0, 20)], blacklist=blocked)
+        check("选点跳过黑名单里的 UI", dot == (95.0, 90.0), f"{dot}")
+
+    finally:
+        cfg.MINIMAP_STATIC_UI_FRAMES = old_frames
+
+    # 下面两条用默认 K：站桩不动 / 慢速移动都不该把自己拉黑
+    still = MinimapTracker()
+    for i in range(6):
+        still._update_static_ui([(80.0, 97.0, 10)], i * 0.1)
+    check("整幅静止（角色站桩）不拉黑自己",
+          still.blacklist_points(1.0) == [],
+          f"{still.blacklist_points(1.0)}")
+
+    walk = MinimapTracker()
+    for i in range(12):
+        walk._update_static_ui([(20.0 + float(i), 90.0, 10)], i * 0.1)
+    check("小地图上 1px/帧 慢走的主角不被拉黑",
+          walk.blacklist_points(2.0) == [],
+          f"{walk.blacklist_points(2.0)}")
+
+    check("MINIMAP_MATCH_RADIUS 收窄到 20",
+          int(cfg.MINIMAP_MATCH_RADIUS) == 20, f"{cfg.MINIMAP_MATCH_RADIUS}")
+    cands = [(10.0, 10.0, 30), (10.0, 25.0, 10)]
+    check("20px 内就近优先", select_self_dot(cands, prefer=(10.0, 45.0))
+          == (10.0, 25.0))
+    check("超出匹配半径按面积回退",
+          select_self_dot(cands, prefer=(10.0, 45.0), match_radius=19.0)
+          == (10.0, 10.0))
+
+    tracker = MinimapTracker()
+    tracker.raw = (10.0, 10.0)
+    tracker.last_valid_at = 100.0
+    check("0.5s 内 prefer 有效", tracker._prefer(100.3) == (10.0, 10.0))
+    check("超过 0.5s prefer 失效", tracker._prefer(100.6) is None)
+
+
+MINIMAP_FIXTURE_DIR = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "fixtures", "minimap")
+# 六帧真机调试图（截自 debug_20261216_1514xx_*.png 的左上角小地图区域）。
+# 期望值刻意不写死坐标：ROI 已经剥掉标题栏，这里只断言“不会锁在徽标/标题栏、
+# 六帧点不恒定”这类结构性质；颜色标定是否命中真角色点单独标 [PENDING]。
+MINIMAP_FIXTURE_NAMES = (
+    "f1_20261216_151423.png",
+    "f2_20261216_151425.png",
+    "f3_20261216_151427.png",
+    "f4_20261216_151429.png",
+    "f5_20261216_151431.png",
+    "f6_20261216_151433.png",
+)
+# 「★新地图」橙色徽标（整帧像素 x1, x2, y1, y2）
+MINIMAP_FIXTURE_BADGE = (102, 122, 6, 17)
+
+
+def _in_badge(point):
+    x1, x2, y1, y2 = MINIMAP_FIXTURE_BADGE
+    return x1 <= point[0] <= x2 and y1 <= point[1] <= y2
+
+
+def _load_fixture_frame(cv2, name):
+    """调试图只存了左上角（小地图所在）区域，这里还原成 1366×768 整帧。"""
+    path = os.path.join(MINIMAP_FIXTURE_DIR, name)
+    crop = cv2.imread(path, cv2.IMREAD_COLOR)
+    if crop is None:
+        return None
+    frame = np.zeros((768, 1366, 3), dtype=np.uint8)
+    frame[:crop.shape[0], :crop.shape[1]] = crop
+    return frame
+
+
+def test_minimap_fixtures():
+    print("\n【23e】P0-3 真机六帧 fixture：不锁标题栏徽标 / 点不恒定")
+    try:
+        import cv2
+    except Exception:                                            # noqa: BLE001
+        pending("真机六帧 fixture 校验",
+                "当前环境没有 cv2，未能跑")
+        return
+    if not os.path.isdir(MINIMAP_FIXTURE_DIR):
+        pending("真机六帧 fixture 校验",
+                f"缺少 fixture 目录 {MINIMAP_FIXTURE_DIR}")
+        return
+
+    roi = minimap_roi_points((768, 1366))
+    check("ROI 已剥掉标题栏（上边界 > 徽标下沿）",
+          roi[1] > MINIMAP_FIXTURE_BADGE[3], f"{roi}")
+
+    points = []
+    for name in MINIMAP_FIXTURE_NAMES:
+        frame = _load_fixture_frame(cv2, name)
+        if frame is None:
+            check(f"读取 fixture {name}", False, "cv2.imread 返回 None")
+            points.append(None)
+            continue
+        result = MinimapTracker().detect(frame, now=0.0)
+        point = result["point"]
+        # 换成整帧坐标，便于和徽标/标题栏比对
+        img = None if point is None else (roi[0] + point[0], roi[1] + point[1])
+        points.append(img)
+        check(f"{name} 不把徽标当角色点",
+              img is None or not _in_badge(img), f"{img}")
+
+    got = [p for p in points if p is not None]
+    check("六帧都没有落在徽标区域",
+          all(not _in_badge(p) for p in got), f"{got}")
+    check("检出点都在 ROI 内（y 不小于 ROI 上沿）",
+          all(p[1] >= roi[1] for p in got), f"{roi} {got}")
+
+    if len(got) < 2:
+        pending("六帧点不恒定",
+                f"仅 {len(got)} 帧有候选点，无法判断（点={points}）")
+    else:
+        distinct = {(round(p[0]), round(p[1])) for p in got}
+        check("六帧点不恒定（不是锁在某个 UI 点）",
+              len(distinct) > 1, f"{sorted(distinct)}")
+
+    # 颜色标定的有效性不在离线 fixture 上下结论：只如实报出观察到的现象
+    top_band = [p for p in got if (p[1] - roi[1]) < 25]
+    repeats = {}
+    for point in got:
+        key = (round(point[0], 1), round(point[1], 1))
+        repeats[key] = repeats.get(key, 0) + 1
+    stuck = [k for k, n in repeats.items() if n >= 3]
+    notes = []
+    if not got:
+        notes.append("六帧都没有候选点（dot_not_found）")
+    if top_band:
+        notes.append(f"{len(top_band)}/{len(got)} 帧落在 ROI 顶部 25px"
+                     f"（HUD 文本/标题残留）：{sorted(set(top_band))}")
+    if stuck:
+        notes.append(f"{len(stuck)} 个坐标在 ≥3 帧重复出现（疑似静态地形/图标）：{stuck}")
+    if notes:
+        pending("黄色 HSV 在六帧真机图上是否命中真角色点",
+                "；".join(notes) + "。需关掉 DEBUG_HUD 或换无叠加截图复核")
+
+    # 连续喂六帧：状态机层面不能出现沿用旧点（stale）或把自己拉黑
+    old_interval = cfg.MINIMAP_INTERVAL_SEC
+    cfg.MINIMAP_INTERVAL_SEC = 0.0
+    try:
+        tracker = MinimapTracker()
+        stale = 0
+        for index, name in enumerate(MINIMAP_FIXTURE_NAMES, 1):
+            frame = _load_fixture_frame(cv2, name)
+            snap = tracker.update(frame, now=index * 0.5)
+            stale += 1 if snap["stale"] else 0
+        check("连续六帧未进入 stale 沿用旧点", stale == 0, f"stale={stale}")
+        check("六帧离线跑不出静态 UI 误拉黑",
+              tracker.blacklist_points(tracker._now) == [],
+              f"{tracker.blacklist_points(tracker._now)}")
     finally:
         cfg.MINIMAP_INTERVAL_SEC = old_interval
 
@@ -2544,6 +2825,10 @@ def main():
     test_no_damage_blacklist()
     test_minimap_geometry()
     test_minimap_layer_resolver()
+    test_layer_freshness()
+    test_percept_grading()
+    test_minimap_static_ui()
+    test_minimap_fixtures()
     test_minimap_switch_layer()
     test_dry_run_driver()
     test_topology_parse_and_plan()
@@ -2567,7 +2852,7 @@ def main():
     test_low_hp_fallback()
     test_phase8_disabled_baseline()
     print("-" * 60)
-    print(f"通过 {PASS}，失败 {FAIL}")
+    print(f"通过 {PASS}，失败 {FAIL}，待验证 {PENDING}")
     return 0 if FAIL == 0 else 1
 
 

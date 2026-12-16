@@ -108,6 +108,11 @@ class FrameDetections:
     height: int = 0
     inference_ms: float = 0.0
     error: str = ""
+    # P0-2 感知分级：原始阈值以上（player_raw）与过 PLAYER_CONF_THRESHOLD 后
+    # 保留（player_kept）。两者不等说明是“置信度过滤”问题；相等但
+    # select_player 仍返回 None 才是“选点/锚点”问题。
+    player_raw: int = 0
+    player_kept: int = 0
 
     def __bool__(self):
         return bool(self.detections or self.players or self.monsters
@@ -115,6 +120,11 @@ class FrameDetections:
 
     def player(self):
         return self.players[0] if self.players else None
+
+    @property
+    def player_dropped(self):
+        """被 PLAYER_CONF_THRESHOLD 丢掉的 Player 框数量。"""
+        return max(0, int(self.player_raw) - int(self.player_kept))
 
 
 class YoloDetector:
@@ -187,6 +197,7 @@ class YoloDetector:
 
     def _parse(self, results, width, height):
         dets, players, monsters, ladders = [], [], [], []
+        player_raw = 0
         try:
             boxes = results[0].boxes if results else None
         except Exception:
@@ -204,6 +215,9 @@ class YoloDetector:
             det = Detection(x1, y1, x2, y2, conf, cls_id, name)
             dets.append(det)
             if cls_id in self.player_ids:
+                # 原始阈值以上先记一笔，再看是否过玩家阈值：
+                # raw 与 kept 分开统计，日志才能分辨“召回不足”还是“过滤太狠”
+                player_raw += 1
                 if conf >= float(PLAYER_CONF_THRESHOLD):
                     players.append(det)
             elif cls_id in self.monster_ids:
@@ -215,7 +229,9 @@ class YoloDetector:
                     ladders.append(det)
         return FrameDetections(detections=dets, players=players,
                                monsters=monsters, ladders=ladders,
-                               width=width, height=height)
+                               width=width, height=height,
+                               player_raw=player_raw,
+                               player_kept=len(players))
 
     # ── 玩家选择（自己的角色）──────────────────────────────────────
     def select_player(self, frame, last_player=None):
