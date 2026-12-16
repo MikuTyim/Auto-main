@@ -9,6 +9,15 @@
   · config.MAP_TOPOLOGY      内联 dict，适合临时调参；
   · config.MAP_TOPOLOGY_PATH 独立 JSON 文件，见 map_data/topology_example.json。
 
+可执行边（规划层第一步）：
+  · 只有 EXECUTABLE_ACTIONS 里的动作才会被 plan() 走：它必须与
+    combat_fsm._execute_step 的真实分支一一对应（ladder=走到 x 按抓梯、
+    drop=按住下点跳、jump=点跳）；
+  · fall / climb_down / rope 目前没有真实键位与时序，只作为拓扑表达保留，
+    解析、校验、as_dict() 画布数据都带上 executable=False，绝不丢弃——
+    丢掉它们会让“这张图其实有绳子”的信息在编辑/审计时彻底消失；
+  · 规划时这类边直接跳过，所以不会出现“走到绳子位置按抓梯键”的空转。
+
 JSON schema：
   {
     "map_name": "Henesys",                       // 可选，仅用于日志
@@ -25,8 +34,10 @@ JSON schema：
       // type=ladder 必填 x（梯子/绳子的水平坐标，按该 x 走过去抓）
       {"from": 2, "to": 1, "type": "drop", "x_min": 300, "x_max": 420},
       // type=drop 必填 x_min/x_max（下跳区间，走到区间中点后按住下+跳）
-      {"from": 1, "to": 3, "type": "jump", "x": 700}
+      {"from": 1, "to": 3, "type": "jump", "x": 700},
       // type=jump 必填 x（跳跃点；走到附近后起跳）
+      {"from": 3, "to": 4, "type": "rope", "x": 520}
+      // type=rope/climb_down/fall 能解析、能画、但不参与规划（见上）
     ]
   }
 
@@ -42,8 +53,23 @@ y_band 怎么填：
     消歧，按错误处理；
   · edge 的走位落点（ladder/jump 的 x、drop 的区间中点）必须落在 from 平台的
     x_min~x_max 与窗口宽度内；from==to 的自环直接丢弃；
+  · 非 executable 边的落点问题只记 errors 不阻断（它本来就不参与规划，坐标
+    写歪最多是画布数据显示难看，不该让整张图导航失效）；
   · 坐标系不一致会让整张拓扑 active=False，并在 errors 里写「拓扑在该分层模式
     下不可用」——按错的 y_band/x 走位比不导航更危险。
+
+规划（第一步：Dijkstra + 失败惩罚 + 禁用边）：
+  · plan() 用 Dijkstra 而不是 BFS：边代价 = 1 + 该边实例的失败惩罚，
+    所以“走得通但失败过”的边会被自动让位给多一段的绕行；
+  · 失败惩罚只在内存里（edge_penalties），换图/换线必须清空——旧图的失败经验
+    套到新图只会把好好的路让开。key 是 (action, from, to, round(walk_x))：
+    同一对平台之间可以有多条同动作边（两把相邻的梯子），不能合并；
+  · 惩罚阶梯 2^n-1（1/3/7…）并以 NAV_EDGE_PENALTY_CAP 封顶；
+  · 禁用边按 (action, from, to) 拉黑，规划直接跳过；持久化在拓扑 JSON 同目录的
+    nav_state.json（不写回地图 JSON），先写 .tmp 再 os.replace 原子替换，
+    文件缺失/半截内容只降级为空表并记 state_errors，不影响主循环；
+  · sidecar 按地图名分组（maps.<地图名>.disabled_edges）：同一目录里多张图的
+    platform_id 都从 1 开始，平铺会互相污染。
 
 示例文件：map_data/topology_example.json 与 map_data/topologies/example_map.json
 带 "sample": true，只能当模板复制，TopologyManager.load / preflight 会拒绝把
@@ -55,16 +81,186 @@ y_band 怎么填：
 
 from __future__ import annotations
 
+import heapq
 import json
 import math
 import os
-from collections import deque
+import time
 from dataclasses import dataclass
 
 from . import config as cfg
 from .monster_state import platform_band
 
-EDGE_ACTIONS = ("ladder", "drop", "jump")
+# 可执行动作：必须与 combat_fsm._execute_step 的真实分支逐一对应。
+# ladder → 走到 x 按抓梯键；drop → 按住下+点跳；jump → 走到 x 点跳。
+EXECUTABLE_ACTIONS = ("ladder", "drop", "jump")
+# 可解析动作：可执行动作 + 目前没有键位的拓扑表达动作（fall/climb_down/rope）。
+KNOWN_ACTIONS = EXECUTABLE_ACTIONS + ("fall", "climb_down", "rope")
+# 向后兼容：旧代码把 EDGE_ACTIONS 当“能解析的动作集合”用。
+EDGE_ACTIONS = KNOWN_ACTIONS
+
+NAV_STATE_VERSION = 1
+DEFAULT_NAV_STATE_FILENAME = "nav_state.json"
+# sidecar 首次 poll 的哨兵：与“文件不存在（None）”区分，保证 attach 后立刻读一次。
+_UNPOLLED = object()
+
+
+def edge_instance_key(action, from_id, to_id, walk_x):
+    """边实例 key：(action, from, to, round(walk_x))。
+
+    为什么带 walk_x：同一对平台之间常有多条同动作边（两把并排的梯子），
+    只按 (action,from,to) 会把两条边的失败经验并成一条，惩罚也就落错地方。
+    """
+    return (str(action), int(from_id), int(to_id), int(round(float(walk_x))))
+
+
+def edge_disabled_key(action, from_id, to_id):
+    """禁用边 key：(action, from, to)；不看 x，方便人工在 sidecar 里拉黑整条边。"""
+    return (str(action), int(from_id), int(to_id))
+
+
+def nav_state_path(topology_path, filename=None):
+    """sidecar 路径：固定放在拓扑 JSON 同目录，只取文件名的 basename。
+
+    为什么强制同目录：地图 JSON 常按目录分发（map_data/topologies/*.json），
+    同目录才方便整包拷走；filename 里带路径（绝对/相对）一律拍平成文件名，
+    避免误写到工作目录或用户目录。
+    """
+    name = str(filename if filename is not None
+               else getattr(cfg, "NAV_STATE_FILENAME",
+                            DEFAULT_NAV_STATE_FILENAME) or "").strip()
+    name = os.path.basename(name) or DEFAULT_NAV_STATE_FILENAME
+    directory = os.path.dirname(os.path.abspath(str(topology_path)))
+    return os.path.join(directory, name)
+
+
+def _disabled_entries(block, errors, where):
+    """把一段 disabled_edges 数据规整成 [(action, from, to)]，坏条目只记录不抛。"""
+    raw = block.get("disabled_edges") if isinstance(block, dict) else None
+    out = []
+    for index, item in enumerate(raw or ()):
+        try:
+            if isinstance(item, dict):
+                action = str(item["action"]).strip().lower()
+                from_id, to_id = int(item["from"]), int(item["to"])
+            else:
+                action = str(item[0]).strip().lower()
+                from_id, to_id = int(item[1]), int(item[2])
+        except Exception as e:                                   # noqa: BLE001
+            errors.append(f"{where} disabled_edges[{index}] 字段非法: {e}")
+            continue
+        if not action:
+            errors.append(f"{where} disabled_edges[{index}] 缺少 action，已忽略")
+            continue
+        out.append((action, from_id, to_id))
+    return out
+
+
+class NavStateFile:
+    """一张地图的导航状态 sidecar（nav_state.json）读写。
+
+    写：先写 `<path>.tmp` 再 os.replace——读方（热重载/人工查看）永远看不到
+    半截 JSON；读：文件不存在、被截断、结构不对都只返回空表 + 错误文本，
+    绝不抛异常、也绝不覆盖读取失败的文件（覆盖会丢掉人工刚改的内容）。
+    """
+
+    def __init__(self, topology_path, filename=None):
+        self.topology_path = str(topology_path or "")
+        self.path = nav_state_path(self.topology_path, filename)
+        self.map_key = os.path.splitext(
+            os.path.basename(self.topology_path))[0]
+        self.last_errors = []
+        self._stamp = _UNPOLLED
+
+    # ── 读 ──────────────────────────────────────────────────────────
+    def _stamp_of(self):
+        try:
+            st = os.stat(self.path)
+        except OSError:
+            return None
+        return (int(st.st_mtime_ns), int(st.st_size))
+
+    def poll(self):
+        """文件没变返回 None；变了返回最新禁用边列表（可能为空表）。"""
+        stamp = self._stamp_of()
+        # _UNPOLLED 哨兵：首次调用即使文件不存在也要读一次，把“缺失”转成空表
+        if self._stamp is not _UNPOLLED and stamp == self._stamp:
+            return None
+        self._stamp = stamp
+        return self.read()
+
+    def read(self):
+        """返回禁用边列表；错误写进 last_errors（文件正常时为空）。"""
+        self.last_errors = []
+        try:
+            with open(self.path, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+        except FileNotFoundError:
+            return []
+        except Exception as e:                                   # noqa: BLE001
+            self.last_errors.append(f"读取导航状态 {self.path} 失败: {e}")
+            return []
+        if not isinstance(data, dict):
+            self.last_errors.append(f"导航状态 {self.path} 不是 JSON 对象，已忽略")
+            return []
+        maps = data.get("maps")
+        if isinstance(maps, dict):
+            block = maps.get(self.map_key)
+            return _disabled_entries(block, self.last_errors,
+                                     f"{self.map_key}")
+        # 兼容手写的平铺格式：{"disabled_edges": [...]}
+        return _disabled_entries(data, self.last_errors, self.map_key)
+
+    # ── 写 ──────────────────────────────────────────────────────────
+    def _read_raw(self):
+        try:
+            with open(self.path, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+        except FileNotFoundError:
+            return {}
+        except Exception:                                        # noqa: BLE001
+            # 半截/损坏：当作空表重写，避免这份坏数据一直卡住持久化
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def write(self, entries):
+        """原子写当前地图的禁用边；返回 (ok, 路径或原因)。
+
+        保留文件里其它地图的分组：同一拓扑目录通常有多张图，整份覆盖会把
+        别的图刚拉黑的边清掉。
+        """
+        try:
+            maps = self._read_raw().get("maps")
+            maps = dict(maps) if isinstance(maps, dict) else {}
+            maps[self.map_key] = {
+                "disabled_edges": [
+                    {"action": action, "from": int(from_id), "to": int(to_id)}
+                    for action, from_id, to_id in sorted(entries)
+                ],
+            }
+            payload = {
+                "version": NAV_STATE_VERSION,
+                "updated": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                "maps": maps,
+            }
+            directory = os.path.dirname(self.path)
+            if directory:
+                os.makedirs(directory, exist_ok=True)
+            tmp = self.path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh, ensure_ascii=False, indent=2)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp, self.path)       # 原子替换：读方看不到半截文件
+            self._stamp = self._stamp_of()
+        except Exception as e:                                   # noqa: BLE001
+            try:
+                if os.path.exists(self.path + ".tmp"):
+                    os.remove(self.path + ".tmp")
+            except OSError:
+                pass
+            return False, f"写导航状态 {self.path} 失败: {e}"
+        return True, self.path
 
 
 @dataclass(frozen=True)
@@ -90,6 +286,14 @@ class TopoEdge:
     x: float = 0.0
     x_min: float = 0.0
     x_max: float = 0.0
+    # 显式传值时只作“建议”：动作白名单优先，rope 传 True 也会被压成 False。
+    executable: bool | None = None
+
+    def __post_init__(self):
+        wanted = (self.action in EXECUTABLE_ACTIONS
+                  if self.executable is None else bool(self.executable))
+        object.__setattr__(
+            self, "executable", wanted and self.action in EXECUTABLE_ACTIONS)
 
     @property
     def walk_x(self):
@@ -98,14 +302,37 @@ class TopoEdge:
             return (self.x_min + self.x_max) / 2.0
         return self.x
 
+    def instance_key(self):
+        """失败惩罚表的 key；同一 (action,from,to) 的多条边靠 walk_x 区分。"""
+        return edge_instance_key(self.action, self.from_id, self.to_id,
+                                 self.walk_x)
+
     def as_step(self):
+        """规划输出的一段路径。
+
+        from / key 是新增字段：from 让失败回写不必再猜起点，key 直接就是
+        惩罚表的键；旧调用方只读 action/x/to，多出的键不影响它们。
+        """
         return {
             "action": self.action,
             "x": self.walk_x,
             "x_min": self.x_min,
             "x_max": self.x_max,
             "to": self.to_id,
+            "from": self.from_id,
+            "key": self.instance_key(),
         }
+
+    def as_dict(self):
+        """画布/审计用的序列化：非 executable 边也在这里，并带 executable 标记。"""
+        data = {"from": self.from_id, "to": self.to_id, "type": self.action,
+                "executable": bool(self.executable)}
+        if self.action == "drop":
+            data["x_min"] = self.x_min
+            data["x_max"] = self.x_max
+        else:
+            data["x"] = self.x
+        return data
 
 
 class MapTopology:
@@ -121,6 +348,15 @@ class MapTopology:
         # 被 F5/F6 或自动识图激活去挂机——示例坐标全是编的，按它走只会掉台。
         self.sample = bool(sample)
         self._by_id = {n.platform_id: n for n in self.platforms}
+        # ── 规划层状态（内存态，换图换实例即清空）──────────────────
+        # {(action, from, to, round(walk_x)): 惩罚值}，阶梯 2^n-1 到 cap 封顶
+        self.edge_penalties = {}
+        # {(action, from, to)}：人工/FSM 拉黑的边，规划直接跳过
+        self.disabled_edges = set()
+        # sidecar 读写异常（半截 JSON、写失败）：只用于日志，不影响导航
+        self.state_errors = []
+        self._nav_file = None
+        self._state_polled_at = 0.0
 
     @property
     def active(self):
@@ -190,25 +426,189 @@ class MapTopology:
                 best, best_score = node, score
         return best
 
-    def plan(self, start_id, goal_id):
-        """BFS 最短路径；返回 [{action, x, x_min, x_max, to}, ...]，不可达返回 []。"""
+    # ── 失败惩罚 / 禁用边（规划层第一步）───────────────────────────
+    def edge_disabled(self, edge):
+        """该边是否被拉黑（按 action/from/to，不看 walk_x）。"""
+        return edge_disabled_key(edge.action, edge.from_id,
+                                 edge.to_id) in self.disabled_edges
+
+    def edge_cost(self, edge):
+        """规划代价 = 1 + 失败惩罚；关闭惩罚开关时恒为 1。"""
+        penalty = 0
+        if bool(getattr(cfg, "NAV_EDGE_PENALTY_ENABLED", True)):
+            penalty = int(self.edge_penalties.get(edge.instance_key(), 0))
+        return 1.0 + float(penalty)
+
+    def _penalty_cap(self, cap=None):
+        raw = getattr(cfg, "NAV_EDGE_PENALTY_CAP", 7) if cap is None else cap
+        try:
+            return max(1, int(raw))
+        except Exception:                                        # noqa: BLE001
+            return 7
+
+    def penalize_step(self, step, cap=None):
+        """失败回写：直接喂 plan()/as_step() 的一段路径，返回新的惩罚值。
+
+        为什么用 step 而不是 (action,from,to,x)：FSM 手里只有 step，
+        再让它拆字段容易把下跳的中点 x 传成区间端点，惩罚就落到另一条边上。
+        """
+        try:
+            key = edge_instance_key(step.get("action"), step.get("from"),
+                                    step.get("to"), step.get("x"))
+        except Exception as e:                                   # noqa: BLE001
+            self.state_errors.append(f"失败回写字段不全: {e}")
+            return 0
+        return self._bump_penalty(key, cap)
+
+    def _bump_penalty(self, key, cap=None):
+        cap = self._penalty_cap(cap)
+        # 2^n-1 阶梯：0→1→3→7→…，用 2p+1 递推等价于 2^n-1，超过 cap 就封顶
+        nxt = min(2 * int(self.edge_penalties.get(key, 0)) + 1, cap)
+        self.edge_penalties[key] = nxt
+        return nxt
+
+    def clear_edge_penalties(self):
+        """清空失败惩罚（换图/换线调用）；返回清掉的条数。"""
+        count = len(self.edge_penalties)
+        self.edge_penalties.clear()
+        return count
+
+    def apply_disabled_edges(self, entries):
+        """整体替换禁用边集合；entries 支持 (action,from,to) 或同名字典。"""
+        errors = []
+        parsed = _disabled_entries(
+            {"disabled_edges": list(entries or ())}, errors, "禁用边")
+        self.disabled_edges = set(parsed)
+        if errors:
+            self.state_errors.extend(errors)
+        return len(self.disabled_edges)
+
+    def disable_edge(self, action, from_id, to_id, persist=True):
+        """拉黑一条边；persist=True 时原子写 sidecar。返回 (ok, 说明)。"""
+        key = edge_disabled_key(action, from_id, to_id)
+        self.disabled_edges.add(key)
+        if not persist:
+            return True, f"已禁用 {key}（仅内存）"
+        store = self._nav_file
+        if store is None:
+            return True, f"已禁用 {key}（无 sidecar 路径，未持久化）"
+        ok, detail = store.write(self.disabled_edges)
+        if not ok:
+            self.state_errors.append(detail)
+        return ok, detail
+
+    def enable_edge(self, action, from_id, to_id, persist=True):
+        """解除拉黑；persist=True 时同步写 sidecar。"""
+        key = edge_disabled_key(action, from_id, to_id)
+        self.disabled_edges.discard(key)
+        if not persist:
+            return True, f"已解除 {key}（仅内存）"
+        store = self._nav_file
+        if store is None:
+            return True, f"已解除 {key}（无 sidecar 路径，未持久化）"
+        ok, detail = store.write(self.disabled_edges)
+        if not ok:
+            self.state_errors.append(detail)
+        return ok, detail
+
+    # ── sidecar 绑定与热重载 ────────────────────────────────────────
+    def attach_nav_state(self, topology_path, filename=None):
+        """绑定 nav_state.json 并立刻读一次；失败只记录，不抛异常。"""
+        if not bool(getattr(cfg, "NAV_STATE_ENABLED", True)):
+            return self
+        try:
+            store = NavStateFile(topology_path, filename)
+        except Exception as e:                                   # noqa: BLE001
+            self.state_errors.append(f"导航状态初始化失败: {e}")
+            return self
+        self._nav_file = store
+        self.apply_disabled_edges(store.read())
+        if store.last_errors:
+            self.state_errors.extend(store.last_errors)
+        return self
+
+    def _pump_nav_state(self):
+        """按 NAV_STATE_RELOAD_SEC 节流检查 sidecar 变化（规划时顺带热重载）。
+
+        为什么在 plan() 里做：主循环/FSM 不在本层可改范围内，规划是唯一
+        “本层自己会周期性被调用”的位置；节流后最多每 N 秒 stat 一次文件。
+        """
+        store = self._nav_file
+        if store is None:
+            return
+        try:
+            interval = float(getattr(cfg, "NAV_STATE_RELOAD_SEC", 1.0))
+        except Exception:                                        # noqa: BLE001
+            interval = 1.0
+        now = time.monotonic()
+        if interval > 0 and (now - self._state_polled_at) < interval:
+            return
+        self._state_polled_at = now
+        try:
+            entries = store.poll()
+        except Exception as e:                                   # noqa: BLE001
+            self.state_errors.append(f"导航状态热重载失败: {e}")
+            return
+        if entries is None:
+            return
+        self.apply_disabled_edges(entries)
+        self.state_errors.extend(store.last_errors)
+
+    # ── 规划 ────────────────────────────────────────────────────────
+    def plan(self, start_id, goal_id, policy=None, heuristic=0):
+        """Dijkstra 最短路径；返回 as_step() 列表，不可达返回 [].
+
+        policy / heuristic 是给后续策略层留的形参，当前不参与计算（heuristic
+        恒按 0 处理），调用方签名保持不变。边代价 = 1 + 失败惩罚，且只走
+        executable 边、跳过 disabled 边——禁用整条通路时返回 []，让上层按
+        “不可达”走保底逻辑，而不是硬闯。
+        """
+        self._pump_nav_state()
         if not self.active or start_id is None or goal_id is None:
             return []
         start, goal = int(start_id), int(goal_id)
         if start == goal:
             return []
-        prev = {start: None}
-        queue = deque([start])
-        while queue:
-            pid = queue.popleft()
+
+        dist = {start: 0.0}
+        prev = {}
+        done = set()
+        # (代价, 入堆序号, 平台)：序号保证同代价时也按插入顺序出堆，结果可复现
+        heap = [(0.0, 0, start)]
+        seq = 1
+        while heap:
+            cost, _order, pid = heapq.heappop(heap)
+            if pid in done:
+                continue
+            done.add(pid)
+            if pid == goal:
+                break
             for edge in self.neighbors(pid):
-                if edge.to_id in prev:
+                if not edge.executable or self.edge_disabled(edge):
                     continue
-                prev[edge.to_id] = (pid, edge)
-                if edge.to_id == goal:
-                    return _steps_from(prev, goal)
-                queue.append(edge.to_id)
-        return []
+                if edge.to_id in done:
+                    continue
+                new_cost = cost + self.edge_cost(edge)
+                old_cost = dist.get(edge.to_id)
+                if old_cost is None or new_cost < old_cost - 1e-9:
+                    dist[edge.to_id] = new_cost
+                    prev[edge.to_id] = (pid, edge)
+                    heapq.heappush(heap, (new_cost, seq, edge.to_id))
+                    seq += 1
+        if goal not in prev:
+            return []
+        return _steps_from(prev, goal)
+
+    def as_dict(self):
+        """画布/审计数据：平台 + 全部边（含非 executable，带标记），可回灌解析。"""
+        data = {"platforms": [
+            {"platform_id": node.platform_id, "y_band": node.y_band,
+             "x_min": node.x_min, "x_max": node.x_max}
+            for node in self.platforms],
+            "edges": [edge.as_dict() for edge in self.edges]}
+        if self.sample:
+            data["sample"] = True
+        return data
 
 
 def _steps_from(prev, goal):
@@ -297,18 +697,24 @@ def _validate_frame(platforms, edges, errors):
             continue
         # 走位落点：ladder/jump 是 x，drop 是区间中点（walk_x）。下跳区两侧可以
         # 略微超出平台（贴着边缘起跳是正常打法），所以只校验真正站上去的位置。
+        # 非 executable 边（rope/fall/climb_down）不参与规划，坐标写歪最多画布
+        # 难看，按 warning 记 errors 但不 fatal——否则一条没实现的绳子就能把
+        # 整张图的导航判死。
         if not node.contains_x(edge.walk_x):
             errors.append(
                 f"edges[{index}] {edge.from_id}->{edge.to_id} 的落点 x="
                 f"{edge.walk_x:.0f} 不在 from 平台 x_min~x_max"
-                f"（{node.x_min:.0f}~{node.x_max:.0f}）内，"
-                f"拓扑在该分层模式下不可用")
-            fatal = True
+                f"（{node.x_min:.0f}~{node.x_max:.0f}）内"
+                + ("，拓扑在该分层模式下不可用" if edge.executable
+                   else "（非 executable 边，仅告警）"))
+            fatal = fatal or edge.executable
         if edge.walk_x < 0 or edge.walk_x > ref_w:
             errors.append(
                 f"edges[{index}] {edge.from_id}->{edge.to_id} 的 x 超出窗口宽度"
-                f"（0~{ref_w:.0f}），拓扑在该分层模式下不可用")
-            fatal = True
+                f"（0~{ref_w:.0f}）"
+                + ("，拓扑在该分层模式下不可用" if edge.executable
+                   else "（非 executable 边，仅告警）"))
+            fatal = fatal or edge.executable
     return fatal
 
 
@@ -382,7 +788,11 @@ def parse_topology(data, source=""):
 
 
 def load_topology(path=None, data=None):
-    """按“内联 dict 优先、其次 JSON 文件、都没有则空拓扑”的顺序加载。"""
+    """按“内联 dict 优先、其次 JSON 文件、都没有则空拓扑”的顺序加载。
+
+    走 JSON 文件时会顺带绑定同目录的 nav_state.json（禁用边 sidecar）；
+    内联 dict 没有文件路径，不读写 sidecar，禁用边只能由调用方手动注入。
+    """
     inline = cfg.MAP_TOPOLOGY if data is None else data
     if inline:
         return parse_topology(inline, source="config.MAP_TOPOLOGY")
@@ -400,6 +810,7 @@ def load_topology(path=None, data=None):
         return MapTopology(errors=[f"读取拓扑 {path_text} 失败: {e}"],
                            source=path_text)
     try:
-        return parse_topology(raw, source=path_text)
+        topo = parse_topology(raw, source=path_text)
     except Exception as e:                                       # noqa: BLE001
         return MapTopology(errors=[f"解析拓扑失败: {e}"], source=path_text)
+    return topo.attach_nav_state(path_text)

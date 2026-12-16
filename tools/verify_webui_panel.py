@@ -4,7 +4,7 @@
 
 覆盖：
   · file:// 离线加载，断言不发起任何非 file:// 请求（含控制后端轮询）；
-  · 275 张字段卡 / 36 个分组 / 6 个只读字段 / 36 个属性色卡；
+  · 280 张字段卡 / 36 个分组 / 6 个只读字段 / 36 个属性色卡；
   · 开关、数字、区间、区域、Buff 列表等控件；
   · 可编辑 / 已修改 / 启动时读取 / 需重启 / 有风险 / 只读筛选与搜索；
   · 默认值与当前值、单项/全部重置、越界校验禁止导出；
@@ -40,9 +40,11 @@ VIEWPORT = {"width": 1600, "height": 1000}
 # / 启动时读取数（apply.mode=hot）/ 需重启数（apply.mode=restart）。
 # 通用类别映射新增的 4 个类名键（PLAYER/OTHER_PLAYER/IGNORED/MONSTER_CLASS_NAMES）
 # 是只读列表展示，字段数 271→275、hot 188→196、restart 79→74。
-EXPECTED_FIELDS = 275
-EXPECTED_EDITABLE = 247
-EXPECTED_HOT = 196
+# 规划层新增 5 个 NAV_* 键（失败惩罚/禁用边 sidecar），字段数 275→280、
+# 可编辑 247→252、hot 196→201。
+EXPECTED_FIELDS = 280
+EXPECTED_EDITABLE = 252
+EXPECTED_HOT = 201
 EXPECTED_RESTART = 74
 
 

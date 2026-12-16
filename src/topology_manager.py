@@ -18,6 +18,10 @@
 
 为什么指纹不放在每帧主循环：块中位数降采样是纯 Python 遍历（约 6 万像素），
 只在“过图稳定后”触发一次，没必要也不应该每帧跑。
+
+规划层状态（第一步）：每张图的禁用边存在拓扑 JSON 同目录的 nav_state.json，
+由 map_topology.NavStateFile 读完挂到 MapTopology 上；本模块只保证扫描目录时
+不把 nav_state.json 当成一张地图（否则 F6 会轮到它并报“没有 platforms”）。
 """
 
 from __future__ import annotations
@@ -29,7 +33,9 @@ from dataclasses import dataclass, field
 
 from . import config as cfg
 from .line_switch import signature_diff
-from .map_topology import MapTopology, load_topology, parse_topology
+from .map_topology import (
+    MapTopology, load_topology, nav_state_path, parse_topology,
+)
 from .minimap_tracker import minimap_roi_points
 
 FINGERPRINT_SUFFIX = ".fp.json"
@@ -432,9 +438,19 @@ class TopologyManager:
         self.scan()
 
     # ── 索引 ────────────────────────────────────────────────────────
+    def _nav_state_name(self):
+        """sidecar 文件名（小写）：扫描拓扑目录时必须跳过它。
+
+        否则 nav_state.json 会被当成第 N+1 张“地图”，F6 轮到它就报
+        “没有 platforms 字段”，日志里全是假故障。
+        """
+        raw = str(getattr(cfg, "NAV_STATE_FILENAME", "") or "").strip()
+        return (os.path.basename(raw) or "nav_state.json").lower()
+
     def scan(self):
         self.index = {}
         self.errors = []
+        sidecar = self._nav_state_name()
         if not self.directory or not os.path.isdir(self.directory):
             pass
         else:
@@ -448,6 +464,8 @@ class TopologyManager:
                 # <name>.fp.json 是第八阶段的指纹库，不能当成拓扑索引项
                 if not lower.endswith(".json") or lower.endswith(
                         FINGERPRINT_SUFFIX):
+                    continue
+                if lower == sidecar:
                     continue
                 stem = os.path.splitext(name)[0]
                 self.index[stem] = os.path.join(self.directory, name)
@@ -481,6 +499,20 @@ class TopologyManager:
                 f"（{self.fingerprint_dir}）")
 
     # ── 加载 ────────────────────────────────────────────────────────
+    def nav_state_path(self, name=None):
+        """某张图（默认当前图）的导航状态 sidecar 路径；无对应文件返回 ""。
+
+        规划层的禁用边存在拓扑 JSON 同目录的 nav_state.json（不写回地图 JSON），
+        这里只负责把路径算出来，读写在 map_topology.NavStateFile 里。
+        """
+        key = str(name if name is not None else self.current or "").strip()
+        path = self.index.get(key)
+        if path is None and key and os.path.isfile(key):
+            path = key
+        if not path:
+            return ""
+        return nav_state_path(path)
+
     def load(self, name):
         """按名字加载；名字为空返回 None。损坏 JSON 记错误并返回 None。"""
         name = str(name or "").strip()
@@ -630,4 +662,4 @@ def topology_from_dict(data, source="inline"):
 __all__ = ["TopologyManager", "MapTopology", "MapRecognition",
            "MapSwitchWatcher", "fingerprint_path", "fingerprint_similarity",
            "load_fingerprints", "map_name_ocr_stub", "minimap_fingerprint",
-           "save_fingerprint", "topology_from_dict"]
+           "nav_state_path", "save_fingerprint", "topology_from_dict"]
