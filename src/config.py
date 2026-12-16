@@ -344,7 +344,7 @@ TOWN_RETURN_STEPS = [
 MAP_CHANGE_MIN_DIFF = 6.0     # 过图判定：帧签名差 >= 该值才算换图（比卡画面阈值大）
 MAP_CHANGE_TIMEOUT = 12.0     # 等过图的最长时间，超时按失败处理
 CHANNEL_SEQUENCE_TIMEOUT = 40.0   # 整条序列总超时
-MAP_STABLE_SEC = 3.0          # 过图后稳定等待
+MAP_STABLE_SEC = 3.0          # 过图后稳定等待（换线序列与第八阶段自动识图共用）
 
 # ===== 外置配置 / 多图拓扑（第七阶段）=====
 CUSTOM_CONFIG_PATH = "config_custom.yaml"   # 不存在就静默回退 config.py
@@ -356,6 +356,29 @@ MAP_HOTKEY_NEXT = "f6"        # 热键：切换到拓扑目录里的下一张图
 
 # ===== 真机联调诊断（第七阶段）=====
 DIAGNOSE_INTERVAL_SEC = 2.0   # --diagnose 日志刷新间隔
+
+# ===== 过图自动识图与热切拓扑（第八阶段）=====
+# 流程：帧签名差 >= MAP_CHANGE_MIN_DIFF（复用第七阶段换线的过图判据）→ 画面
+# 连续稳定 MAP_STABLE_SEC → 对小地图取指纹 → 与 <name>.fp.json 比对 → 命中
+# 才 load(name) 热切拓扑。爬梯/路人保护/接管/异常暂停期间一律不判定。
+MAP_AUTO_SWITCH_ENABLED = True
+# 指纹尺寸（宽, 高）：对 MINIMAP_ROI 裁剪后按块取中位数降采样成的小灰度图。
+# 块中位数是为了让主角黄点、伤害数字这类小块高亮不影响整张指纹。
+MAP_FP_SIZE = (16, 12)
+# 指纹目录；空=与 MAP_TOPOLOGY_DIR 同目录，文件名 <地图名>.fp.json
+MAP_FP_DIR = ""
+# 最小相似度：最高分低于该值判为未命中，不加载任何拓扑
+MAP_FP_MIN_SCORE = 0.85
+# 最佳与次佳的最小分差：多张图像素布局接近时宁可不切，也不猜
+MAP_FP_MARGIN = 0.03
+# “稳定帧”判据：相邻两帧签名差 < 该值算静帧（比 MAP_CHANGE_MIN_DIFF 敏感）
+MAP_STABLE_DIFF = 1.2
+# 过图后等稳定的上限；超时说明画面一直在动（读图循环/掉线），放弃本次识图
+MAP_CHANGE_SETTLE_MAX_SEC = 20.0
+# 两次自动切图的最小间隔：读图动画可能引起二次突变，避免来回抖动
+MAP_SWITCH_COOLDOWN_SEC = 6.0
+# 预留地图名区域 OCR：默认关闭。接入方给 main 注入回调即可，不引入 OCR 依赖
+MAP_OCR_ENABLED = False
 
 # ----- 玩家本体识别/跟踪 -----
 # 自己的角色在画面中的大致位置（0~1 相对坐标）。用来从多个 Player 中选“我”。
@@ -387,3 +410,40 @@ HP_THRESHOLD = 0.5
 MP_THRESHOLD = 0.5
 HEAL_COOLDOWN = 0.3
 POTION_MIN_VALID = 0.01   # HP/MP 读数低于此值视为“UI 无效/已死亡”，不狂按补药
+
+# ===== 挂机实战增强（第八阶段：三项默认关闭）=====
+# 三项都是“真机核对前不许打开”的增强，关闭时连一次判定/一次按键都不做，
+# 行为与第七阶段完全一致（tools/verify_yolo_logic.py【42】~【45】守这条）。
+
+# ----- 1) 职业位移赶路技（二段跳/瞬移）-----
+DASH_ENABLED = False
+KEY_DASH = ""                  # [占位] 位移技按键；空值=即使打开开关也不生效
+DASH_COOLDOWN_SEC = 1.6        # 两次位移技之间的最短间隔
+DASH_MIN_DISTANCE = 220        # 剩余距离（像素）超过该值才值得起手
+DASH_BRAKE_DISTANCE = 140      # 距目标小于该值就停用（刹车，防冲过头）
+DASH_ALLOW_DOUBLE = False      # 是否允许二段跳（第一段后补按第二下）
+DASH_DOUBLE_GAP_SEC = 0.18     # 二段跳第二下的间隔
+DASH_MAX_CONSECUTIVE = 3       # 同一串赶路最多连按几下
+DASH_CHAIN_RESET_SEC = 4.0     # 距上一次位移技超过该秒数才算“新的一串”
+DASH_KEY_GAP_SEC = 0.10        # 距上一次跳跃/攻击不足该秒数就不按（不抢键）
+
+# ----- 2) 掉线/回登录界面守护 -----
+LOGIN_GUARD_ENABLED = False
+LOGIN_GUARD_ROI = None         # (x, y, w, h) 相对坐标 0~1；None=未配置→静默禁用
+LOGIN_GUARD_TEMPLATE_PATH = ""      # 模板图路径；给了就优先用模板匹配（需 cv2）
+LOGIN_GUARD_TEMPLATE_THRESHOLD = 0.80   # 模板匹配相似度阈值
+# 颜色特征（无模板时用）：ROI 内命中该 HSV 区间的像素占比达到阈值即算一帧命中
+# 默认按“登录界面亮白底”猜的占位值，必须真机标定后再打开开关
+LOGIN_GUARD_HSV_LOW = (0, 0, 200)
+LOGIN_GUARD_HSV_HIGH = (180, 45, 255)
+LOGIN_GUARD_MIN_RATIO = 0.55
+LOGIN_GUARD_CONFIRM_FRAMES = 5     # 连续命中多少帧才确认（防单帧误判）
+LOGIN_GUARD_CLEAR_FRAMES = 3       # 连续未命中多少帧才认为已回到游戏
+LOGIN_GUARD_ACTION = "pause"       # pause=抬键冻结挂机等待；exit=安全退出
+
+# ----- 3) 无药 / 持续低血兜底 -----
+LOW_HP_FALLBACK_ENABLED = False
+LOW_HP_SAFE_THRESHOLD = 0.30   # 补药后仍低于该值才算“补不回来”
+LOW_HP_FAIL_WINDOW_SEC = 8.0   # 统计“补血无效”的时间窗口
+LOW_HP_FAIL_MAX_TRIGGERS = 3   # 窗口内补血仍低血达到该次数就兜底
+LOW_HP_FALLBACK_ACTION = "town"  # town=走 TOWN_RETURN_STEPS 回城；stop=直接停机告警
