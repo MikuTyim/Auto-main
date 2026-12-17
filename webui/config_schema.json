@@ -5371,8 +5371,8 @@
         "note": "按键后端在控制器构造时创建一次，改后需重启。"
       },
       "refs": [
-        "keyboard_backend.py:431",
-        "keyboard_backend.py:518"
+        "keyboard_backend.py:435",
+        "keyboard_backend.py:522"
       ],
       "refCount": 2,
       "line": 186
@@ -5407,7 +5407,7 @@
         "note": "DLL 在后端创建时加载一次，改后需重启。"
       },
       "refs": [
-        "keyboard_backend.py:146"
+        "keyboard_backend.py:150"
       ],
       "refCount": 1,
       "line": 190
