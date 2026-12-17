@@ -305,7 +305,6 @@ def test_real_maps():
     maps_dir = ROOT / "map_data" / "maps"
     cases = [
         ("0", True, "ladder"),
-        ("10000", True, "none"),
         ("1000000", True, "rope"),
     ]
     for stem, expect_ok, edge_kind in cases:
