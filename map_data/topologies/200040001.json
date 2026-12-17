@@ -120,10 +120,24 @@
   "edges": [
     {
       "from": 1,
+      "to": 6,
+      "type": "jump",
+      "x": 511.8,
+      "exec": true
+    },
+    {
+      "from": 1,
       "to": 10,
       "type": "climb_down",
       "x": 366.4,
       "exec": false
+    },
+    {
+      "from": 2,
+      "to": 6,
+      "type": "jump",
+      "x": 748.7,
+      "exec": true
     },
     {
       "from": 2,
@@ -148,6 +162,13 @@
     },
     {
       "from": 10,
+      "to": 12,
+      "type": "jump",
+      "x": 406.2,
+      "exec": true
+    },
+    {
+      "from": 10,
       "to": 17,
       "type": "climb_down",
       "x": 164.2,
@@ -162,10 +183,31 @@
     },
     {
       "from": 11,
+      "to": 13,
+      "type": "jump",
+      "x": 854.2,
+      "exec": true
+    },
+    {
+      "from": 11,
       "to": 19,
       "type": "climb_down",
       "x": 1027.7,
       "exec": false
+    },
+    {
+      "from": 12,
+      "to": 10,
+      "type": "jump",
+      "x": 453.8,
+      "exec": true
+    },
+    {
+      "from": 13,
+      "to": 11,
+      "type": "jump",
+      "x": 806.7,
+      "exec": true
     },
     {
       "from": 16,
@@ -262,18 +304,33 @@
       "layer_offset": 1000,
       "ladder_x_tol": 8.0,
       "ladder_y_tol": 80.0,
-      "merge_gap": 1.0
+      "merge_gap": 1.0,
+      "jump_vx": 125.0,
+      "jump_vy0": -555.0,
+      "jump_gravity": 2000.0,
+      "jump_max_air_sec": 0.5,
+      "jump_max_down": 320.0,
+      "jump_margin": 10.0
     },
     "stats": {
       "footholds_total": 143,
       "horizontal_segments": 97,
+      "sloped_segments": 0,
+      "vertical_ignored": 46,
       "world_platforms": 19,
       "platforms": 19,
-      "edges": 18,
+      "edges": 24,
       "ladder_edges": 0,
       "rope_edges": 18,
+      "jump_edges": 6,
       "ladder_ropes_total": 9,
-      "skipped_ladders": {}
+      "skipped_ladders": {},
+      "skipped_jumps": {
+        "blocked": 2,
+        "no_launch_window": 11,
+        "too_far_down": 5,
+        "too_high": 16
+      }
     }
   }
 }

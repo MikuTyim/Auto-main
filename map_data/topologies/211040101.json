@@ -4,24 +4,107 @@
   "platforms": [
     {
       "platform_id": 1,
-      "y_band": 1016,
-      "x_min": 692.7,
-      "x_max": 723.0
+      "y_band": 1010,
+      "x_min": 0.0,
+      "x_max": 419.0
     },
     {
       "platform_id": 2,
-      "y_band": 1023,
-      "x_min": 458.1,
-      "x_max": 582.3
+      "y_band": 1014,
+      "x_min": 1149.6,
+      "x_max": 1366.0
     },
     {
       "platform_id": 3,
+      "y_band": 1016,
+      "x_min": 0.0,
+      "x_max": 1363.2
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1022,
+      "x_min": 0.0,
+      "x_max": 1363.2
+    },
+    {
+      "platform_id": 5,
       "y_band": 1030,
       "x_min": 0.0,
-      "x_max": 1366.0
+      "x_max": 1364.6
     }
   ],
-  "edges": [],
+  "edges": [
+    {
+      "from": 1,
+      "to": 3,
+      "type": "climb_down",
+      "x": 197.1,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 1,
+      "type": "rope",
+      "x": 197.1,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "type": "climb_down",
+      "x": 416.3,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "type": "climb_down",
+      "x": 1224.0,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 3,
+      "type": "rope",
+      "x": 416.3,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 3,
+      "type": "rope",
+      "x": 1224.0,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "type": "climb_down",
+      "x": 368.0,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "type": "climb_down",
+      "x": 1141.3,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 4,
+      "type": "rope",
+      "x": 368.0,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 4,
+      "type": "rope",
+      "x": 1141.3,
+      "exec": false
+    }
+  ],
   "conversion": {
     "tool": "tools/convert_map_library.py",
     "source_schema": "cn-map-library-v2",
@@ -30,8 +113,8 @@
     "calibrated": true,
     "projection": {
       "x_mode": "auto_fit",
-      "x_scale": 1.379798,
-      "x_offset": 496.727,
+      "x_scale": 1.378406,
+      "x_offset": 496.226,
       "screen_width": 1366.0,
       "minimap_y_scale": 1.0,
       "minimap_y_offset": 0.0,
@@ -39,20 +122,30 @@
       "layer_offset": 1000,
       "ladder_x_tol": 8.0,
       "ladder_y_tol": 80.0,
-      "merge_gap": 1.0
+      "merge_gap": 1.0,
+      "jump_vx": 125.0,
+      "jump_vy0": -555.0,
+      "jump_gravity": 2000.0,
+      "jump_max_air_sec": 0.5,
+      "jump_max_down": 320.0,
+      "jump_margin": 10.0
     },
     "stats": {
       "footholds_total": 57,
       "horizontal_segments": 13,
-      "world_platforms": 3,
-      "platforms": 3,
-      "edges": 0,
+      "sloped_segments": 44,
+      "vertical_ignored": 0,
+      "world_platforms": 5,
+      "platforms": 5,
+      "edges": 10,
       "ladder_edges": 0,
-      "rope_edges": 0,
+      "rope_edges": 10,
+      "jump_edges": 0,
       "ladder_ropes_total": 6,
       "skipped_ladders": {
-        "endpoint_too_far": 6
-      }
+        "endpoint_too_far": 1
+      },
+      "skipped_jumps": {}
     }
   }
 }
