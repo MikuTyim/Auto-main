@@ -41,7 +41,13 @@ from dataclasses import dataclass, field, replace
 from typing import Optional
 
 import numpy as np
-from ultralytics import YOLO
+
+# ultralytics/torch 是重型可选依赖：离线自检注入假模型时不加载真实权重，
+# 不应该因为环境没装 ultralytics 就连模块导入都失败。真正构造检测器时再报错。
+try:
+    from ultralytics import YOLO
+except Exception:                                                # noqa: BLE001
+    YOLO = None
 
 from . import config as cfg
 from .config import (
@@ -458,6 +464,10 @@ class YoloDetector:
         # model 只给离线自检注入假模型用；生产路径永远 YOLO(model_path)，
         # 由 ultralytics 自己按后缀选后端（按后缀写分支会把 onnx 挡在门外）。
         self.model_path = str(model_path or "")
+        if model is None and YOLO is None:
+            raise RuntimeError(
+                "缺少依赖 ultralytics（含 torch）：请先安装 requirements.txt；"
+                "只跑离线自检时可注入假模型，不需要真实 YOLO")
         self.model = model if model is not None else YOLO(model_path)
         raw_names = getattr(self.model, "names", {}) or {}
         name_by_id, source = resolve_name_table(raw_names, self.model_path)
