@@ -1,0 +1,385 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "勇士部落",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 1029.7,
+      "x_max": 1050.5
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1004,
+      "x_min": 1047.6,
+      "x_max": 1104.1
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1006,
+      "x_min": 996.9,
+      "x_max": 1018.1
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1009,
+      "x_min": 1001.0,
+      "x_max": 1015.6
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1009,
+      "x_min": 1094.1,
+      "x_max": 1120.7
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1010,
+      "x_min": 915.0,
+      "x_max": 943.2
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1010,
+      "x_min": 1001.4,
+      "x_max": 1018.5
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1013,
+      "x_min": 517.6,
+      "x_max": 545.8
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1014,
+      "x_min": 961.9,
+      "x_max": 982.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1014,
+      "x_min": 1072.5,
+      "x_max": 1105.8
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1014,
+      "x_min": 1118.7,
+      "x_max": 1135.3
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1014,
+      "x_min": 1161.5,
+      "x_max": 1166.0
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1017,
+      "x_min": 493.0,
+      "x_max": 529.2
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1017,
+      "x_min": 1124.5,
+      "x_max": 1139.0
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1018,
+      "x_min": 911.6,
+      "x_max": 922.0
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1018,
+      "x_min": 941.6,
+      "x_max": 976.9
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1019,
+      "x_min": 700.9,
+      "x_max": 710.4
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1019,
+      "x_min": 771.1,
+      "x_max": 834.3
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1021,
+      "x_min": 1028.9,
+      "x_max": 1085.4
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1022,
+      "x_min": 243.2,
+      "x_max": 299.7
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1022,
+      "x_min": 752.4,
+      "x_max": 782.8
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1022,
+      "x_min": 916.6,
+      "x_max": 1010.6
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1023,
+      "x_min": 804.4,
+      "x_max": 860.9
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1026,
+      "x_min": 421.5,
+      "x_max": 456.9
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1026,
+      "x_min": 540.4,
+      "x_max": 545.4
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1026,
+      "x_min": 825.6,
+      "x_max": 852.2
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1026,
+      "x_min": 978.6,
+      "x_max": 1013.9
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1027,
+      "x_min": 729.6,
+      "x_max": 786.1
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1027,
+      "x_min": 1253.3,
+      "x_max": 1309.9
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1028,
+      "x_min": 692.1,
+      "x_max": 748.7
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1029,
+      "x_min": 654.7,
+      "x_max": 711.3
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1029,
+      "x_min": 1248.8,
+      "x_max": 1272.9
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1030,
+      "x_min": 387.0,
+      "x_max": 396.6
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1030,
+      "x_min": 401.6,
+      "x_max": 441.1
+    },
+    {
+      "platform_id": 35,
+      "y_band": 1030,
+      "x_min": 660.1,
+      "x_max": 669.3
+    },
+    {
+      "platform_id": 36,
+      "y_band": 1030,
+      "x_min": 1215.9,
+      "x_max": 1272.5
+    },
+    {
+      "platform_id": 37,
+      "y_band": 1031,
+      "x_min": 355.4,
+      "x_max": 449.4
+    },
+    {
+      "platform_id": 38,
+      "y_band": 1031,
+      "x_min": 841.8,
+      "x_max": 973.2
+    },
+    {
+      "platform_id": 39,
+      "y_band": 1031,
+      "x_min": 991.5,
+      "x_max": 1048.0
+    },
+    {
+      "platform_id": 40,
+      "y_band": 1031,
+      "x_min": 1066.3,
+      "x_max": 1122.8
+    },
+    {
+      "platform_id": 41,
+      "y_band": 1032,
+      "x_min": 229.1,
+      "x_max": 261.9
+    },
+    {
+      "platform_id": 42,
+      "y_band": 1032,
+      "x_min": 991.5,
+      "x_max": 1085.4
+    },
+    {
+      "platform_id": 43,
+      "y_band": 1032,
+      "x_min": 1144.8,
+      "x_max": 1178.1
+    },
+    {
+      "platform_id": 44,
+      "y_band": 1033,
+      "x_min": 621.9,
+      "x_max": 636.4
+    },
+    {
+      "platform_id": 45,
+      "y_band": 1034,
+      "x_min": 308.9,
+      "x_max": 757.8
+    },
+    {
+      "platform_id": 46,
+      "y_band": 1035,
+      "x_min": 234.0,
+      "x_max": 271.5
+    },
+    {
+      "platform_id": 47,
+      "y_band": 1035,
+      "x_min": 795.2,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 48,
+      "y_band": 1036,
+      "x_min": 0.0,
+      "x_max": 196.6
+    }
+  ],
+  "edges": [
+    {
+      "from": 5,
+      "to": 11,
+      "type": "climb_down",
+      "x": 1115.3,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 5,
+      "type": "rope",
+      "x": 1118.7,
+      "exec": false
+    },
+    {
+      "from": 23,
+      "to": 26,
+      "type": "climb_down",
+      "x": 847.2,
+      "exec": false
+    },
+    {
+      "from": 26,
+      "to": 23,
+      "type": "rope",
+      "x": 847.2,
+      "exec": false
+    },
+    {
+      "from": 37,
+      "to": 45,
+      "type": "climb_down",
+      "x": 366.2,
+      "exec": false
+    },
+    {
+      "from": 42,
+      "to": 47,
+      "type": "climb_down",
+      "x": 1011.4,
+      "exec": false
+    },
+    {
+      "from": 45,
+      "to": 37,
+      "type": "rope",
+      "x": 366.2,
+      "exec": false
+    },
+    {
+      "from": 47,
+      "to": 42,
+      "type": "rope",
+      "x": 1011.4,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 102000000,
+    "map_name": "勇士部落",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.415703,
+      "x_offset": 103.094,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.6335999999999999,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 530,
+      "horizontal_segments": 131,
+      "world_platforms": 50,
+      "platforms": 48,
+      "edges": 8,
+      "ladder_edges": 0,
+      "rope_edges": 8,
+      "ladder_ropes_total": 15,
+      "skipped_ladders": {
+        "endpoint_too_far": 11
+      }
+    }
+  }
+}

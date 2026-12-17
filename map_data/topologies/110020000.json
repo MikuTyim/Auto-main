@@ -1,0 +1,383 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "红螃蟹海滩1",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 647.8,
+      "x_max": 654.7
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1010,
+      "x_min": 489.5,
+      "x_max": 767.2
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1013,
+      "x_min": 562.4,
+      "x_max": 657.9
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1016,
+      "x_min": 380.2,
+      "x_max": 585.0
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1016,
+      "x_min": 635.2,
+      "x_max": 876.5
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1020,
+      "x_min": 598.8,
+      "x_max": 621.5
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1021,
+      "x_min": 234.4,
+      "x_max": 439.3
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1021,
+      "x_min": 781.0,
+      "x_max": 985.8
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1024,
+      "x_min": 270.9,
+      "x_max": 293.5
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1024,
+      "x_min": 307.3,
+      "x_max": 330.0
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1024,
+      "x_min": 343.7,
+      "x_max": 366.4
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1024,
+      "x_min": 380.2,
+      "x_max": 402.8
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1024,
+      "x_min": 781.0,
+      "x_max": 803.6
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1024,
+      "x_min": 817.4,
+      "x_max": 840.1
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1024,
+      "x_min": 853.9,
+      "x_max": 876.5
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1025,
+      "x_min": 635.2,
+      "x_max": 657.9
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1025,
+      "x_min": 671.7,
+      "x_max": 694.3
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1027,
+      "x_min": 125.1,
+      "x_max": 366.4
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1027,
+      "x_min": 416.6,
+      "x_max": 767.2
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1027,
+      "x_min": 817.4,
+      "x_max": 1058.7
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1029,
+      "x_min": 1145.4,
+      "x_max": 1204.5
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1031,
+      "x_min": 88.7,
+      "x_max": 147.8
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1031,
+      "x_min": 343.7,
+      "x_max": 402.8
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1031,
+      "x_min": 781.0,
+      "x_max": 803.6
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1031,
+      "x_min": 817.4,
+      "x_max": 949.4
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1032,
+      "x_min": 52.2,
+      "x_max": 111.3
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1032,
+      "x_min": 161.5,
+      "x_max": 184.2
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1032,
+      "x_min": 926.7,
+      "x_max": 985.8
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1032,
+      "x_min": 1056.7,
+      "x_max": 1063.6
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1033,
+      "x_min": 361.9,
+      "x_max": 368.8
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1034,
+      "x_min": 249.4,
+      "x_max": 256.3
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1036,
+      "x_min": 0.0,
+      "x_max": 68.8
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1036,
+      "x_min": 323.9,
+      "x_max": 392.7
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1036,
+      "x_min": 647.8,
+      "x_max": 716.6
+    },
+    {
+      "platform_id": 35,
+      "y_band": 1036,
+      "x_min": 971.7,
+      "x_max": 1040.5
+    },
+    {
+      "platform_id": 36,
+      "y_band": 1036,
+      "x_min": 1295.6,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 2,
+      "to": 4,
+      "type": "climb_down",
+      "x": 552.2,
+      "exec": false
+    },
+    {
+      "from": 2,
+      "to": 5,
+      "type": "climb_down",
+      "x": 666.4,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 6,
+      "type": "climb_down",
+      "x": 606.5,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 2,
+      "type": "rope",
+      "x": 552.2,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 2,
+      "type": "rope",
+      "x": 666.4,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 3,
+      "type": "rope",
+      "x": 606.5,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 19,
+      "type": "climb_down",
+      "x": 608.9,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 9,
+      "type": "climb_down",
+      "x": 278.9,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 15,
+      "type": "climb_down",
+      "x": 865.2,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 7,
+      "type": "rope",
+      "x": 278.9,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 23,
+      "type": "climb_down",
+      "x": 391.5,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 24,
+      "type": "climb_down",
+      "x": 791.9,
+      "exec": false
+    },
+    {
+      "from": 15,
+      "to": 8,
+      "type": "rope",
+      "x": 865.2,
+      "exec": false
+    },
+    {
+      "from": 18,
+      "to": 22,
+      "type": "climb_down",
+      "x": 138.5,
+      "exec": false
+    },
+    {
+      "from": 19,
+      "to": 6,
+      "type": "rope",
+      "x": 608.9,
+      "exec": false
+    },
+    {
+      "from": 22,
+      "to": 18,
+      "type": "rope",
+      "x": 138.5,
+      "exec": false
+    },
+    {
+      "from": 23,
+      "to": 12,
+      "type": "rope",
+      "x": 391.5,
+      "exec": false
+    },
+    {
+      "from": 24,
+      "to": 13,
+      "type": "rope",
+      "x": 791.9,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 110020000,
+    "map_name": "红螃蟹海滩1",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.404861,
+      "x_offset": 555.469,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.8807489361702127,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 382,
+      "horizontal_segments": 119,
+      "world_platforms": 36,
+      "platforms": 36,
+      "edges": 18,
+      "ladder_edges": 0,
+      "rope_edges": 18,
+      "ladder_ropes_total": 11,
+      "skipped_ladders": {
+        "endpoint_too_far": 2
+      }
+    }
+  }
+}

@@ -1,0 +1,115 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "狼的领土Ⅱ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 931.1,
+      "x_max": 1027.3
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1008,
+      "x_min": 398.6,
+      "x_max": 408.4
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1009,
+      "x_min": 554.8,
+      "x_max": 603.5
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1017,
+      "x_min": 368.0,
+      "x_max": 409.8
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1017,
+      "x_min": 552.0,
+      "x_max": 553.4
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1028,
+      "x_min": 508.8,
+      "x_max": 545.0
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1028,
+      "x_min": 694.2,
+      "x_max": 742.9
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1028,
+      "x_min": 1161.1,
+      "x_max": 1190.4
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1031,
+      "x_min": 1147.2,
+      "x_max": 1257.3
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1035,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 9,
+      "to": 10,
+      "type": "climb_down",
+      "x": 1162.5,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 9,
+      "type": "rope",
+      "x": 1162.5,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 211040600,
+    "map_name": "狼的领土Ⅱ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.393878,
+      "x_offset": 557.551,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.7713391304347825,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 138,
+      "horizontal_segments": 26,
+      "world_platforms": 10,
+      "platforms": 10,
+      "edges": 2,
+      "ladder_edges": 0,
+      "rope_edges": 2,
+      "ladder_ropes_total": 13,
+      "skipped_ladders": {
+        "endpoint_too_far": 12
+      }
+    }
+  }
+}

@@ -1,0 +1,245 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "射手村西部树林",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1004,
+      "x_min": 991.0,
+      "x_max": 1278.6
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1014,
+      "x_min": 320.6,
+      "x_max": 928.8
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1014,
+      "x_min": 961.8,
+      "x_max": 1191.1
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1020,
+      "x_min": 262.3,
+      "x_max": 549.9
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1020,
+      "x_min": 612.1,
+      "x_max": 1016.2
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1020,
+      "x_min": 1107.6,
+      "x_max": 1220.3
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1026,
+      "x_min": 262.3,
+      "x_max": 783.1
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1026,
+      "x_min": 874.4,
+      "x_max": 1132.8
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1029,
+      "x_min": 0.0,
+      "x_max": 187.5
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1029,
+      "x_min": 1195.0,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1030,
+      "x_min": 1165.9,
+      "x_max": 1195.0
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1031,
+      "x_min": 1136.7,
+      "x_max": 1165.9
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1033,
+      "x_min": 274.9,
+      "x_max": 1136.7
+    }
+  ],
+  "edges": [
+    {
+      "from": 2,
+      "to": 4,
+      "type": "climb_down",
+      "x": 517.8,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "type": "climb_down",
+      "x": 999.7,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 6,
+      "type": "climb_down",
+      "x": 1159.4,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 2,
+      "type": "rope",
+      "x": 517.8,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 7,
+      "type": "climb_down",
+      "x": 449.2,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 3,
+      "type": "rope",
+      "x": 999.7,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 8,
+      "type": "climb_down",
+      "x": 967.0,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 3,
+      "type": "rope",
+      "x": 1159.4,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 4,
+      "type": "rope",
+      "x": 449.2,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 13,
+      "type": "climb_down",
+      "x": 315.4,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 13,
+      "type": "climb_down",
+      "x": 490.6,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 13,
+      "type": "climb_down",
+      "x": 718.3,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 5,
+      "type": "rope",
+      "x": 967.0,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 13,
+      "type": "climb_down",
+      "x": 909.0,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 7,
+      "type": "rope",
+      "x": 315.4,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 7,
+      "type": "rope",
+      "x": 490.6,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 7,
+      "type": "rope",
+      "x": 718.3,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 8,
+      "type": "rope",
+      "x": 909.0,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 104020000,
+    "map_name": "射手村西部树林",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.32385,
+      "x_offset": 799.586,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 233,
+      "horizontal_segments": 159,
+      "world_platforms": 13,
+      "platforms": 13,
+      "edges": 18,
+      "ladder_edges": 0,
+      "rope_edges": 18,
+      "ladder_ropes_total": 12,
+      "skipped_ladders": {
+        "endpoint_too_far": 3
+      }
+    }
+  }
+}

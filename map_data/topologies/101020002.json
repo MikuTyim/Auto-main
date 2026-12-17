@@ -1,0 +1,148 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "北部森林训练场Ⅰ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1001,
+      "x_min": 0.0,
+      "x_max": 175.4
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1001,
+      "x_min": 225.6,
+      "x_max": 350.9
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1001,
+      "x_min": 1015.1,
+      "x_max": 1190.6
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1001,
+      "x_min": 1240.7,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1012,
+      "x_min": 621.6,
+      "x_max": 698.0
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1016,
+      "x_min": 842.2,
+      "x_max": 877.2
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1016,
+      "x_min": 1005.1,
+      "x_max": 1015.1
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1019,
+      "x_min": 518.8,
+      "x_max": 595.3
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1022,
+      "x_min": 605.3,
+      "x_max": 629.1
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1025,
+      "x_min": 694.3,
+      "x_max": 770.7
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1027,
+      "x_min": 617.8,
+      "x_max": 694.3
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1027,
+      "x_min": 840.9,
+      "x_max": 876.0
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1028,
+      "x_min": 1003.8,
+      "x_max": 1015.1
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1031,
+      "x_min": 701.8,
+      "x_max": 741.9
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1033,
+      "x_min": 726.9,
+      "x_max": 803.3
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1036,
+      "x_min": 635.4,
+      "x_max": 711.8
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1036,
+      "x_min": 765.7,
+      "x_max": 782.0
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1040,
+      "x_min": 350.9,
+      "x_max": 1015.1
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 101020002,
+    "map_name": "北部森林训练场Ⅰ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.253211,
+      "x_offset": 626.606,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.5329854077253218,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 446,
+      "horizontal_segments": 26,
+      "world_platforms": 20,
+      "platforms": 18,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 6,
+      "skipped_ladders": {
+        "endpoint_too_far": 6
+      }
+    }
+  }
+}

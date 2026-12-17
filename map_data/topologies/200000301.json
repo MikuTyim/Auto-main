@@ -1,0 +1,193 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "家族中心(英雄公馆)",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1007,
+      "x_min": 593.7,
+      "x_max": 756.4
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1008,
+      "x_min": 144.4,
+      "x_max": 395.8
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1008,
+      "x_min": 475.4,
+      "x_max": 892.8
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1008,
+      "x_min": 970.2,
+      "x_max": 1221.6
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1009,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1010,
+      "x_min": 417.4,
+      "x_max": 505.0
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1010,
+      "x_min": 859.9,
+      "x_max": 947.4
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1011,
+      "x_min": 391.3,
+      "x_max": 473.2
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1011,
+      "x_min": 891.7,
+      "x_max": 973.6
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1012,
+      "x_min": 383.3,
+      "x_max": 464.1
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1012,
+      "x_min": 900.8,
+      "x_max": 981.6
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1013,
+      "x_min": 194.5,
+      "x_max": 292.3
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1013,
+      "x_min": 403.8,
+      "x_max": 489.1
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1013,
+      "x_min": 875.8,
+      "x_max": 961.1
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1013,
+      "x_min": 1201.1,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1014,
+      "x_min": 158.1,
+      "x_max": 394.7
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1014,
+      "x_min": 460.6,
+      "x_max": 528.9
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1014,
+      "x_min": 836.0,
+      "x_max": 904.2
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1014,
+      "x_min": 1061.2,
+      "x_max": 1152.2
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1014,
+      "x_min": 1161.3,
+      "x_max": 1253.4
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1015,
+      "x_min": 0.0,
+      "x_max": 1364.9
+    }
+  ],
+  "edges": [
+    {
+      "from": 5,
+      "to": 15,
+      "type": "ladder",
+      "x": 1256.8,
+      "exec": true
+    },
+    {
+      "from": 5,
+      "to": 21,
+      "type": "ladder",
+      "x": 108.1,
+      "exec": true
+    },
+    {
+      "from": 15,
+      "to": 5,
+      "type": "ladder",
+      "x": 1256.8,
+      "exec": true
+    },
+    {
+      "from": 21,
+      "to": 5,
+      "type": "ladder",
+      "x": 108.1,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 200000301,
+    "map_name": "家族中心(英雄公馆)",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.137386,
+      "x_offset": 456.092,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 69,
+      "horizontal_segments": 58,
+      "world_platforms": 56,
+      "platforms": 21,
+      "edges": 4,
+      "ladder_edges": 4,
+      "rope_edges": 0,
+      "ladder_ropes_total": 2,
+      "skipped_ladders": {}
+    }
+  }
+}

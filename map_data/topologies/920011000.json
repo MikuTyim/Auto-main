@@ -1,0 +1,239 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "雅典娜禁地<黑暗之室>",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 0.0,
+      "x_max": 187.1
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1003,
+      "x_min": 1178.9,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1019,
+      "x_min": 757.8,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1020,
+      "x_min": 376.1,
+      "x_max": 488.4
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1020,
+      "x_min": 658.7,
+      "x_max": 735.4
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1020,
+      "x_min": 744.8,
+      "x_max": 845.8
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1020,
+      "x_min": 862.6,
+      "x_max": 974.9
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1021,
+      "x_min": 187.1,
+      "x_max": 486.5
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1021,
+      "x_min": 499.6,
+      "x_max": 600.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1021,
+      "x_min": 978.7,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1022,
+      "x_min": 187.1,
+      "x_max": 342.4
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1022,
+      "x_min": 376.1,
+      "x_max": 488.4
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1022,
+      "x_min": 497.7,
+      "x_max": 598.8
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1022,
+      "x_min": 761.6,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1023,
+      "x_min": 402.3,
+      "x_max": 621.2
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1023,
+      "x_min": 727.9,
+      "x_max": 829.0
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1024,
+      "x_min": 419.2,
+      "x_max": 531.4
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1024,
+      "x_min": 583.8,
+      "x_max": 684.9
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1024,
+      "x_min": 922.5,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1025,
+      "x_min": 187.1,
+      "x_max": 400.4
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1025,
+      "x_min": 413.5,
+      "x_max": 632.5
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1026,
+      "x_min": 510.8,
+      "x_max": 623.1
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1026,
+      "x_min": 649.3,
+      "x_max": 726.0
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1026,
+      "x_min": 767.2,
+      "x_max": 879.5
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1027,
+      "x_min": 387.3,
+      "x_max": 499.6
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1027,
+      "x_min": 518.3,
+      "x_max": 619.4
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1027,
+      "x_min": 759.7,
+      "x_max": 860.8
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1027,
+      "x_min": 862.6,
+      "x_max": 974.9
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1028,
+      "x_min": 187.1,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1037,
+      "x_min": 187.1,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1040,
+      "x_min": 187.1,
+      "x_max": 1178.9
+    }
+  ],
+  "edges": [
+    {
+      "from": 29,
+      "to": 30,
+      "type": "ladder",
+      "x": 1092.8,
+      "exec": true
+    },
+    {
+      "from": 30,
+      "to": 29,
+      "type": "ladder",
+      "x": 1092.8,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 920011000,
+    "map_name": "雅典娜禁地<黑暗之室>",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.871233,
+      "x_offset": 767.205,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.377463829787234,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 380,
+      "horizontal_segments": 43,
+      "world_platforms": 35,
+      "platforms": 31,
+      "edges": 2,
+      "ladder_edges": 2,
+      "rope_edges": 0,
+      "ladder_ropes_total": 1,
+      "skipped_ladders": {}
+    }
+  }
+}

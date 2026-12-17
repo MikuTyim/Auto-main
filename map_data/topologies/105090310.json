@@ -1,0 +1,236 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "龙族之地",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1007,
+      "x_min": 303.6,
+      "x_max": 339.2
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1010,
+      "x_min": 429.8,
+      "x_max": 430.6
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1010,
+      "x_min": 446.0,
+      "x_max": 456.1
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1010,
+      "x_min": 619.5,
+      "x_max": 635.8
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1013,
+      "x_min": 33.3,
+      "x_max": 36.4
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1013,
+      "x_min": 147.1,
+      "x_max": 147.9
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1013,
+      "x_min": 291.9,
+      "x_max": 299.7
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1016,
+      "x_min": 655.9,
+      "x_max": 662.1
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1016,
+      "x_min": 760.4,
+      "x_max": 762.8
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1018,
+      "x_min": 1204.9,
+      "x_max": 1210.4
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1018,
+      "x_min": 1218.1,
+      "x_max": 1251.4
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1019,
+      "x_min": 0.0,
+      "x_max": 33.3
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1024,
+      "x_min": 1345.1,
+      "x_max": 1354.4
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1025,
+      "x_min": 150.2,
+      "x_max": 152.6
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1027,
+      "x_min": 188.9,
+      "x_max": 192.8
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1027,
+      "x_min": 254.8,
+      "x_max": 270.3
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1027,
+      "x_min": 326.8,
+      "x_max": 335.3
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1027,
+      "x_min": 397.3,
+      "x_max": 415.8
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1027,
+      "x_min": 1361.4,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1030,
+      "x_min": 171.1,
+      "x_max": 173.5
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1030,
+      "x_min": 652.0,
+      "x_max": 652.8
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1030,
+      "x_min": 670.6,
+      "x_max": 691.5
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1032,
+      "x_min": 418.2,
+      "x_max": 451.5
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1032,
+      "x_min": 521.2,
+      "x_max": 554.5
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1032,
+      "x_min": 836.3,
+      "x_max": 869.6
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1032,
+      "x_min": 939.3,
+      "x_max": 972.6
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1034,
+      "x_min": 416.6,
+      "x_max": 418.2
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1036,
+      "x_min": 655.9,
+      "x_max": 683.0
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1036,
+      "x_min": 772.1,
+      "x_max": 779.8
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1036,
+      "x_min": 831.7,
+      "x_max": 836.3
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 7,
+      "type": "climb_down",
+      "x": 305.1,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 1,
+      "type": "rope",
+      "x": 299.7,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 105090310,
+    "map_name": "龙族之地",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.774376,
+      "x_offset": 556.002,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.5593945945945945,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 661,
+      "horizontal_segments": 36,
+      "world_platforms": 30,
+      "platforms": 30,
+      "edges": 2,
+      "ladder_edges": 0,
+      "rope_edges": 2,
+      "ladder_ropes_total": 25,
+      "skipped_ladders": {
+        "endpoint_too_far": 7,
+        "no_platform_at_x": 17
+      }
+    }
+  }
+}

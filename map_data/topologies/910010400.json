@@ -1,0 +1,74 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "便道",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1009,
+      "x_min": 305.8,
+      "x_max": 525.0
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1010,
+      "x_min": 535.2,
+      "x_max": 601.4
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1012,
+      "x_min": 611.6,
+      "x_max": 677.9
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1013,
+      "x_min": 688.1,
+      "x_max": 754.4
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1014,
+      "x_min": 764.6,
+      "x_max": 830.8
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1015,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 910010400,
+    "map_name": "便道",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.849502,
+      "x_offset": 721.228,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 51,
+      "horizontal_segments": 29,
+      "world_platforms": 6,
+      "platforms": 6,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 0,
+      "skipped_ladders": {}
+    }
+  }
+}

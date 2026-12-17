@@ -1,0 +1,122 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "组队训练场<3阶段>",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1005,
+      "x_min": 792.6,
+      "x_max": 801.7
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1005,
+      "x_min": 804.5,
+      "x_max": 842.9
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1005,
+      "x_min": 925.3,
+      "x_max": 963.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1006,
+      "x_min": 745.2,
+      "x_max": 863.2
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1006,
+      "x_min": 879.9,
+      "x_max": 1020.3
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1007,
+      "x_min": 691.4,
+      "x_max": 800.3
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1007,
+      "x_min": 851.3,
+      "x_max": 889.7
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1007,
+      "x_min": 942.8,
+      "x_max": 1051.7
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1007,
+      "x_min": 1148.8,
+      "x_max": 1243.1
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1008,
+      "x_min": 817.1,
+      "x_max": 926.0
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1008,
+      "x_min": 1091.5,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1009,
+      "x_min": 942.8,
+      "x_max": 988.9
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1011,
+      "x_min": 651.6,
+      "x_max": 965.8
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1021,
+      "x_min": 0.0,
+      "x_max": 148.8
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 103000802,
+    "map_name": "组队训练场<3阶段>",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.698364,
+      "x_offset": 274.457,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 77,
+      "horizontal_segments": 39,
+      "world_platforms": 19,
+      "platforms": 14,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 0,
+      "skipped_ladders": {}
+    }
+  }
+}

@@ -1,0 +1,193 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "石人寺院入口",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 454.4,
+      "x_max": 502.1
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1008,
+      "x_min": 431.9,
+      "x_max": 506.6
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1008,
+      "x_min": 674.0,
+      "x_max": 734.3
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1009,
+      "x_min": 516.5,
+      "x_max": 657.8
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1009,
+      "x_min": 747.8,
+      "x_max": 799.1
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1012,
+      "x_min": 420.2,
+      "x_max": 485.9
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1012,
+      "x_min": 678.5,
+      "x_max": 729.8
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1012,
+      "x_min": 735.2,
+      "x_max": 788.3
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1012,
+      "x_min": 797.3,
+      "x_max": 845.0
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1012,
+      "x_min": 893.6,
+      "x_max": 933.2
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1012,
+      "x_min": 948.5,
+      "x_max": 984.5
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1014,
+      "x_min": 425.6,
+      "x_max": 475.1
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1014,
+      "x_min": 485.0,
+      "x_max": 647.9
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1014,
+      "x_min": 660.5,
+      "x_max": 764.0
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1014,
+      "x_min": 783.8,
+      "x_max": 788.3
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1014,
+      "x_min": 789.2,
+      "x_max": 827.9
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1014,
+      "x_min": 833.3,
+      "x_max": 935.9
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1014,
+      "x_min": 950.3,
+      "x_max": 1007.0
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1014,
+      "x_min": 1018.7,
+      "x_max": 1053.7
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1014,
+      "x_min": 1065.4,
+      "x_max": 1108.6
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1018,
+      "x_min": 364.4,
+      "x_max": 1209.4
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1019,
+      "x_min": 1290.4,
+      "x_max": 1325.5
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1020,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 18,
+      "to": 21,
+      "type": "climb_down",
+      "x": 957.5,
+      "exec": false
+    },
+    {
+      "from": 21,
+      "to": 18,
+      "type": "rope",
+      "x": 957.5,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 106010102,
+    "map_name": "石人寺院入口",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.899868,
+      "x_offset": 480.53,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 104,
+      "horizontal_segments": 54,
+      "world_platforms": 25,
+      "platforms": 23,
+      "edges": 2,
+      "ladder_edges": 0,
+      "rope_edges": 2,
+      "ladder_ropes_total": 3,
+      "skipped_ladders": {
+        "endpoint_too_far": 2
+      }
+    }
+  }
+}

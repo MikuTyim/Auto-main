@@ -1,0 +1,241 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "废都森林I",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1008,
+      "x_min": 501.5,
+      "x_max": 864.5
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1011,
+      "x_min": 403.3,
+      "x_max": 420.8
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1011,
+      "x_min": 945.2,
+      "x_max": 962.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1012,
+      "x_min": 322.7,
+      "x_max": 398.0
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1012,
+      "x_min": 985.5,
+      "x_max": 1227.5
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1013,
+      "x_min": 282.3,
+      "x_max": 357.6
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1014,
+      "x_min": 242.0,
+      "x_max": 317.3
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1014,
+      "x_min": 887.4,
+      "x_max": 904.8
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1014,
+      "x_min": 1308.2,
+      "x_max": 1325.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1015,
+      "x_min": 138.5,
+      "x_max": 219.2
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1015,
+      "x_min": 564.7,
+      "x_max": 640.0
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1015,
+      "x_min": 645.4,
+      "x_max": 720.6
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1015,
+      "x_min": 726.0,
+      "x_max": 801.3
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1015,
+      "x_min": 806.7,
+      "x_max": 882.0
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1017,
+      "x_min": 40.3,
+      "x_max": 57.8
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1017,
+      "x_min": 299.8,
+      "x_max": 317.3
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1019,
+      "x_min": 340.2,
+      "x_max": 501.5
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1022,
+      "x_min": 201.7,
+      "x_max": 219.2
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1022,
+      "x_min": 622.5,
+      "x_max": 640.0
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1022,
+      "x_min": 703.2,
+      "x_max": 985.5
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1025,
+      "x_min": 564.7,
+      "x_max": 582.2
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1025,
+      "x_min": 1106.5,
+      "x_max": 1124.0
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1026,
+      "x_min": 484.0,
+      "x_max": 559.3
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1026,
+      "x_min": 1146.8,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1028,
+      "x_min": 403.3,
+      "x_max": 478.6
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1029,
+      "x_min": 322.7,
+      "x_max": 398.0
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1030,
+      "x_min": 968.0,
+      "x_max": 1025.8
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1031,
+      "x_min": 945.2,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1032,
+      "x_min": 0.0,
+      "x_max": 501.5
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1032,
+      "x_min": 864.5,
+      "x_max": 904.8
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1033,
+      "x_min": 541.8,
+      "x_max": 824.2
+    }
+  ],
+  "edges": [
+    {
+      "from": 25,
+      "to": 29,
+      "type": "ladder",
+      "x": 434.3,
+      "exec": true
+    },
+    {
+      "from": 29,
+      "to": 25,
+      "type": "ladder",
+      "x": 434.3,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 103030000,
+    "map_name": "废都森林I",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.448163,
+      "x_offset": 198.984,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.9131294117647057,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 190,
+      "horizontal_segments": 110,
+      "world_platforms": 31,
+      "platforms": 31,
+      "edges": 2,
+      "ladder_edges": 2,
+      "rope_edges": 0,
+      "ladder_ropes_total": 6,
+      "skipped_ladders": {
+        "endpoint_too_far": 5
+      }
+    }
+  }
+}

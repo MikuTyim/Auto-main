@@ -1,0 +1,245 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "火独眼兽洞穴Ⅰ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1010,
+      "x_min": 1190.5,
+      "x_max": 1196.2
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1011,
+      "x_min": 217.0,
+      "x_max": 235.8
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1011,
+      "x_min": 452.8,
+      "x_max": 518.9
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1011,
+      "x_min": 875.4,
+      "x_max": 917.0
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1012,
+      "x_min": 1149.0,
+      "x_max": 1196.2
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1016,
+      "x_min": 94.3,
+      "x_max": 130.2
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1016,
+      "x_min": 149.1,
+      "x_max": 183.0
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1016,
+      "x_min": 835.8,
+      "x_max": 877.3
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1016,
+      "x_min": 1150.9,
+      "x_max": 1196.2
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1018,
+      "x_min": 0.0,
+      "x_max": 28.3
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1019,
+      "x_min": 679.2,
+      "x_max": 745.3
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1019,
+      "x_min": 962.2,
+      "x_max": 981.1
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1020,
+      "x_min": 194.3,
+      "x_max": 213.2
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1021,
+      "x_min": 430.2,
+      "x_max": 466.0
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1021,
+      "x_min": 530.2,
+      "x_max": 566.0
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1021,
+      "x_min": 1141.5,
+      "x_max": 1196.2
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1023,
+      "x_min": 220.7,
+      "x_max": 239.6
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1023,
+      "x_min": 456.6,
+      "x_max": 522.6
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1024,
+      "x_min": 1143.4,
+      "x_max": 1179.2
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1025,
+      "x_min": 1079.2,
+      "x_max": 1130.2
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1026,
+      "x_min": 1133.9,
+      "x_max": 1196.2
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1027,
+      "x_min": 92.5,
+      "x_max": 143.4
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1027,
+      "x_min": 675.5,
+      "x_max": 741.5
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1027,
+      "x_min": 958.5,
+      "x_max": 977.3
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1028,
+      "x_min": 0.0,
+      "x_max": 88.7
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1031,
+      "x_min": 215.1,
+      "x_max": 234.0
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1031,
+      "x_min": 450.9,
+      "x_max": 517.0
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1032,
+      "x_min": 788.7,
+      "x_max": 822.6
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1032,
+      "x_min": 841.5,
+      "x_max": 877.3
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1032,
+      "x_min": 1141.5,
+      "x_max": 1196.2
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1034,
+      "x_min": 1001.9,
+      "x_max": 1037.7
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1035,
+      "x_min": 58.5,
+      "x_max": 94.3
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1035,
+      "x_min": 113.2,
+      "x_max": 147.2
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1036,
+      "x_min": 1362.2,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 105070100,
+    "map_name": "火独眼兽洞穴Ⅰ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.88674,
+      "x_offset": 598.097,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.6303837563451775,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 609,
+      "horizontal_segments": 34,
+      "world_platforms": 34,
+      "platforms": 34,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 11,
+      "skipped_ladders": {
+        "endpoint_too_far": 7,
+        "no_platform_at_x": 4
+      }
+    }
+  }
+}

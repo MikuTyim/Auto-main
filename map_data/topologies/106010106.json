@@ -1,0 +1,205 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "石人寺院Ⅳ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 279.7,
+      "x_max": 316.5
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1008,
+      "x_min": 231.1,
+      "x_max": 267.9
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1008,
+      "x_min": 424.8,
+      "x_max": 426.9
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1008,
+      "x_min": 513.6,
+      "x_max": 592.8
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1008,
+      "x_min": 602.5,
+      "x_max": 648.3
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1008,
+      "x_min": 659.4,
+      "x_max": 693.4
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1008,
+      "x_min": 701.7,
+      "x_max": 731.6
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1008,
+      "x_min": 853.8,
+      "x_max": 911.4
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1008,
+      "x_min": 919.0,
+      "x_max": 1028.0
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1008,
+      "x_min": 1040.5,
+      "x_max": 1087.0
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1008,
+      "x_min": 1097.4,
+      "x_max": 1136.9
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1010,
+      "x_min": 939.8,
+      "x_max": 985.6
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1011,
+      "x_min": 181.2,
+      "x_max": 217.9
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1011,
+      "x_min": 758.7,
+      "x_max": 796.8
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1011,
+      "x_min": 804.5,
+      "x_max": 930.1
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1011,
+      "x_min": 996.7,
+      "x_max": 1030.7
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1011,
+      "x_min": 1039.1,
+      "x_max": 1068.9
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1012,
+      "x_min": 405.4,
+      "x_max": 456.0
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1012,
+      "x_min": 604.6,
+      "x_max": 644.1
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1012,
+      "x_min": 652.5,
+      "x_max": 689.2
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1012,
+      "x_min": 696.2,
+      "x_max": 727.4
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1012,
+      "x_min": 953.7,
+      "x_max": 990.5
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1013,
+      "x_min": 624.7,
+      "x_max": 678.8
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1013,
+      "x_min": 1186.9,
+      "x_max": 1241.1
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1014,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 9,
+      "to": 12,
+      "type": "climb_down",
+      "x": 949.5,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 9,
+      "type": "rope",
+      "x": 949.5,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 106010106,
+    "map_name": "石人寺院Ⅳ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.694106,
+      "x_offset": 120.774,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 126,
+      "horizontal_segments": 48,
+      "world_platforms": 25,
+      "platforms": 25,
+      "edges": 2,
+      "ladder_edges": 0,
+      "rope_edges": 2,
+      "ladder_ropes_total": 3,
+      "skipped_ladders": {
+        "endpoint_too_far": 2
+      }
+    }
+  }
+}

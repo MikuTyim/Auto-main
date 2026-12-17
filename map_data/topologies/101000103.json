@@ -1,0 +1,218 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "忍苦树林（四层）",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1008,
+      "x_min": 126.4,
+      "x_max": 228.8
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1009,
+      "x_min": 252.7,
+      "x_max": 355.2
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1010,
+      "x_min": 379.1,
+      "x_max": 481.5
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1011,
+      "x_min": 505.4,
+      "x_max": 607.9
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1012,
+      "x_min": 631.8,
+      "x_max": 734.2
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1013,
+      "x_min": 758.1,
+      "x_max": 860.6
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1014,
+      "x_min": 884.5,
+      "x_max": 986.9
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1015,
+      "x_min": 1010.8,
+      "x_max": 1113.3
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1016,
+      "x_min": 1137.2,
+      "x_max": 1239.6
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1018,
+      "x_min": 1010.8,
+      "x_max": 1113.3
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1019,
+      "x_min": 884.5,
+      "x_max": 986.9
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1020,
+      "x_min": 758.1,
+      "x_max": 860.6
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1021,
+      "x_min": 631.8,
+      "x_max": 734.2
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1022,
+      "x_min": 505.4,
+      "x_max": 607.9
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1023,
+      "x_min": 379.1,
+      "x_max": 481.5
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1024,
+      "x_min": 252.7,
+      "x_max": 355.2
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1025,
+      "x_min": 379.1,
+      "x_max": 481.5
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1026,
+      "x_min": 505.4,
+      "x_max": 607.9
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1028,
+      "x_min": 631.8,
+      "x_max": 797.4
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1029,
+      "x_min": 821.3,
+      "x_max": 986.9
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1030,
+      "x_min": 1010.8,
+      "x_max": 1113.3
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1031,
+      "x_min": 1137.2,
+      "x_max": 1302.8
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1032,
+      "x_min": 947.6,
+      "x_max": 1113.3
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1033,
+      "x_min": 758.1,
+      "x_max": 923.8
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1034,
+      "x_min": 568.6,
+      "x_max": 734.2
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1035,
+      "x_min": 442.2,
+      "x_max": 544.7
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1036,
+      "x_min": 315.9,
+      "x_max": 418.4
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1037,
+      "x_min": 189.5,
+      "x_max": 292.0
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1037,
+      "x_min": 979.2,
+      "x_max": 1081.7
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1039,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 101000103,
+    "map_name": "忍苦树林（四层）",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.701953,
+      "x_offset": 461.885,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.8870399999999998,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 192,
+      "horizontal_segments": 121,
+      "world_platforms": 30,
+      "platforms": 30,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 0,
+      "skipped_ladders": {}
+    }
+  }
+}

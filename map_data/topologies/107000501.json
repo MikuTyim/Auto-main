@@ -1,0 +1,129 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "黑森林沼泽",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 747.2,
+      "x_max": 932.7
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1004,
+      "x_min": 703.8,
+      "x_max": 784.3
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1004,
+      "x_min": 875.7,
+      "x_max": 922.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1007,
+      "x_min": 488.5,
+      "x_max": 1203.2
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1014,
+      "x_min": 1058.4,
+      "x_max": 1203.2
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1017,
+      "x_min": 732.8,
+      "x_max": 877.5
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1020,
+      "x_min": 407.1,
+      "x_max": 551.8
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1027,
+      "x_min": 488.5,
+      "x_max": 1121.7
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1031,
+      "x_min": 814.2,
+      "x_max": 958.9
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1035,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 2,
+      "to": 4,
+      "type": "climb_down",
+      "x": 711.9,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 2,
+      "type": "rope",
+      "x": 711.9,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 10,
+      "type": "climb_down",
+      "x": 983.3,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 8,
+      "type": "rope",
+      "x": 983.3,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 107000501,
+    "map_name": "黑森林沼泽",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.904636,
+      "x_offset": 520.166,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.7665777777777777,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 80,
+      "horizontal_segments": 56,
+      "world_platforms": 11,
+      "platforms": 10,
+      "edges": 4,
+      "ladder_edges": 0,
+      "rope_edges": 4,
+      "ladder_ropes_total": 9,
+      "skipped_ladders": {
+        "endpoint_too_far": 7
+      }
+    }
+  }
+}

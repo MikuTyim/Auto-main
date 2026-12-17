@@ -1,0 +1,325 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "迎月花山丘",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1004,
+      "x_min": 455.3,
+      "x_max": 503.9
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1004,
+      "x_min": 728.5,
+      "x_max": 777.1
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1009,
+      "x_min": 44.8,
+      "x_max": 110.8
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1009,
+      "x_min": 318.7,
+      "x_max": 367.3
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1009,
+      "x_min": 865.1,
+      "x_max": 913.7
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1011,
+      "x_min": 922.0,
+      "x_max": 988.1
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1014,
+      "x_min": 113.8,
+      "x_max": 367.3
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1014,
+      "x_min": 455.3,
+      "x_max": 503.9
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1014,
+      "x_min": 728.5,
+      "x_max": 777.1
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1014,
+      "x_min": 865.1,
+      "x_max": 1118.6
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1017,
+      "x_min": 250.4,
+      "x_max": 572.2
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1017,
+      "x_min": 660.2,
+      "x_max": 982.0
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1019,
+      "x_min": 692.1,
+      "x_max": 698.2
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1021,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1023,
+      "x_min": 0.0,
+      "x_max": 162.4
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1023,
+      "x_min": 250.4,
+      "x_max": 435.6
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1023,
+      "x_min": 523.6,
+      "x_max": 708.8
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1023,
+      "x_min": 796.8,
+      "x_max": 982.0
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1023,
+      "x_min": 1070.0,
+      "x_max": 1255.2
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1024,
+      "x_min": 162.4,
+      "x_max": 250.4
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1024,
+      "x_min": 435.6,
+      "x_max": 523.6
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1024,
+      "x_min": 708.8,
+      "x_max": 796.8
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1024,
+      "x_min": 982.0,
+      "x_max": 1070.0
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1024,
+      "x_min": 1255.2,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 6,
+      "to": 10,
+      "type": "climb_down",
+      "x": 982.0,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 11,
+      "type": "climb_down",
+      "x": 303.6,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 14,
+      "type": "climb_down",
+      "x": 160.9,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 6,
+      "type": "rope",
+      "x": 982.0,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 7,
+      "type": "rope",
+      "x": 303.6,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 14,
+      "type": "climb_down",
+      "x": 380.2,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 14,
+      "type": "climb_down",
+      "x": 512.2,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 13,
+      "type": "climb_down",
+      "x": 702.7,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 14,
+      "type": "climb_down",
+      "x": 912.2,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 12,
+      "type": "rope",
+      "x": 698.2,
+      "exec": false
+    },
+    {
+      "from": 14,
+      "to": 7,
+      "type": "rope",
+      "x": 160.9,
+      "exec": false
+    },
+    {
+      "from": 14,
+      "to": 11,
+      "type": "rope",
+      "x": 380.2,
+      "exec": false
+    },
+    {
+      "from": 14,
+      "to": 11,
+      "type": "rope",
+      "x": 512.2,
+      "exec": false
+    },
+    {
+      "from": 14,
+      "to": 12,
+      "type": "rope",
+      "x": 912.2,
+      "exec": false
+    },
+    {
+      "from": 14,
+      "to": 16,
+      "type": "ladder",
+      "x": 431.0,
+      "exec": true
+    },
+    {
+      "from": 14,
+      "to": 18,
+      "type": "ladder",
+      "x": 811.3,
+      "exec": true
+    },
+    {
+      "from": 14,
+      "to": 20,
+      "type": "ladder",
+      "x": 198.1,
+      "exec": true
+    },
+    {
+      "from": 16,
+      "to": 14,
+      "type": "ladder",
+      "x": 431.0,
+      "exec": true
+    },
+    {
+      "from": 18,
+      "to": 14,
+      "type": "ladder",
+      "x": 811.3,
+      "exec": true
+    },
+    {
+      "from": 20,
+      "to": 14,
+      "type": "ladder",
+      "x": 198.1,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 910010000,
+    "map_name": "迎月花山丘",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.758889,
+      "x_offset": 751.3,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 211,
+      "horizontal_segments": 85,
+      "world_platforms": 24,
+      "platforms": 24,
+      "edges": 20,
+      "ladder_edges": 6,
+      "rope_edges": 14,
+      "ladder_ropes_total": 15,
+      "skipped_ladders": {
+        "endpoint_too_far": 5
+      }
+    }
+  }
+}

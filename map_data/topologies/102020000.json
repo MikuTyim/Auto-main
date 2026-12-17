@@ -1,0 +1,243 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "西部岩山Ⅰ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 768.6,
+      "x_max": 800.4
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1006,
+      "x_min": 1163.0,
+      "x_max": 1194.9
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1007,
+      "x_min": 657.6,
+      "x_max": 678.0
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1008,
+      "x_min": 729.8,
+      "x_max": 741.2
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1008,
+      "x_min": 813.8,
+      "x_max": 889.4
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1008,
+      "x_min": 1052.1,
+      "x_max": 1072.5
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1012,
+      "x_min": 791.4,
+      "x_max": 827.8
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1013,
+      "x_min": 892.9,
+      "x_max": 904.4
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1013,
+      "x_min": 977.0,
+      "x_max": 1052.6
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1017,
+      "x_min": 954.6,
+      "x_max": 990.9
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1018,
+      "x_min": 888.9,
+      "x_max": 920.8
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1018,
+      "x_min": 1074.5,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1019,
+      "x_min": 778.0,
+      "x_max": 798.4
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1019,
+      "x_min": 1029.7,
+      "x_max": 1074.5
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1020,
+      "x_min": 343.7,
+      "x_max": 386.5
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1021,
+      "x_min": 828.3,
+      "x_max": 895.9
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1022,
+      "x_min": 783.5,
+      "x_max": 851.1
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1023,
+      "x_min": 828.3,
+      "x_max": 895.9
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1024,
+      "x_min": 380.5,
+      "x_max": 448.2
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1024,
+      "x_min": 470.1,
+      "x_max": 537.7
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1025,
+      "x_min": 985.0,
+      "x_max": 1029.7
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1026,
+      "x_min": 335.8,
+      "x_max": 403.4
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1026,
+      "x_min": 817.3,
+      "x_max": 985.0
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1027,
+      "x_min": 246.2,
+      "x_max": 313.9
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1028,
+      "x_min": 683.0,
+      "x_max": 772.5
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1029,
+      "x_min": 548.7,
+      "x_max": 638.2
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1030,
+      "x_min": 414.4,
+      "x_max": 503.9
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1031,
+      "x_min": 280.1,
+      "x_max": 369.6
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1033,
+      "x_min": 0.0,
+      "x_max": 235.3
+    }
+  ],
+  "edges": [
+    {
+      "from": 18,
+      "to": 23,
+      "type": "ladder",
+      "x": 877.0,
+      "exec": true
+    },
+    {
+      "from": 22,
+      "to": 28,
+      "type": "climb_down",
+      "x": 352.7,
+      "exec": false
+    },
+    {
+      "from": 23,
+      "to": 18,
+      "type": "ladder",
+      "x": 877.0,
+      "exec": true
+    },
+    {
+      "from": 28,
+      "to": 22,
+      "type": "rope",
+      "x": 352.7,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 102020000,
+    "map_name": "西部岩山Ⅰ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.497451,
+      "x_offset": 727.771,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 204,
+      "horizontal_segments": 69,
+      "world_platforms": 29,
+      "platforms": 29,
+      "edges": 4,
+      "ladder_edges": 2,
+      "rope_edges": 2,
+      "ladder_ropes_total": 5,
+      "skipped_ladders": {
+        "endpoint_too_far": 3
+      }
+    }
+  }
+}

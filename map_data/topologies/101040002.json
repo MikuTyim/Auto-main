@@ -1,0 +1,151 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "墙后",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1005,
+      "x_min": 510.0,
+      "x_max": 564.9
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1005,
+      "x_min": 1204.6,
+      "x_max": 1242.1
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1007,
+      "x_min": 58.1,
+      "x_max": 145.9
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1007,
+      "x_min": 1133.0,
+      "x_max": 1220.7
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1008,
+      "x_min": 116.2,
+      "x_max": 204.0
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1008,
+      "x_min": 1074.9,
+      "x_max": 1162.6
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1009,
+      "x_min": 1133.0,
+      "x_max": 1220.7
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1010,
+      "x_min": 58.1,
+      "x_max": 145.9
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1010,
+      "x_min": 1043.2,
+      "x_max": 1094.9
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1011,
+      "x_min": 406.7,
+      "x_max": 494.5
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1011,
+      "x_min": 1103.9,
+      "x_max": 1191.7
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1012,
+      "x_min": 1162.0,
+      "x_max": 1249.8
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1013,
+      "x_min": 1103.9,
+      "x_max": 1191.7
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1015,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 8,
+      "to": 14,
+      "type": "climb_down",
+      "x": 78.8,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 14,
+      "type": "ladder",
+      "x": 431.2,
+      "exec": true
+    },
+    {
+      "from": 14,
+      "to": 8,
+      "type": "rope",
+      "x": 78.8,
+      "exec": false
+    },
+    {
+      "from": 14,
+      "to": 10,
+      "type": "ladder",
+      "x": 431.2,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 101040002,
+    "map_name": "墙后",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.645558,
+      "x_offset": 72.948,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 148,
+      "horizontal_segments": 61,
+      "world_platforms": 14,
+      "platforms": 14,
+      "edges": 4,
+      "ladder_edges": 2,
+      "rope_edges": 2,
+      "ladder_ropes_total": 2,
+      "skipped_ladders": {}
+    }
+  }
+}

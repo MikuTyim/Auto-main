@@ -1,0 +1,393 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "地铁一号线<第1地区>",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1009,
+      "x_min": 154.6,
+      "x_max": 461.9
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1009,
+      "x_min": 823.9,
+      "x_max": 990.3
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1009,
+      "x_min": 1000.0,
+      "x_max": 1166.4
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1010,
+      "x_min": 506.9,
+      "x_max": 708.4
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1010,
+      "x_min": 1211.4,
+      "x_max": 1272.1
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1012,
+      "x_min": 48.9,
+      "x_max": 215.3
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1012,
+      "x_min": 718.2,
+      "x_max": 849.3
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1013,
+      "x_min": 330.7,
+      "x_max": 567.5
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1013,
+      "x_min": 964.8,
+      "x_max": 990.3
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1014,
+      "x_min": 84.2,
+      "x_max": 285.7
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1014,
+      "x_min": 612.5,
+      "x_max": 955.0
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1014,
+      "x_min": 1000.0,
+      "x_max": 1307.3
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1016,
+      "x_min": 1312.0,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1017,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1018,
+      "x_min": 184.4,
+      "x_max": 268.9
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1018,
+      "x_min": 499.8,
+      "x_max": 584.4
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1018,
+      "x_min": 951.9,
+      "x_max": 1036.4
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1018,
+      "x_min": 1223.5,
+      "x_max": 1308.1
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1019,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 8,
+      "type": "ladder",
+      "x": 420.0,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 9,
+      "type": "ladder",
+      "x": 966.8,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 11,
+      "type": "ladder",
+      "x": 861.5,
+      "exec": true
+    },
+    {
+      "from": 3,
+      "to": 12,
+      "type": "ladder",
+      "x": 1117.5,
+      "exec": true
+    },
+    {
+      "from": 4,
+      "to": 11,
+      "type": "ladder",
+      "x": 615.3,
+      "exec": true
+    },
+    {
+      "from": 5,
+      "to": 12,
+      "type": "ladder",
+      "x": 1238.4,
+      "exec": true
+    },
+    {
+      "from": 6,
+      "to": 10,
+      "type": "ladder",
+      "x": 176.1,
+      "exec": true
+    },
+    {
+      "from": 8,
+      "to": 1,
+      "type": "ladder",
+      "x": 420.0,
+      "exec": true
+    },
+    {
+      "from": 8,
+      "to": 14,
+      "type": "ladder",
+      "x": 423.9,
+      "exec": true
+    },
+    {
+      "from": 9,
+      "to": 2,
+      "type": "ladder",
+      "x": 966.8,
+      "exec": true
+    },
+    {
+      "from": 10,
+      "to": 6,
+      "type": "ladder",
+      "x": 176.1,
+      "exec": true
+    },
+    {
+      "from": 10,
+      "to": 14,
+      "type": "ladder",
+      "x": 224.7,
+      "exec": true
+    },
+    {
+      "from": 11,
+      "to": 2,
+      "type": "ladder",
+      "x": 861.5,
+      "exec": true
+    },
+    {
+      "from": 11,
+      "to": 4,
+      "type": "ladder",
+      "x": 615.3,
+      "exec": true
+    },
+    {
+      "from": 11,
+      "to": 14,
+      "type": "ladder",
+      "x": 755.8,
+      "exec": true
+    },
+    {
+      "from": 11,
+      "to": 14,
+      "type": "ladder",
+      "x": 934.3,
+      "exec": true
+    },
+    {
+      "from": 12,
+      "to": 3,
+      "type": "ladder",
+      "x": 1117.5,
+      "exec": true
+    },
+    {
+      "from": 12,
+      "to": 5,
+      "type": "ladder",
+      "x": 1238.4,
+      "exec": true
+    },
+    {
+      "from": 12,
+      "to": 14,
+      "type": "ladder",
+      "x": 1181.6,
+      "exec": true
+    },
+    {
+      "from": 14,
+      "to": 8,
+      "type": "ladder",
+      "x": 423.9,
+      "exec": true
+    },
+    {
+      "from": 14,
+      "to": 10,
+      "type": "ladder",
+      "x": 224.7,
+      "exec": true
+    },
+    {
+      "from": 14,
+      "to": 11,
+      "type": "ladder",
+      "x": 755.8,
+      "exec": true
+    },
+    {
+      "from": 14,
+      "to": 11,
+      "type": "ladder",
+      "x": 934.3,
+      "exec": true
+    },
+    {
+      "from": 14,
+      "to": 12,
+      "type": "ladder",
+      "x": 1181.6,
+      "exec": true
+    },
+    {
+      "from": 14,
+      "to": 19,
+      "type": "ladder",
+      "x": 75.1,
+      "exec": true
+    },
+    {
+      "from": 14,
+      "to": 19,
+      "type": "ladder",
+      "x": 487.3,
+      "exec": true
+    },
+    {
+      "from": 14,
+      "to": 19,
+      "type": "ladder",
+      "x": 666.2,
+      "exec": true
+    },
+    {
+      "from": 14,
+      "to": 19,
+      "type": "ladder",
+      "x": 886.5,
+      "exec": true
+    },
+    {
+      "from": 14,
+      "to": 19,
+      "type": "ladder",
+      "x": 1121.4,
+      "exec": true
+    },
+    {
+      "from": 19,
+      "to": 14,
+      "type": "ladder",
+      "x": 75.1,
+      "exec": true
+    },
+    {
+      "from": 19,
+      "to": 14,
+      "type": "ladder",
+      "x": 487.3,
+      "exec": true
+    },
+    {
+      "from": 19,
+      "to": 14,
+      "type": "ladder",
+      "x": 666.2,
+      "exec": true
+    },
+    {
+      "from": 19,
+      "to": 14,
+      "type": "ladder",
+      "x": 886.5,
+      "exec": true
+    },
+    {
+      "from": 19,
+      "to": 14,
+      "type": "ladder",
+      "x": 1121.4,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 103000101,
+    "map_name": "地铁一号线<第1地区>",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.391404,
+      "x_offset": 119.378,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 248,
+      "horizontal_segments": 156,
+      "world_platforms": 28,
+      "platforms": 19,
+      "edges": 34,
+      "ladder_edges": 34,
+      "rope_edges": 0,
+      "ladder_ropes_total": 18,
+      "skipped_ladders": {
+        "endpoint_too_far": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,199 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "死亡之林Ⅰ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1004,
+      "x_min": 752.7,
+      "x_max": 812.9
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1006,
+      "x_min": 969.8,
+      "x_max": 1039.6
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1006,
+      "x_min": 1153.7,
+      "x_max": 1223.4
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1008,
+      "x_min": 114.1,
+      "x_max": 183.8
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1008,
+      "x_min": 269.4,
+      "x_max": 339.1
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1008,
+      "x_min": 1068.1,
+      "x_max": 1125.1
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1009,
+      "x_min": 212.3,
+      "x_max": 240.9
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1009,
+      "x_min": 599.0,
+      "x_max": 681.4
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1010,
+      "x_min": 513.4,
+      "x_max": 599.0
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1014,
+      "x_min": 1039.6,
+      "x_max": 1153.7
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1015,
+      "x_min": 941.3,
+      "x_max": 1011.0
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1015,
+      "x_min": 1182.2,
+      "x_max": 1239.2
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1016,
+      "x_min": 183.8,
+      "x_max": 269.4
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1016,
+      "x_min": 640.2,
+      "x_max": 696.0
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1016,
+      "x_min": 745.8,
+      "x_max": 769.2
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1016,
+      "x_min": 827.2,
+      "x_max": 941.3
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1016,
+      "x_min": 1267.7,
+      "x_max": 1337.5
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1018,
+      "x_min": 126.8,
+      "x_max": 155.3
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1018,
+      "x_min": 297.9,
+      "x_max": 367.6
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1018,
+      "x_min": 554.6,
+      "x_max": 611.7
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1019,
+      "x_min": 28.5,
+      "x_max": 98.3
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1019,
+      "x_min": 367.6,
+      "x_max": 526.1
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1019,
+      "x_min": 1337.5,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1021,
+      "x_min": 0.0,
+      "x_max": 28.5
+    }
+  ],
+  "edges": [
+    {
+      "from": 9,
+      "to": 22,
+      "type": "climb_down",
+      "x": 528.7,
+      "exec": false
+    },
+    {
+      "from": 22,
+      "to": 9,
+      "type": "rope",
+      "x": 526.1,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 211041100,
+    "map_name": "死亡之林Ⅰ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.316937,
+      "x_offset": 383.494,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 141,
+      "horizontal_segments": 78,
+      "world_platforms": 24,
+      "platforms": 24,
+      "edges": 2,
+      "ladder_edges": 0,
+      "rope_edges": 2,
+      "ladder_ropes_total": 7,
+      "skipped_ladders": {
+        "endpoint_too_far": 6
+      }
+    }
+  }
+}

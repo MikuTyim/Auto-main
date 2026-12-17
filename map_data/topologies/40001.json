@@ -1,0 +1,261 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "蜗牛打猎场Ⅱ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 594.0,
+      "x_max": 709.9
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1006,
+      "x_min": 842.4,
+      "x_max": 958.3
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1008,
+      "x_min": 407.7,
+      "x_max": 834.1
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1008,
+      "x_min": 966.5,
+      "x_max": 1330.8
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1011,
+      "x_min": 842.4,
+      "x_max": 958.3
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1012,
+      "x_min": 842.4,
+      "x_max": 958.3
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1013,
+      "x_min": 842.4,
+      "x_max": 958.3
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1014,
+      "x_min": 531.9,
+      "x_max": 958.3
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1016,
+      "x_min": 97.3,
+      "x_max": 523.6
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1016,
+      "x_min": 966.5,
+      "x_max": 1268.7
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1018,
+      "x_min": 966.5,
+      "x_max": 1082.5
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1019,
+      "x_min": 345.6,
+      "x_max": 461.5
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1019,
+      "x_min": 904.5,
+      "x_max": 1020.4
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1021,
+      "x_min": 683.0,
+      "x_max": 896.2
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1024,
+      "x_min": 0.0,
+      "x_max": 496.7
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1024,
+      "x_min": 896.2,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 3,
+      "type": "climb_down",
+      "x": 649.2,
+      "exec": false
+    },
+    {
+      "from": 2,
+      "to": 5,
+      "type": "climb_down",
+      "x": 896.9,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 1,
+      "type": "rope",
+      "x": 649.2,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 9,
+      "type": "climb_down",
+      "x": 456.7,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 10,
+      "type": "climb_down",
+      "x": 1167.3,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 2,
+      "type": "rope",
+      "x": 896.9,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 14,
+      "type": "climb_down",
+      "x": 688.5,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 3,
+      "type": "rope",
+      "x": 456.7,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 12,
+      "type": "climb_down",
+      "x": 402.2,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 4,
+      "type": "rope",
+      "x": 1167.3,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 11,
+      "type": "climb_down",
+      "x": 1054.2,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 10,
+      "type": "rope",
+      "x": 1054.2,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 9,
+      "type": "rope",
+      "x": 402.2,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 15,
+      "type": "climb_down",
+      "x": 399.5,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 16,
+      "type": "climb_down",
+      "x": 967.9,
+      "exec": false
+    },
+    {
+      "from": 14,
+      "to": 8,
+      "type": "rope",
+      "x": 688.5,
+      "exec": false
+    },
+    {
+      "from": 15,
+      "to": 12,
+      "type": "rope",
+      "x": 399.5,
+      "exec": false
+    },
+    {
+      "from": 16,
+      "to": 13,
+      "type": "rope",
+      "x": 967.9,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 40001,
+    "map_name": "蜗牛打猎场Ⅱ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.689899,
+      "x_offset": 186.273,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 133,
+      "horizontal_segments": 96,
+      "world_platforms": 16,
+      "platforms": 16,
+      "edges": 18,
+      "ladder_edges": 0,
+      "rope_edges": 18,
+      "ladder_ropes_total": 9,
+      "skipped_ladders": {}
+    }
+  }
+}

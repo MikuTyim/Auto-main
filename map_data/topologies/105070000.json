@@ -1,0 +1,131 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "幽深蚂蚁洞2",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 0.0,
+      "x_max": 12.8
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1003,
+      "x_min": 1353.2,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1012,
+      "x_min": 813.2,
+      "x_max": 814.5
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1012,
+      "x_min": 1022.2,
+      "x_max": 1034.1
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1014,
+      "x_min": 612.8,
+      "x_max": 625.6
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1014,
+      "x_min": 817.0,
+      "x_max": 829.8
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1020,
+      "x_min": 994.9,
+      "x_max": 1014.5
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1021,
+      "x_min": 107.7,
+      "x_max": 125.1
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1024,
+      "x_min": 0.0,
+      "x_max": 12.8
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1024,
+      "x_min": 395.8,
+      "x_max": 408.5
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1025,
+      "x_min": 983.4,
+      "x_max": 991.5
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1028,
+      "x_min": 1034.1,
+      "x_max": 1046.8
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1028,
+      "x_min": 1353.2,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1031,
+      "x_min": 352.4,
+      "x_max": 369.4
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1031,
+      "x_min": 377.9,
+      "x_max": 386.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 105070000,
+    "map_name": "幽深蚂蚁洞2",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.425545,
+      "x_offset": 165.963,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.6501863874345548,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 860,
+      "horizontal_segments": 20,
+      "world_platforms": 16,
+      "platforms": 15,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 21,
+      "skipped_ladders": {
+        "endpoint_too_far": 4,
+        "no_platform_at_x": 17
+      }
+    }
+  }
+}

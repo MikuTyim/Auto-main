@@ -1,0 +1,167 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "蚂蚁洞Ⅲ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 918.5,
+      "x_max": 930.3
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1003,
+      "x_min": 965.6,
+      "x_max": 977.4
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1004,
+      "x_min": 1110.1,
+      "x_max": 1114.4
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1008,
+      "x_min": 327.8,
+      "x_max": 328.9
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1010,
+      "x_min": 706.6,
+      "x_max": 718.3
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1010,
+      "x_min": 1165.8,
+      "x_max": 1177.6
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1010,
+      "x_min": 1354.2,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1013,
+      "x_min": 0.0,
+      "x_max": 11.8
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1013,
+      "x_min": 188.4,
+      "x_max": 200.2
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1013,
+      "x_min": 388.6,
+      "x_max": 400.4
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1013,
+      "x_min": 506.4,
+      "x_max": 518.1
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1014,
+      "x_min": 1062.2,
+      "x_max": 1064.5
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1015,
+      "x_min": 302.2,
+      "x_max": 311.7
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1018,
+      "x_min": 1088.1,
+      "x_max": 1089.3
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1024,
+      "x_min": 327.0,
+      "x_max": 328.2
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1025,
+      "x_min": 277.5,
+      "x_max": 285.4
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1025,
+      "x_min": 759.9,
+      "x_max": 760.7
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1025,
+      "x_min": 1187.0,
+      "x_max": 1188.2
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1027,
+      "x_min": 953.8,
+      "x_max": 965.6
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1027,
+      "x_min": 1071.6,
+      "x_max": 1083.4
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1031,
+      "x_min": 1354.2,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 105050200,
+    "map_name": "蚂蚁洞Ⅲ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.392529,
+      "x_offset": 135.422,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.8505863013698629,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 733,
+      "horizontal_segments": 22,
+      "world_platforms": 22,
+      "platforms": 21,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 23,
+      "skipped_ladders": {
+        "endpoint_too_far": 3,
+        "no_platform_at_x": 20
+      }
+    }
+  }
+}

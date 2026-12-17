@@ -1,0 +1,470 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "雅典娜禁地<休息室>",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1017,
+      "x_min": 32.9,
+      "x_max": 111.1
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1017,
+      "x_min": 218.1,
+      "x_max": 296.2
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1017,
+      "x_min": 403.2,
+      "x_max": 481.4
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1017,
+      "x_min": 588.4,
+      "x_max": 666.5
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1017,
+      "x_min": 773.5,
+      "x_max": 851.7
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1017,
+      "x_min": 958.7,
+      "x_max": 1036.8
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1017,
+      "x_min": 1143.8,
+      "x_max": 1222.0
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1019,
+      "x_min": 461.6,
+      "x_max": 492.9
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1020,
+      "x_min": 51.8,
+      "x_max": 83.1
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1020,
+      "x_min": 268.7,
+      "x_max": 299.9
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1020,
+      "x_min": 425.0,
+      "x_max": 456.3
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1020,
+      "x_min": 798.2,
+      "x_max": 829.5
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1020,
+      "x_min": 982.5,
+      "x_max": 1013.8
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1020,
+      "x_min": 1169.7,
+      "x_max": 1201.0
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1021,
+      "x_min": 221.4,
+      "x_max": 252.6
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1021,
+      "x_min": 462.1,
+      "x_max": 493.3
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1021,
+      "x_min": 761.2,
+      "x_max": 792.4
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1021,
+      "x_min": 1210.1,
+      "x_max": 1241.3
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1022,
+      "x_min": 244.0,
+      "x_max": 275.3
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1022,
+      "x_min": 798.2,
+      "x_max": 829.5
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1022,
+      "x_min": 982.5,
+      "x_max": 1013.8
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1022,
+      "x_min": 1169.7,
+      "x_max": 1201.0
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1023,
+      "x_min": 244.4,
+      "x_max": 275.7
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1023,
+      "x_min": 424.6,
+      "x_max": 455.9
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1023,
+      "x_min": 798.6,
+      "x_max": 829.9
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1024,
+      "x_min": 276.1,
+      "x_max": 307.3
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1024,
+      "x_min": 462.5,
+      "x_max": 493.7
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1024,
+      "x_min": 982.5,
+      "x_max": 1013.8
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1024,
+      "x_min": 1168.9,
+      "x_max": 1200.2
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1025,
+      "x_min": 78.6,
+      "x_max": 109.9
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1025,
+      "x_min": 276.5,
+      "x_max": 307.8
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1025,
+      "x_min": 424.2,
+      "x_max": 455.5
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1025,
+      "x_min": 615.1,
+      "x_max": 646.4
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1025,
+      "x_min": 798.2,
+      "x_max": 829.5
+    },
+    {
+      "platform_id": 35,
+      "y_band": 1026,
+      "x_min": 241.1,
+      "x_max": 272.4
+    },
+    {
+      "platform_id": 36,
+      "y_band": 1026,
+      "x_min": 460.8,
+      "x_max": 492.1
+    },
+    {
+      "platform_id": 37,
+      "y_band": 1026,
+      "x_min": 835.2,
+      "x_max": 866.5
+    },
+    {
+      "platform_id": 38,
+      "y_band": 1026,
+      "x_min": 909.3,
+      "x_max": 940.6
+    },
+    {
+      "platform_id": 39,
+      "y_band": 1026,
+      "x_min": 982.5,
+      "x_max": 1013.8
+    },
+    {
+      "platform_id": 40,
+      "y_band": 1026,
+      "x_min": 1057.4,
+      "x_max": 1088.7
+    },
+    {
+      "platform_id": 41,
+      "y_band": 1026,
+      "x_min": 1131.9,
+      "x_max": 1163.2
+    },
+    {
+      "platform_id": 42,
+      "y_band": 1027,
+      "x_min": 204.1,
+      "x_max": 235.3
+    },
+    {
+      "platform_id": 43,
+      "y_band": 1027,
+      "x_min": 278.1,
+      "x_max": 309.4
+    },
+    {
+      "platform_id": 44,
+      "y_band": 1027,
+      "x_min": 424.2,
+      "x_max": 455.5
+    },
+    {
+      "platform_id": 45,
+      "y_band": 1027,
+      "x_min": 872.3,
+      "x_max": 903.5
+    },
+    {
+      "platform_id": 46,
+      "y_band": 1027,
+      "x_min": 946.3,
+      "x_max": 977.6
+    },
+    {
+      "platform_id": 47,
+      "y_band": 1027,
+      "x_min": 1020.0,
+      "x_max": 1051.2
+    },
+    {
+      "platform_id": 48,
+      "y_band": 1027,
+      "x_min": 1094.9,
+      "x_max": 1126.1
+    },
+    {
+      "platform_id": 49,
+      "y_band": 1028,
+      "x_min": 241.1,
+      "x_max": 272.4
+    },
+    {
+      "platform_id": 50,
+      "y_band": 1028,
+      "x_min": 389.6,
+      "x_max": 420.9
+    },
+    {
+      "platform_id": 51,
+      "y_band": 1028,
+      "x_min": 983.4,
+      "x_max": 1014.6
+    },
+    {
+      "platform_id": 52,
+      "y_band": 1029,
+      "x_min": 110.7,
+      "x_max": 141.9
+    },
+    {
+      "platform_id": 53,
+      "y_band": 1029,
+      "x_min": 204.1,
+      "x_max": 235.3
+    },
+    {
+      "platform_id": 54,
+      "y_band": 1029,
+      "x_min": 278.1,
+      "x_max": 309.4
+    },
+    {
+      "platform_id": 55,
+      "y_band": 1029,
+      "x_min": 352.2,
+      "x_max": 383.5
+    },
+    {
+      "platform_id": 56,
+      "y_band": 1029,
+      "x_min": 946.3,
+      "x_max": 977.6
+    },
+    {
+      "platform_id": 57,
+      "y_band": 1029,
+      "x_min": 1020.0,
+      "x_max": 1051.2
+    },
+    {
+      "platform_id": 58,
+      "y_band": 1030,
+      "x_min": 315.2,
+      "x_max": 346.4
+    },
+    {
+      "platform_id": 59,
+      "y_band": 1030,
+      "x_min": 983.4,
+      "x_max": 1014.6
+    },
+    {
+      "platform_id": 60,
+      "y_band": 1031,
+      "x_min": 110.7,
+      "x_max": 141.9
+    },
+    {
+      "platform_id": 61,
+      "y_band": 1031,
+      "x_min": 605.2,
+      "x_max": 650.5
+    },
+    {
+      "platform_id": 62,
+      "y_band": 1032,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 2,
+      "to": 10,
+      "type": "ladder",
+      "x": 284.3,
+      "exec": true
+    },
+    {
+      "from": 3,
+      "to": 8,
+      "type": "ladder",
+      "x": 469.0,
+      "exec": true
+    },
+    {
+      "from": 8,
+      "to": 3,
+      "type": "ladder",
+      "x": 469.0,
+      "exec": true
+    },
+    {
+      "from": 10,
+      "to": 2,
+      "type": "ladder",
+      "x": 284.3,
+      "exec": true
+    },
+    {
+      "from": 58,
+      "to": 62,
+      "type": "ladder",
+      "x": 334.5,
+      "exec": true
+    },
+    {
+      "from": 59,
+      "to": 62,
+      "type": "ladder",
+      "x": 1003.5,
+      "exec": true
+    },
+    {
+      "from": 62,
+      "to": 58,
+      "type": "ladder",
+      "x": 334.5,
+      "exec": true
+    },
+    {
+      "from": 62,
+      "to": 59,
+      "type": "ladder",
+      "x": 1003.5,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 876009950,
+    "map_name": "雅典娜禁地<休息室>",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.411446,
+      "x_offset": 1331.027,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.8934215827338128,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 265,
+      "horizontal_segments": 117,
+      "world_platforms": 64,
+      "platforms": 62,
+      "edges": 8,
+      "ladder_edges": 8,
+      "rope_edges": 0,
+      "ladder_ropes_total": 14,
+      "skipped_ladders": {
+        "endpoint_too_far": 9,
+        "invalid_vertical_order": 1
+      }
+    }
+  }
+}

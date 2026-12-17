@@ -1,0 +1,82 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "尖锐的绝壁Ⅱ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 691.4,
+      "x_max": 804.3
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1016,
+      "x_min": 354.0,
+      "x_max": 381.9
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1017,
+      "x_min": 531.1,
+      "x_max": 579.9
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1021,
+      "x_min": 740.1,
+      "x_max": 770.8
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1027,
+      "x_min": 368.0,
+      "x_max": 404.2
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1027,
+      "x_min": 553.4,
+      "x_max": 602.2
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1035,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 211040400,
+    "map_name": "尖锐的绝壁Ⅱ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.393878,
+      "x_offset": 557.551,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.8564524137931033,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 151,
+      "horizontal_segments": 19,
+      "world_platforms": 7,
+      "platforms": 7,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 12,
+      "skipped_ladders": {
+        "endpoint_too_far": 12
+      }
+    }
+  }
+}

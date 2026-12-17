@@ -1,0 +1,194 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "森林迷宫II",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1002,
+      "x_min": 154.1,
+      "x_max": 287.6
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1008,
+      "x_min": 77.0,
+      "x_max": 441.6
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1012,
+      "x_min": 231.1,
+      "x_max": 364.6
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1018,
+      "x_min": 385.2,
+      "x_max": 1057.9
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1022,
+      "x_min": 539.2,
+      "x_max": 1211.9
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1026,
+      "x_min": 385.2,
+      "x_max": 1057.9
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1030,
+      "x_min": 616.2,
+      "x_max": 1211.9
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1034,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1038,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 2,
+      "type": "ladder",
+      "x": 203.7,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 1,
+      "type": "ladder",
+      "x": 203.7,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "type": "ladder",
+      "x": 327.8,
+      "exec": true
+    },
+    {
+      "from": 3,
+      "to": 2,
+      "type": "ladder",
+      "x": 327.8,
+      "exec": true
+    },
+    {
+      "from": 4,
+      "to": 6,
+      "type": "climb_down",
+      "x": 492.1,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 7,
+      "type": "climb_down",
+      "x": 1097.3,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 4,
+      "type": "rope",
+      "x": 492.1,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 8,
+      "type": "climb_down",
+      "x": 563.2,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 5,
+      "type": "rope",
+      "x": 1097.3,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 8,
+      "type": "climb_down",
+      "x": 877.3,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 6,
+      "type": "rope",
+      "x": 563.2,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 7,
+      "type": "rope",
+      "x": 877.3,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 9,
+      "type": "ladder",
+      "x": 498.1,
+      "exec": true
+    },
+    {
+      "from": 9,
+      "to": 8,
+      "type": "ladder",
+      "x": 498.1,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 105040302,
+    "map_name": "森林迷宫II",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.85589,
+      "x_offset": 683.0,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.6605617021276594,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 138,
+      "horizontal_segments": 96,
+      "world_platforms": 9,
+      "platforms": 9,
+      "edges": 14,
+      "ladder_edges": 6,
+      "rope_edges": 8,
+      "ladder_ropes_total": 9,
+      "skipped_ladders": {
+        "endpoint_too_far": 1,
+        "invalid_vertical_order": 1
+      }
+    }
+  }
+}

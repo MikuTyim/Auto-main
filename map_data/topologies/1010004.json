@@ -1,0 +1,273 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "蜗牛花园",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1005,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1014,
+      "x_min": 0.0,
+      "x_max": 336.4
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1014,
+      "x_min": 498.3,
+      "x_max": 943.6
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1014,
+      "x_min": 953.7,
+      "x_max": 1095.3
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1014,
+      "x_min": 1105.4,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1015,
+      "x_min": 346.6,
+      "x_max": 488.2
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1018,
+      "x_min": 1029.6,
+      "x_max": 1171.2
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1019,
+      "x_min": 0.0,
+      "x_max": 108.8
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1019,
+      "x_min": 118.9,
+      "x_max": 488.2
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1019,
+      "x_min": 1181.3,
+      "x_max": 1323.0
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1020,
+      "x_min": 498.3,
+      "x_max": 943.6
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1020,
+      "x_min": 953.7,
+      "x_max": 1095.3
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1020,
+      "x_min": 1105.4,
+      "x_max": 1247.1
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1021,
+      "x_min": 1029.6,
+      "x_max": 1171.2
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1023,
+      "x_min": 953.7,
+      "x_max": 1095.3
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1024,
+      "x_min": 0.0,
+      "x_max": 260.6
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1024,
+      "x_min": 1105.4,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1025,
+      "x_min": 260.6,
+      "x_max": 336.4
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1025,
+      "x_min": 1029.6,
+      "x_max": 1105.4
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1026,
+      "x_min": 336.4,
+      "x_max": 1029.6
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 2,
+      "type": "climb_down",
+      "x": 220.9,
+      "exec": false
+    },
+    {
+      "from": 1,
+      "to": 3,
+      "type": "climb_down",
+      "x": 537.1,
+      "exec": false
+    },
+    {
+      "from": 1,
+      "to": 3,
+      "type": "climb_down",
+      "x": 794.3,
+      "exec": false
+    },
+    {
+      "from": 2,
+      "to": 1,
+      "type": "rope",
+      "x": 220.9,
+      "exec": false
+    },
+    {
+      "from": 2,
+      "to": 8,
+      "type": "climb_down",
+      "x": 55.7,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 1,
+      "type": "rope",
+      "x": 537.1,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 1,
+      "type": "rope",
+      "x": 794.3,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 7,
+      "type": "climb_down",
+      "x": 1051.5,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 10,
+      "type": "climb_down",
+      "x": 1276.6,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 9,
+      "type": "climb_down",
+      "x": 387.0,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 4,
+      "type": "rope",
+      "x": 1051.5,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 2,
+      "type": "rope",
+      "x": 55.7,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 6,
+      "type": "rope",
+      "x": 387.0,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 16,
+      "type": "climb_down",
+      "x": 177.9,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 5,
+      "type": "rope",
+      "x": 1276.6,
+      "exec": false
+    },
+    {
+      "from": 16,
+      "to": 9,
+      "type": "rope",
+      "x": 177.9,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 1010004,
+    "map_name": "蜗牛花园",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.84321,
+      "x_offset": 758.889,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 146,
+      "horizontal_segments": 105,
+      "world_platforms": 20,
+      "platforms": 20,
+      "edges": 16,
+      "ladder_edges": 0,
+      "rope_edges": 16,
+      "ladder_ropes_total": 11,
+      "skipped_ladders": {
+        "endpoint_too_far": 3
+      }
+    }
+  }
+}

@@ -1,0 +1,500 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "忍苦树林（五层）",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1001,
+      "x_min": 705.2,
+      "x_max": 778.3
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1001,
+      "x_min": 822.7,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1002,
+      "x_min": 587.7,
+      "x_max": 660.8
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1003,
+      "x_min": 352.6,
+      "x_max": 425.7
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1003,
+      "x_min": 470.1,
+      "x_max": 543.3
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1004,
+      "x_min": 470.1,
+      "x_max": 543.3
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1005,
+      "x_min": 587.7,
+      "x_max": 660.8
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1006,
+      "x_min": 705.2,
+      "x_max": 778.3
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1006,
+      "x_min": 822.7,
+      "x_max": 895.9
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1007,
+      "x_min": 940.3,
+      "x_max": 1013.4
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1008,
+      "x_min": 822.7,
+      "x_max": 895.9
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1008,
+      "x_min": 940.3,
+      "x_max": 1013.4
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1009,
+      "x_min": 822.7,
+      "x_max": 895.9
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1010,
+      "x_min": 587.7,
+      "x_max": 660.8
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1010,
+      "x_min": 705.2,
+      "x_max": 778.3
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1010,
+      "x_min": 822.7,
+      "x_max": 895.9
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1010,
+      "x_min": 940.3,
+      "x_max": 1013.4
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1011,
+      "x_min": 470.1,
+      "x_max": 543.3
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1011,
+      "x_min": 705.2,
+      "x_max": 778.3
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1012,
+      "x_min": 352.6,
+      "x_max": 425.7
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1012,
+      "x_min": 470.1,
+      "x_max": 543.3
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1013,
+      "x_min": 587.7,
+      "x_max": 660.8
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1014,
+      "x_min": 470.1,
+      "x_max": 543.3
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1014,
+      "x_min": 705.2,
+      "x_max": 778.3
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1015,
+      "x_min": 587.7,
+      "x_max": 660.8
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1015,
+      "x_min": 705.2,
+      "x_max": 778.3
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1015,
+      "x_min": 822.7,
+      "x_max": 895.9
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1015,
+      "x_min": 940.3,
+      "x_max": 1013.4
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1016,
+      "x_min": 1057.8,
+      "x_max": 1130.9
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1017,
+      "x_min": 822.7,
+      "x_max": 895.9
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1017,
+      "x_min": 940.3,
+      "x_max": 1013.4
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1018,
+      "x_min": 705.2,
+      "x_max": 778.3
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1019,
+      "x_min": 470.1,
+      "x_max": 543.3
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1019,
+      "x_min": 587.7,
+      "x_max": 660.8
+    },
+    {
+      "platform_id": 35,
+      "y_band": 1019,
+      "x_min": 705.2,
+      "x_max": 778.3
+    },
+    {
+      "platform_id": 36,
+      "y_band": 1019,
+      "x_min": 822.7,
+      "x_max": 895.9
+    },
+    {
+      "platform_id": 37,
+      "y_band": 1020,
+      "x_min": 352.6,
+      "x_max": 425.7
+    },
+    {
+      "platform_id": 38,
+      "y_band": 1020,
+      "x_min": 587.7,
+      "x_max": 660.8
+    },
+    {
+      "platform_id": 39,
+      "y_band": 1021,
+      "x_min": 117.5,
+      "x_max": 543.3
+    },
+    {
+      "platform_id": 40,
+      "y_band": 1022,
+      "x_min": 470.1,
+      "x_max": 543.3
+    },
+    {
+      "platform_id": 41,
+      "y_band": 1022,
+      "x_min": 705.2,
+      "x_max": 778.3
+    },
+    {
+      "platform_id": 42,
+      "y_band": 1023,
+      "x_min": 470.1,
+      "x_max": 543.3
+    },
+    {
+      "platform_id": 43,
+      "y_band": 1023,
+      "x_min": 587.7,
+      "x_max": 660.8
+    },
+    {
+      "platform_id": 44,
+      "y_band": 1024,
+      "x_min": 705.2,
+      "x_max": 778.3
+    },
+    {
+      "platform_id": 45,
+      "y_band": 1024,
+      "x_min": 822.7,
+      "x_max": 895.9
+    },
+    {
+      "platform_id": 46,
+      "y_band": 1024,
+      "x_min": 940.3,
+      "x_max": 1013.4
+    },
+    {
+      "platform_id": 47,
+      "y_band": 1024,
+      "x_min": 1057.8,
+      "x_max": 1130.9
+    },
+    {
+      "platform_id": 48,
+      "y_band": 1025,
+      "x_min": 470.1,
+      "x_max": 543.3
+    },
+    {
+      "platform_id": 49,
+      "y_band": 1025,
+      "x_min": 1175.3,
+      "x_max": 1248.5
+    },
+    {
+      "platform_id": 50,
+      "y_band": 1026,
+      "x_min": 587.7,
+      "x_max": 660.8
+    },
+    {
+      "platform_id": 51,
+      "y_band": 1026,
+      "x_min": 705.2,
+      "x_max": 778.3
+    },
+    {
+      "platform_id": 52,
+      "y_band": 1026,
+      "x_min": 940.3,
+      "x_max": 1013.4
+    },
+    {
+      "platform_id": 53,
+      "y_band": 1026,
+      "x_min": 1057.8,
+      "x_max": 1130.9
+    },
+    {
+      "platform_id": 54,
+      "y_band": 1027,
+      "x_min": 822.7,
+      "x_max": 895.9
+    },
+    {
+      "platform_id": 55,
+      "y_band": 1030,
+      "x_min": 470.1,
+      "x_max": 543.3
+    },
+    {
+      "platform_id": 56,
+      "y_band": 1030,
+      "x_min": 587.7,
+      "x_max": 660.8
+    },
+    {
+      "platform_id": 57,
+      "y_band": 1030,
+      "x_min": 705.2,
+      "x_max": 778.3
+    },
+    {
+      "platform_id": 58,
+      "y_band": 1030,
+      "x_min": 822.7,
+      "x_max": 895.9
+    },
+    {
+      "platform_id": 59,
+      "y_band": 1031,
+      "x_min": 940.3,
+      "x_max": 1013.4
+    },
+    {
+      "platform_id": 60,
+      "y_band": 1032,
+      "x_min": 822.7,
+      "x_max": 895.9
+    },
+    {
+      "platform_id": 61,
+      "y_band": 1032,
+      "x_min": 940.3,
+      "x_max": 1013.4
+    },
+    {
+      "platform_id": 62,
+      "y_band": 1033,
+      "x_min": 352.6,
+      "x_max": 425.7
+    },
+    {
+      "platform_id": 63,
+      "y_band": 1033,
+      "x_min": 470.1,
+      "x_max": 543.3
+    },
+    {
+      "platform_id": 64,
+      "y_band": 1033,
+      "x_min": 587.7,
+      "x_max": 660.8
+    },
+    {
+      "platform_id": 65,
+      "y_band": 1033,
+      "x_min": 705.2,
+      "x_max": 778.3
+    },
+    {
+      "platform_id": 66,
+      "y_band": 1034,
+      "x_min": 235.1,
+      "x_max": 308.2
+    },
+    {
+      "platform_id": 67,
+      "y_band": 1034,
+      "x_min": 352.6,
+      "x_max": 425.7
+    },
+    {
+      "platform_id": 68,
+      "y_band": 1035,
+      "x_min": 117.5,
+      "x_max": 190.7
+    },
+    {
+      "platform_id": 69,
+      "y_band": 1035,
+      "x_min": 235.1,
+      "x_max": 308.2
+    },
+    {
+      "platform_id": 70,
+      "y_band": 1035,
+      "x_min": 705.2,
+      "x_max": 778.3
+    },
+    {
+      "platform_id": 71,
+      "y_band": 1035,
+      "x_min": 822.7,
+      "x_max": 895.9
+    },
+    {
+      "platform_id": 72,
+      "y_band": 1036,
+      "x_min": 235.1,
+      "x_max": 308.2
+    },
+    {
+      "platform_id": 73,
+      "y_band": 1036,
+      "x_min": 352.6,
+      "x_max": 425.7
+    },
+    {
+      "platform_id": 74,
+      "y_band": 1036,
+      "x_min": 587.7,
+      "x_max": 660.8
+    },
+    {
+      "platform_id": 75,
+      "y_band": 1037,
+      "x_min": 470.1,
+      "x_max": 543.3
+    },
+    {
+      "platform_id": 76,
+      "y_band": 1038,
+      "x_min": 176.3,
+      "x_max": 484.5
+    },
+    {
+      "platform_id": 77,
+      "y_band": 1039,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 101000104,
+    "map_name": "忍苦树林（五层）",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.305927,
+      "x_offset": 859.3,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.5543999999999999,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 301,
+      "horizontal_segments": 112,
+      "world_platforms": 84,
+      "platforms": 77,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 0,
+      "skipped_ladders": {}
+    }
+  }
+}

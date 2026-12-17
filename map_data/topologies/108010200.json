@@ -1,0 +1,62 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "水晶通道2",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1009,
+      "x_min": 0.0,
+      "x_max": 195.6
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1010,
+      "x_min": 223.5,
+      "x_max": 341.1
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1011,
+      "x_min": 369.0,
+      "x_max": 1177.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1013,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 108010200,
+    "map_name": "水晶通道2",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.404142,
+      "x_offset": 155.595,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 94,
+      "horizontal_segments": 80,
+      "world_platforms": 4,
+      "platforms": 4,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 0,
+      "skipped_ladders": {}
+    }
+  }
+}

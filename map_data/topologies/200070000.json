@@ -1,0 +1,403 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "云彩公园Ⅴ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1002,
+      "x_min": 322.9,
+      "x_max": 386.6
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1004,
+      "x_min": 382.6,
+      "x_max": 446.3
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1007,
+      "x_min": 0.0,
+      "x_max": 291.8
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1007,
+      "x_min": 442.3,
+      "x_max": 625.3
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1012,
+      "x_min": 561.7,
+      "x_max": 744.7
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1013,
+      "x_min": 382.6,
+      "x_max": 565.6
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1013,
+      "x_min": 740.7,
+      "x_max": 923.7
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1014,
+      "x_min": 203.6,
+      "x_max": 386.6
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1014,
+      "x_min": 919.7,
+      "x_max": 1102.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1015,
+      "x_min": 143.9,
+      "x_max": 207.6
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1015,
+      "x_min": 1098.8,
+      "x_max": 1162.4
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1016,
+      "x_min": 84.2,
+      "x_max": 147.9
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1016,
+      "x_min": 621.3,
+      "x_max": 685.0
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1016,
+      "x_min": 1158.4,
+      "x_max": 1222.1
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1017,
+      "x_min": 143.9,
+      "x_max": 207.6
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1017,
+      "x_min": 1098.8,
+      "x_max": 1162.4
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1018,
+      "x_min": 203.6,
+      "x_max": 386.6
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1018,
+      "x_min": 919.7,
+      "x_max": 1102.7
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1020,
+      "x_min": 382.6,
+      "x_max": 565.6
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1020,
+      "x_min": 740.7,
+      "x_max": 923.7
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1021,
+      "x_min": 561.7,
+      "x_max": 744.7
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1025,
+      "x_min": 561.7,
+      "x_max": 744.7
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1026,
+      "x_min": 382.6,
+      "x_max": 565.6
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1026,
+      "x_min": 740.7,
+      "x_max": 923.7
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1027,
+      "x_min": 322.9,
+      "x_max": 386.6
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1027,
+      "x_min": 919.7,
+      "x_max": 983.4
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1028,
+      "x_min": 263.3,
+      "x_max": 326.9
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1028,
+      "x_min": 621.3,
+      "x_max": 685.0
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1028,
+      "x_min": 979.4,
+      "x_max": 1043.1
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1029,
+      "x_min": 322.9,
+      "x_max": 386.6
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1029,
+      "x_min": 919.7,
+      "x_max": 983.4
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1030,
+      "x_min": 382.6,
+      "x_max": 565.6
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1030,
+      "x_min": 740.7,
+      "x_max": 923.7
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1031,
+      "x_min": 561.7,
+      "x_max": 744.7
+    },
+    {
+      "platform_id": 35,
+      "y_band": 1032,
+      "x_min": 143.9,
+      "x_max": 326.9
+    },
+    {
+      "platform_id": 36,
+      "y_band": 1033,
+      "x_min": 860.0,
+      "x_max": 1043.1
+    },
+    {
+      "platform_id": 37,
+      "y_band": 1037,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 4,
+      "to": 5,
+      "type": "climb_down",
+      "x": 586.2,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 4,
+      "type": "rope",
+      "x": 586.2,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 13,
+      "type": "climb_down",
+      "x": 670.4,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 5,
+      "type": "rope",
+      "x": 670.4,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 21,
+      "type": "climb_down",
+      "x": 643.9,
+      "exec": false
+    },
+    {
+      "from": 21,
+      "to": 13,
+      "type": "rope",
+      "x": 643.9,
+      "exec": false
+    },
+    {
+      "from": 21,
+      "to": 22,
+      "type": "climb_down",
+      "x": 606.1,
+      "exec": false
+    },
+    {
+      "from": 22,
+      "to": 21,
+      "type": "rope",
+      "x": 606.1,
+      "exec": false
+    },
+    {
+      "from": 22,
+      "to": 28,
+      "type": "climb_down",
+      "x": 670.4,
+      "exec": false
+    },
+    {
+      "from": 27,
+      "to": 35,
+      "type": "climb_down",
+      "x": 287.1,
+      "exec": false
+    },
+    {
+      "from": 28,
+      "to": 22,
+      "type": "rope",
+      "x": 670.4,
+      "exec": false
+    },
+    {
+      "from": 28,
+      "to": 34,
+      "type": "climb_down",
+      "x": 641.9,
+      "exec": false
+    },
+    {
+      "from": 31,
+      "to": 36,
+      "type": "climb_down",
+      "x": 954.9,
+      "exec": false
+    },
+    {
+      "from": 34,
+      "to": 28,
+      "type": "rope",
+      "x": 641.9,
+      "exec": false
+    },
+    {
+      "from": 35,
+      "to": 27,
+      "type": "rope",
+      "x": 287.1,
+      "exec": false
+    },
+    {
+      "from": 35,
+      "to": 37,
+      "type": "climb_down",
+      "x": 307.0,
+      "exec": false
+    },
+    {
+      "from": 36,
+      "to": 31,
+      "type": "rope",
+      "x": 954.9,
+      "exec": false
+    },
+    {
+      "from": 36,
+      "to": 37,
+      "type": "climb_down",
+      "x": 909.8,
+      "exec": false
+    },
+    {
+      "from": 37,
+      "to": 35,
+      "type": "rope",
+      "x": 307.0,
+      "exec": false
+    },
+    {
+      "from": 37,
+      "to": 36,
+      "type": "rope",
+      "x": 909.8,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 200070000,
+    "map_name": "云彩公园Ⅴ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.663107,
+      "x_offset": 742.68,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.8170105263157893,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 223,
+      "horizontal_segments": 133,
+      "world_platforms": 37,
+      "platforms": 37,
+      "edges": 20,
+      "ladder_edges": 0,
+      "rope_edges": 20,
+      "ladder_ropes_total": 12,
+      "skipped_ladders": {
+        "endpoint_too_far": 2
+      }
+    }
+  }
+}

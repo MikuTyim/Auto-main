@@ -1,0 +1,148 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "遗迹发掘地Ⅲ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1004,
+      "x_min": 1019.5,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1005,
+      "x_min": 813.5,
+      "x_max": 875.0
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1005,
+      "x_min": 876.6,
+      "x_max": 1065.0
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1009,
+      "x_min": 369.6,
+      "x_max": 428.7
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1009,
+      "x_min": 571.6,
+      "x_max": 651.5
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1009,
+      "x_min": 782.4,
+      "x_max": 805.5
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1011,
+      "x_min": 1255.8,
+      "x_max": 1277.4
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1012,
+      "x_min": 1140.1,
+      "x_max": 1254.2
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1016,
+      "x_min": 859.0,
+      "x_max": 966.8
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1017,
+      "x_min": 340.9,
+      "x_max": 654.7
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1017,
+      "x_min": 759.2,
+      "x_max": 914.9
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1018,
+      "x_min": 791.2,
+      "x_max": 879.0
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1023,
+      "x_min": 0.0,
+      "x_max": 1365.2
+    }
+  ],
+  "edges": [
+    {
+      "from": 4,
+      "to": 10,
+      "type": "climb_down",
+      "x": 428.7,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 4,
+      "type": "rope",
+      "x": 429.5,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 13,
+      "type": "climb_down",
+      "x": 392.8,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 10,
+      "type": "rope",
+      "x": 392.8,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 101030103,
+    "map_name": "遗迹发掘地Ⅲ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.798364,
+      "x_offset": 718.527,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 82,
+      "horizontal_segments": 51,
+      "world_platforms": 17,
+      "platforms": 13,
+      "edges": 4,
+      "ladder_edges": 0,
+      "rope_edges": 4,
+      "ladder_ropes_total": 7,
+      "skipped_ladders": {
+        "endpoint_too_far": 4,
+        "invalid_vertical_order": 1
+      }
+    }
+  }
+}

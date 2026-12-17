@@ -1,0 +1,277 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "南港",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1019,
+      "x_min": 937.8,
+      "x_max": 967.9
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1020,
+      "x_min": 1035.9,
+      "x_max": 1089.3
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1020,
+      "x_min": 1098.9,
+      "x_max": 1136.3
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1021,
+      "x_min": 538.8,
+      "x_max": 563.3
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1022,
+      "x_min": 437.2,
+      "x_max": 587.3
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1022,
+      "x_min": 1147.7,
+      "x_max": 1182.7
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1023,
+      "x_min": 279.6,
+      "x_max": 437.2
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1023,
+      "x_min": 594.9,
+      "x_max": 639.8
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1023,
+      "x_min": 1195.0,
+      "x_max": 1216.0
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1023,
+      "x_min": 1251.6,
+      "x_max": 1270.3
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1024,
+      "x_min": 621.1,
+      "x_max": 666.1
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1024,
+      "x_min": 1202.3,
+      "x_max": 1226.8
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1024,
+      "x_min": 1251.6,
+      "x_max": 1270.3
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1025,
+      "x_min": 621.1,
+      "x_max": 666.1
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1025,
+      "x_min": 1015.2,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1027,
+      "x_min": 148.3,
+      "x_max": 193.2
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1027,
+      "x_min": 647.4,
+      "x_max": 692.3
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1027,
+      "x_min": 988.9,
+      "x_max": 1015.2
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1028,
+      "x_min": 962.6,
+      "x_max": 988.9
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1029,
+      "x_min": 936.4,
+      "x_max": 962.6
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1030,
+      "x_min": 59.0,
+      "x_max": 83.5
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1030,
+      "x_min": 910.1,
+      "x_max": 936.4
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1031,
+      "x_min": 0.0,
+      "x_max": 272.0
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1031,
+      "x_min": 279.6,
+      "x_max": 324.6
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1031,
+      "x_min": 883.8,
+      "x_max": 910.1
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1032,
+      "x_min": 773.2,
+      "x_max": 778.4
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1032,
+      "x_min": 857.5,
+      "x_max": 883.8
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1034,
+      "x_min": 656.7,
+      "x_max": 857.5
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1035,
+      "x_min": 588.7,
+      "x_max": 613.2
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1036,
+      "x_min": 272.0,
+      "x_max": 604.2
+    }
+  ],
+  "edges": [
+    {
+      "from": 7,
+      "to": 24,
+      "type": "ladder",
+      "x": 302.1,
+      "exec": true
+    },
+    {
+      "from": 17,
+      "to": 28,
+      "type": "ladder",
+      "x": 665.2,
+      "exec": true
+    },
+    {
+      "from": 24,
+      "to": 7,
+      "type": "ladder",
+      "x": 302.1,
+      "exec": true
+    },
+    {
+      "from": 24,
+      "to": 30,
+      "type": "climb_down",
+      "x": 290.1,
+      "exec": false
+    },
+    {
+      "from": 24,
+      "to": 30,
+      "type": "climb_down",
+      "x": 312.9,
+      "exec": false
+    },
+    {
+      "from": 28,
+      "to": 17,
+      "type": "ladder",
+      "x": 665.2,
+      "exec": true
+    },
+    {
+      "from": 30,
+      "to": 24,
+      "type": "rope",
+      "x": 290.1,
+      "exec": false
+    },
+    {
+      "from": 30,
+      "to": 24,
+      "type": "rope",
+      "x": 312.9,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 60000,
+    "map_name": "南港",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.29188,
+      "x_offset": 183.885,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.9267582089552238,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 186,
+      "horizontal_segments": 114,
+      "world_platforms": 30,
+      "platforms": 30,
+      "edges": 8,
+      "ladder_edges": 4,
+      "rope_edges": 4,
+      "ladder_ropes_total": 7,
+      "skipped_ladders": {
+        "endpoint_too_far": 3
+      }
+    }
+  }
+}

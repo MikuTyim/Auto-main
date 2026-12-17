@@ -1,0 +1,82 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "岩石路Ⅲ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 461.6,
+      "x_max": 505.5
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1003,
+      "x_min": 823.1,
+      "x_max": 864.4
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1004,
+      "x_min": 679.1,
+      "x_max": 705.6
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1016,
+      "x_min": 442.9,
+      "x_max": 497.7
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1016,
+      "x_min": 1052.3,
+      "x_max": 1093.6
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1017,
+      "x_min": 908.3,
+      "x_max": 934.8
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1030,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 101030100,
+    "map_name": "岩石路Ⅲ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.645558,
+      "x_offset": 72.948,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 86,
+      "horizontal_segments": 34,
+      "world_platforms": 7,
+      "platforms": 7,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 3,
+      "skipped_ladders": {
+        "endpoint_too_far": 3
+      }
+    }
+  }
+}

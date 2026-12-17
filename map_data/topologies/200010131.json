@@ -1,0 +1,197 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "蓝色庭院2",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1009,
+      "x_min": 560.4,
+      "x_max": 637.3
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1010,
+      "x_min": 457.5,
+      "x_max": 737.0
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1011,
+      "x_min": 400.3,
+      "x_max": 457.5
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1011,
+      "x_min": 737.0,
+      "x_max": 794.2
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1016,
+      "x_min": 743.4,
+      "x_max": 908.5
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1017,
+      "x_min": 57.2,
+      "x_max": 451.1
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1017,
+      "x_min": 686.2,
+      "x_max": 737.0
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1019,
+      "x_min": 451.1,
+      "x_max": 508.3
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1024,
+      "x_min": 800.5,
+      "x_max": 1137.3
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1025,
+      "x_min": 743.4,
+      "x_max": 800.5
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1025,
+      "x_min": 1137.3,
+      "x_max": 1194.5
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1026,
+      "x_min": 686.2,
+      "x_max": 743.4
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1026,
+      "x_min": 1194.5,
+      "x_max": 1251.6
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1027,
+      "x_min": 629.0,
+      "x_max": 686.2
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1027,
+      "x_min": 1251.6,
+      "x_max": 1308.8
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1028,
+      "x_min": 78.8,
+      "x_max": 155.7
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1029,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 3,
+      "to": 6,
+      "type": "ladder",
+      "x": 447.3,
+      "exec": true
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "type": "ladder",
+      "x": 768.8,
+      "exec": true
+    },
+    {
+      "from": 5,
+      "to": 4,
+      "type": "ladder",
+      "x": 768.8,
+      "exec": true
+    },
+    {
+      "from": 6,
+      "to": 3,
+      "type": "ladder",
+      "x": 447.3,
+      "exec": true
+    },
+    {
+      "from": 6,
+      "to": 17,
+      "type": "ladder",
+      "x": 399.6,
+      "exec": true
+    },
+    {
+      "from": 7,
+      "to": 12,
+      "type": "ladder",
+      "x": 718.6,
+      "exec": true
+    },
+    {
+      "from": 12,
+      "to": 7,
+      "type": "ladder",
+      "x": 718.6,
+      "exec": true
+    },
+    {
+      "from": 17,
+      "to": 6,
+      "type": "ladder",
+      "x": 399.6,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 200010131,
+    "map_name": "蓝色庭院2",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.635349,
+      "x_offset": 540.047,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 118,
+      "horizontal_segments": 84,
+      "world_platforms": 21,
+      "platforms": 17,
+      "edges": 8,
+      "ladder_edges": 8,
+      "rope_edges": 0,
+      "ladder_ropes_total": 4,
+      "skipped_ladders": {}
+    }
+  }
+}

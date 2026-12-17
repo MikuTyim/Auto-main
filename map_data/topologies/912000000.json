@@ -1,0 +1,149 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "秘密场所",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 460.4,
+      "x_max": 905.6
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1003,
+      "x_min": 915.7,
+      "x_max": 1285.1
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1006,
+      "x_min": 156.8,
+      "x_max": 374.4
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1008,
+      "x_min": 1143.4,
+      "x_max": 1285.1
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1012,
+      "x_min": 498.3,
+      "x_max": 791.8
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1013,
+      "x_min": 422.4,
+      "x_max": 498.3
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1013,
+      "x_min": 791.8,
+      "x_max": 1019.4
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1014,
+      "x_min": 0.0,
+      "x_max": 422.4
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1014,
+      "x_min": 1019.4,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 5,
+      "type": "ladder",
+      "x": 612.2,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "type": "climb_down",
+      "x": 1184.7,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 8,
+      "type": "climb_down",
+      "x": 311.1,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 2,
+      "type": "rope",
+      "x": 1184.7,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 9,
+      "type": "climb_down",
+      "x": 1220.1,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 1,
+      "type": "ladder",
+      "x": 612.2,
+      "exec": true
+    },
+    {
+      "from": 8,
+      "to": 3,
+      "type": "rope",
+      "x": 311.1,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 4,
+      "type": "rope",
+      "x": 1220.1,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 912000000,
+    "map_name": "秘密场所",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.84321,
+      "x_offset": 493.278,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 79,
+      "horizontal_segments": 45,
+      "world_platforms": 9,
+      "platforms": 9,
+      "edges": 8,
+      "ladder_edges": 2,
+      "rope_edges": 6,
+      "ladder_ropes_total": 4,
+      "skipped_ladders": {}
+    }
+  }
+}

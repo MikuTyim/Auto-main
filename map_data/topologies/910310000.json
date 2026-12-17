@@ -1,0 +1,211 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "飞侠修炼场",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 569.8,
+      "x_max": 1173.1
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1007,
+      "x_min": 563.9,
+      "x_max": 1171.1
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1009,
+      "x_min": 372.0,
+      "x_max": 383.8
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1009,
+      "x_min": 384.8,
+      "x_max": 462.6
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1009,
+      "x_min": 463.5,
+      "x_max": 486.2
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1010,
+      "x_min": 930.0,
+      "x_max": 972.3
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1010,
+      "x_min": 980.2,
+      "x_max": 1108.2
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1011,
+      "x_min": 294.3,
+      "x_max": 1152.4
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1014,
+      "x_min": 727.3,
+      "x_max": 739.1
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1014,
+      "x_min": 740.1,
+      "x_max": 817.8
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1014,
+      "x_min": 818.8,
+      "x_max": 841.4
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1015,
+      "x_min": 205.7,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1018,
+      "x_min": 198.8,
+      "x_max": 224.4
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1019,
+      "x_min": 187.0,
+      "x_max": 212.6
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1019,
+      "x_min": 459.6,
+      "x_max": 480.3
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1019,
+      "x_min": 531.4,
+      "x_max": 1363.0
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1020,
+      "x_min": 0.0,
+      "x_max": 531.4
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 2,
+      "type": "climb_down",
+      "x": 983.2,
+      "exec": false
+    },
+    {
+      "from": 2,
+      "to": 1,
+      "type": "rope",
+      "x": 983.2,
+      "exec": false
+    },
+    {
+      "from": 2,
+      "to": 8,
+      "type": "climb_down",
+      "x": 710.6,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 2,
+      "type": "rope",
+      "x": 710.6,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 12,
+      "type": "climb_down",
+      "x": 930.0,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 8,
+      "type": "rope",
+      "x": 930.0,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 16,
+      "type": "climb_down",
+      "x": 1155.4,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 17,
+      "type": "climb_down",
+      "x": 362.2,
+      "exec": false
+    },
+    {
+      "from": 16,
+      "to": 12,
+      "type": "rope",
+      "x": 1155.4,
+      "exec": false
+    },
+    {
+      "from": 17,
+      "to": 12,
+      "type": "rope",
+      "x": 362.2,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 910310000,
+    "map_name": "飞侠修炼场",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.98415,
+      "x_offset": 2913.084,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 82,
+      "horizontal_segments": 42,
+      "world_platforms": 18,
+      "platforms": 17,
+      "edges": 10,
+      "ladder_edges": 0,
+      "rope_edges": 10,
+      "ladder_ropes_total": 5,
+      "skipped_ladders": {}
+    }
+  }
+}

@@ -1,0 +1,133 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "自由市场<16>",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1004,
+      "x_min": 188.3,
+      "x_max": 1177.7
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1009,
+      "x_min": 141.2,
+      "x_max": 1224.8
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1014,
+      "x_min": 517.7,
+      "x_max": 848.3
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1016,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 2,
+      "type": "ladder",
+      "x": 421.5,
+      "exec": true
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "type": "ladder",
+      "x": 986.3,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 1,
+      "type": "ladder",
+      "x": 421.5,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 1,
+      "type": "ladder",
+      "x": 986.3,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "type": "ladder",
+      "x": 472.8,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 4,
+      "type": "ladder",
+      "x": 906.8,
+      "exec": true
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "type": "ladder",
+      "x": 588.9,
+      "exec": true
+    },
+    {
+      "from": 4,
+      "to": 2,
+      "type": "ladder",
+      "x": 472.8,
+      "exec": true
+    },
+    {
+      "from": 4,
+      "to": 2,
+      "type": "ladder",
+      "x": 906.8,
+      "exec": true
+    },
+    {
+      "from": 4,
+      "to": 3,
+      "type": "ladder",
+      "x": 588.9,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 910000016,
+    "map_name": "自由市场<16>",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.045942,
+      "x_offset": 635.933,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 73,
+      "horizontal_segments": 53,
+      "world_platforms": 4,
+      "platforms": 4,
+      "edges": 10,
+      "ladder_edges": 10,
+      "rope_edges": 0,
+      "ladder_ropes_total": 5,
+      "skipped_ladders": {}
+    }
+  }
+}

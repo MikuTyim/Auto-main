@@ -1,0 +1,128 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "遗忘的山丘",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1010,
+      "x_min": 583.3,
+      "x_max": 618.9
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1014,
+      "x_min": 631.3,
+      "x_max": 666.8
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1016,
+      "x_min": 736.5,
+      "x_max": 772.1
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1016,
+      "x_min": 1100.6,
+      "x_max": 1220.6
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1017,
+      "x_min": 1059.6,
+      "x_max": 1094.6
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1018,
+      "x_min": 1040.7,
+      "x_max": 1075.7
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1019,
+      "x_min": 822.4,
+      "x_max": 857.9
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1019,
+      "x_min": 1022.2,
+      "x_max": 1057.3
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1020,
+      "x_min": 456.9,
+      "x_max": 1033.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1022,
+      "x_min": 115.8,
+      "x_max": 171.7
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1022,
+      "x_min": 260.3,
+      "x_max": 294.9
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1022,
+      "x_min": 363.2,
+      "x_max": 397.8
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1022,
+      "x_min": 415.3,
+      "x_max": 456.9
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1022,
+      "x_min": 1033.7,
+      "x_max": 1075.3
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1023,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 200000300,
+    "map_name": "遗忘的山丘",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.461486,
+      "x_offset": 683.0,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 90,
+      "horizontal_segments": 71,
+      "world_platforms": 17,
+      "platforms": 15,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 0,
+      "skipped_ladders": {}
+    }
+  }
+}

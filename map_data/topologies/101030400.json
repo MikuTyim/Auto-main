@@ -1,0 +1,167 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "东部岩山Ⅰ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 144.3,
+      "x_max": 159.8
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1006,
+      "x_min": 258.2,
+      "x_max": 360.7
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1009,
+      "x_min": 227.9,
+      "x_max": 277.1
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1010,
+      "x_min": 478.0,
+      "x_max": 523.9
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1021,
+      "x_min": 461.9,
+      "x_max": 519.8
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1021,
+      "x_min": 1098.3,
+      "x_max": 1141.5
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1022,
+      "x_min": 948.0,
+      "x_max": 975.6
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1026,
+      "x_min": 212.4,
+      "x_max": 304.1
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1027,
+      "x_min": 758.5,
+      "x_max": 850.2
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1031,
+      "x_min": 476.0,
+      "x_max": 496.2
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1031,
+      "x_min": 498.3,
+      "x_max": 503.0
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1031,
+      "x_min": 505.0,
+      "x_max": 519.8
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1032,
+      "x_min": 0.0,
+      "x_max": 561.6
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1033,
+      "x_min": 622.3,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 5,
+      "to": 11,
+      "type": "climb_down",
+      "x": 507.7,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 13,
+      "type": "climb_down",
+      "x": 293.3,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 14,
+      "type": "climb_down",
+      "x": 775.4,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 5,
+      "type": "rope",
+      "x": 503.0,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 8,
+      "type": "rope",
+      "x": 293.3,
+      "exec": false
+    },
+    {
+      "from": 14,
+      "to": 9,
+      "type": "rope",
+      "x": 775.4,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 101030400,
+    "map_name": "东部岩山Ⅰ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.674235,
+      "x_offset": 76.189,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.8564524137931033,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 143,
+      "horizontal_segments": 43,
+      "world_platforms": 14,
+      "platforms": 14,
+      "edges": 6,
+      "ladder_edges": 0,
+      "rope_edges": 6,
+      "ladder_ropes_total": 6,
+      "skipped_ladders": {
+        "endpoint_too_far": 3
+      }
+    }
+  }
+}

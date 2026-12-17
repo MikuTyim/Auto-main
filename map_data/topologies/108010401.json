@@ -1,0 +1,147 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "异界",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 0.0,
+      "x_max": 185.5
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1007,
+      "x_min": 243.6,
+      "x_max": 449.8
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1012,
+      "x_min": 149.2,
+      "x_max": 159.6
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1012,
+      "x_min": 700.6,
+      "x_max": 829.1
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1012,
+      "x_min": 988.7,
+      "x_max": 1150.4
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1013,
+      "x_min": 278.8,
+      "x_max": 315.1
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1013,
+      "x_min": 622.9,
+      "x_max": 700.6
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1013,
+      "x_min": 1180.5,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1016,
+      "x_min": 421.8,
+      "x_max": 630.1
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1017,
+      "x_min": 701.7,
+      "x_max": 728.6
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1018,
+      "x_min": 392.8,
+      "x_max": 784.6
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1019,
+      "x_min": 3.1,
+      "x_max": 321.3
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1019,
+      "x_min": 856.1,
+      "x_max": 1360.8
+    }
+  ],
+  "edges": [
+    {
+      "from": 6,
+      "to": 12,
+      "type": "climb_down",
+      "x": 290.2,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 13,
+      "type": "climb_down",
+      "x": 1211.6,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 6,
+      "type": "rope",
+      "x": 290.2,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 8,
+      "type": "rope",
+      "x": 1211.6,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 108010401,
+    "map_name": "异界",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.036419,
+      "x_offset": 402.131,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 113,
+      "horizontal_segments": 34,
+      "world_platforms": 18,
+      "platforms": 13,
+      "edges": 4,
+      "ladder_edges": 0,
+      "rope_edges": 4,
+      "ladder_ropes_total": 3,
+      "skipped_ladders": {
+        "endpoint_too_far": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,177 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "火焰之地Ⅱ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1007,
+      "x_min": 367.9,
+      "x_max": 380.1
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1007,
+      "x_min": 457.8,
+      "x_max": 538.7
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1011,
+      "x_min": 433.9,
+      "x_max": 472.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1013,
+      "x_min": 1150.9,
+      "x_max": 1185.0
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1014,
+      "x_min": 903.4,
+      "x_max": 906.6
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1014,
+      "x_min": 1032.2,
+      "x_max": 1054.0
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1016,
+      "x_min": 606.3,
+      "x_max": 640.4
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1017,
+      "x_min": 622.8,
+      "x_max": 695.2
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1018,
+      "x_min": 287.5,
+      "x_max": 359.9
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1018,
+      "x_min": 487.6,
+      "x_max": 509.5
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1018,
+      "x_min": 670.8,
+      "x_max": 743.2
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1019,
+      "x_min": 239.6,
+      "x_max": 312.0
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1019,
+      "x_min": 718.7,
+      "x_max": 791.1
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1021,
+      "x_min": 191.6,
+      "x_max": 264.0
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1021,
+      "x_min": 766.6,
+      "x_max": 839.0
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1027,
+      "x_min": 670.8,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1028,
+      "x_min": 622.8,
+      "x_max": 670.8
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1029,
+      "x_min": 0.0,
+      "x_max": 622.8
+    }
+  ],
+  "edges": [
+    {
+      "from": 14,
+      "to": 18,
+      "type": "climb_down",
+      "x": 214.0,
+      "exec": false
+    },
+    {
+      "from": 15,
+      "to": 16,
+      "type": "climb_down",
+      "x": 820.3,
+      "exec": false
+    },
+    {
+      "from": 16,
+      "to": 15,
+      "type": "rope",
+      "x": 820.3,
+      "exec": false
+    },
+    {
+      "from": 18,
+      "to": 14,
+      "type": "rope",
+      "x": 214.0,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 106000110,
+    "map_name": "火焰之地Ⅱ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.532346,
+      "x_offset": 108.066,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 144,
+      "horizontal_segments": 72,
+      "world_platforms": 18,
+      "platforms": 18,
+      "edges": 4,
+      "ladder_edges": 0,
+      "rope_edges": 4,
+      "ladder_ropes_total": 3,
+      "skipped_ladders": {
+        "endpoint_too_far": 1
+      }
+    }
+  }
+}

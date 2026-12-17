@@ -1,0 +1,124 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "寺院通道3",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1004,
+      "x_min": 0.0,
+      "x_max": 23.5
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1004,
+      "x_min": 1302.1,
+      "x_max": 1325.6
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1015,
+      "x_min": 753.5,
+      "x_max": 798.3
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1015,
+      "x_min": 875.9,
+      "x_max": 920.7
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1015,
+      "x_min": 1017.4,
+      "x_max": 1061.1
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1016,
+      "x_min": 1234.9,
+      "x_max": 1246.9
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1020,
+      "x_min": 45.9,
+      "x_max": 56.3
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1020,
+      "x_min": 61.7,
+      "x_max": 71.6
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1020,
+      "x_min": 484.1,
+      "x_max": 527.8
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1021,
+      "x_min": 289.6,
+      "x_max": 318.0
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1021,
+      "x_min": 464.4,
+      "x_max": 483.6
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1021,
+      "x_min": 697.2,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1025,
+      "x_min": 528.4,
+      "x_max": 572.1
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1026,
+      "x_min": 8.7,
+      "x_max": 697.2
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 105090700,
+    "map_name": "寺院通道3",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.5464,
+      "x_offset": 220.199,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 306,
+      "horizontal_segments": 44,
+      "world_platforms": 14,
+      "platforms": 14,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 7,
+      "skipped_ladders": {
+        "endpoint_too_far": 7
+      }
+    }
+  }
+}

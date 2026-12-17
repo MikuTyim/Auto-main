@@ -1,0 +1,172 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "猴子迷宫Ⅱ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1001,
+      "x_min": 62.7,
+      "x_max": 175.4
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1001,
+      "x_min": 1077.8,
+      "x_max": 1190.6
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1002,
+      "x_min": 0.0,
+      "x_max": 125.3
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1002,
+      "x_min": 225.6,
+      "x_max": 350.9
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1002,
+      "x_min": 1015.1,
+      "x_max": 1140.4
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1002,
+      "x_min": 1240.7,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1008,
+      "x_min": 839.7,
+      "x_max": 874.7
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1008,
+      "x_min": 1002.6,
+      "x_max": 1015.1
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1011,
+      "x_min": 645.4,
+      "x_max": 721.8
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1014,
+      "x_min": 611.6,
+      "x_max": 635.4
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1021,
+      "x_min": 651.7,
+      "x_max": 728.1
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1021,
+      "x_min": 829.6,
+      "x_max": 864.7
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1024,
+      "x_min": 706.8,
+      "x_max": 746.9
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1027,
+      "x_min": 668.0,
+      "x_max": 744.4
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1027,
+      "x_min": 843.4,
+      "x_max": 878.5
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1027,
+      "x_min": 1006.3,
+      "x_max": 1015.1
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1030,
+      "x_min": 844.7,
+      "x_max": 879.8
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1030,
+      "x_min": 1007.6,
+      "x_max": 1015.1
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1034,
+      "x_min": 927.4,
+      "x_max": 928.6
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1035,
+      "x_min": 404.8,
+      "x_max": 407.3
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1035,
+      "x_min": 725.6,
+      "x_max": 746.9
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1039,
+      "x_min": 350.9,
+      "x_max": 1015.1
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 100040104,
+    "map_name": "猴子迷宫Ⅱ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.253211,
+      "x_offset": 626.606,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.5999304347826085,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 428,
+      "horizontal_segments": 28,
+      "world_platforms": 22,
+      "platforms": 22,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 10,
+      "skipped_ladders": {
+        "endpoint_too_far": 10
+      }
+    }
+  }
+}

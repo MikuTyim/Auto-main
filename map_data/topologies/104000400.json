@@ -1,0 +1,143 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "海岸草丛Ⅲ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1009,
+      "x_min": 344.0,
+      "x_max": 945.5
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1015,
+      "x_min": 305.8,
+      "x_max": 983.7
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1020,
+      "x_min": 267.6,
+      "x_max": 1022.0
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1023,
+      "x_min": 1070.4,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1025,
+      "x_min": 993.9,
+      "x_max": 1070.4
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1026,
+      "x_min": 382.3,
+      "x_max": 1136.6
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1027,
+      "x_min": 0.0,
+      "x_max": 382.3
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1027,
+      "x_min": 1136.6,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 2,
+      "type": "ladder",
+      "x": 886.9,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 1,
+      "type": "ladder",
+      "x": 886.9,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "type": "ladder",
+      "x": 605.7,
+      "exec": true
+    },
+    {
+      "from": 3,
+      "to": 2,
+      "type": "ladder",
+      "x": 605.7,
+      "exec": true
+    },
+    {
+      "from": 3,
+      "to": 6,
+      "type": "ladder",
+      "x": 781.5,
+      "exec": true
+    },
+    {
+      "from": 3,
+      "to": 7,
+      "type": "ladder",
+      "x": 339.0,
+      "exec": true
+    },
+    {
+      "from": 6,
+      "to": 3,
+      "type": "ladder",
+      "x": 781.5,
+      "exec": true
+    },
+    {
+      "from": 7,
+      "to": 3,
+      "type": "ladder",
+      "x": 339.0,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 104000400,
+    "map_name": "海岸草丛Ⅲ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.849502,
+      "x_offset": 415.407,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 95,
+      "horizontal_segments": 63,
+      "world_platforms": 8,
+      "platforms": 8,
+      "edges": 8,
+      "ladder_edges": 8,
+      "rope_edges": 0,
+      "ladder_ropes_total": 4,
+      "skipped_ladders": {}
+    }
+  }
+}

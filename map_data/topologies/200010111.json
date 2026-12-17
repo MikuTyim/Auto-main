@@ -1,0 +1,225 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "红色庭院Ⅱ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 942.4,
+      "x_max": 1012.1
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1007,
+      "x_min": 353.9,
+      "x_max": 423.6
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1007,
+      "x_min": 1007.8,
+      "x_max": 1077.5
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1008,
+      "x_min": 288.5,
+      "x_max": 358.2
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1008,
+      "x_min": 1073.2,
+      "x_max": 1142.9
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1009,
+      "x_min": 640.9,
+      "x_max": 728.8
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1010,
+      "x_min": 223.1,
+      "x_max": 292.8
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1010,
+      "x_min": 523.1,
+      "x_max": 842.9
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1010,
+      "x_min": 1007.8,
+      "x_max": 1077.5
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1011,
+      "x_min": 288.5,
+      "x_max": 358.2
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1011,
+      "x_min": 457.8,
+      "x_max": 523.1
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1011,
+      "x_min": 842.9,
+      "x_max": 908.2
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1011,
+      "x_min": 942.4,
+      "x_max": 1012.1
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1012,
+      "x_min": 353.9,
+      "x_max": 423.6
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1016,
+      "x_min": 850.1,
+      "x_max": 1039.0
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1019,
+      "x_min": 196.2,
+      "x_max": 712.1
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1020,
+      "x_min": 712.1,
+      "x_max": 777.5
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1021,
+      "x_min": 777.5,
+      "x_max": 842.9
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1024,
+      "x_min": 915.5,
+      "x_max": 1300.6
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1025,
+      "x_min": 850.1,
+      "x_max": 915.5
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1026,
+      "x_min": 784.7,
+      "x_max": 850.1
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1027,
+      "x_min": 719.3,
+      "x_max": 784.7
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1028,
+      "x_min": 82.1,
+      "x_max": 170.0
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1029,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 11,
+      "to": 16,
+      "type": "ladder",
+      "x": 511.5,
+      "exec": true
+    },
+    {
+      "from": 12,
+      "to": 15,
+      "type": "ladder",
+      "x": 879.2,
+      "exec": true
+    },
+    {
+      "from": 15,
+      "to": 12,
+      "type": "ladder",
+      "x": 879.2,
+      "exec": true
+    },
+    {
+      "from": 15,
+      "to": 19,
+      "type": "ladder",
+      "x": 935.9,
+      "exec": true
+    },
+    {
+      "from": 16,
+      "to": 11,
+      "type": "ladder",
+      "x": 511.5,
+      "exec": true
+    },
+    {
+      "from": 19,
+      "to": 15,
+      "type": "ladder",
+      "x": 935.9,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 200010111,
+    "map_name": "红色庭院Ⅱ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.726596,
+      "x_offset": 617.606,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 139,
+      "horizontal_segments": 89,
+      "world_platforms": 28,
+      "platforms": 24,
+      "edges": 6,
+      "ladder_edges": 6,
+      "rope_edges": 0,
+      "ladder_ropes_total": 3,
+      "skipped_ladders": {}
+    }
+  }
+}

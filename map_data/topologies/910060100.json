@@ -1,0 +1,215 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "炎海的蘑菇仔修炼场",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1005,
+      "x_min": 346.6,
+      "x_max": 1095.3
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1006,
+      "x_min": 945.2,
+      "x_max": 1038.8
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1008,
+      "x_min": 900.5,
+      "x_max": 1068.3
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1008,
+      "x_min": 1105.4,
+      "x_max": 1323.0
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1009,
+      "x_min": 270.7,
+      "x_max": 1095.3
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1011,
+      "x_min": 118.9,
+      "x_max": 260.6
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1013,
+      "x_min": 270.7,
+      "x_max": 640.0
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1013,
+      "x_min": 1181.3,
+      "x_max": 1323.0
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1014,
+      "x_min": 650.1,
+      "x_max": 1171.2
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1015,
+      "x_min": 0.0,
+      "x_max": 336.4
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1016,
+      "x_min": 336.4,
+      "x_max": 412.3
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1016,
+      "x_min": 1181.3,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1018,
+      "x_min": 412.3,
+      "x_max": 1181.3
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 5,
+      "type": "climb_down",
+      "x": 425.8,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 9,
+      "type": "climb_down",
+      "x": 1158.6,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 1,
+      "type": "rope",
+      "x": 425.8,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 7,
+      "type": "climb_down",
+      "x": 321.3,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 10,
+      "type": "climb_down",
+      "x": 204.1,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 5,
+      "type": "rope",
+      "x": 321.3,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 12,
+      "type": "climb_down",
+      "x": 1297.7,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 4,
+      "type": "rope",
+      "x": 1158.6,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 13,
+      "type": "climb_down",
+      "x": 722.6,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 13,
+      "type": "climb_down",
+      "x": 1133.3,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 6,
+      "type": "rope",
+      "x": 204.1,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 8,
+      "type": "rope",
+      "x": 1297.7,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 9,
+      "type": "rope",
+      "x": 722.6,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 9,
+      "type": "rope",
+      "x": 1133.3,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 910060100,
+    "map_name": "炎海的蘑菇仔修炼场",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.84321,
+      "x_offset": 379.444,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 100,
+      "horizontal_segments": 80,
+      "world_platforms": 13,
+      "platforms": 13,
+      "edges": 14,
+      "ladder_edges": 0,
+      "rope_edges": 14,
+      "ladder_ropes_total": 7,
+      "skipped_ladders": {}
+    }
+  }
+}

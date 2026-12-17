@@ -1,0 +1,221 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "蚂蚁广场",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1011,
+      "x_min": 832.4,
+      "x_max": 843.1
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1011,
+      "x_min": 907.1,
+      "x_max": 917.8
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1012,
+      "x_min": 934.1,
+      "x_max": 940.9
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1012,
+      "x_min": 944.5,
+      "x_max": 950.9
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1014,
+      "x_min": 683.0,
+      "x_max": 693.7
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1014,
+      "x_min": 808.9,
+      "x_max": 818.5
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1015,
+      "x_min": 512.2,
+      "x_max": 522.9
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1015,
+      "x_min": 707.2,
+      "x_max": 713.9
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1015,
+      "x_min": 717.5,
+      "x_max": 723.9
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1015,
+      "x_min": 819.2,
+      "x_max": 832.4
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1016,
+      "x_min": 813.6,
+      "x_max": 823.2
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1016,
+      "x_min": 960.1,
+      "x_max": 963.7
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1016,
+      "x_min": 1004.6,
+      "x_max": 1017.0
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1017,
+      "x_min": 823.9,
+      "x_max": 832.4
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1018,
+      "x_min": 88.6,
+      "x_max": 89.3
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1018,
+      "x_min": 1122.0,
+      "x_max": 1123.0
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1020,
+      "x_min": 74.7,
+      "x_max": 81.5
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1020,
+      "x_min": 811.1,
+      "x_max": 832.4
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1021,
+      "x_min": 751.7,
+      "x_max": 759.5
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1021,
+      "x_min": 1099.2,
+      "x_max": 1109.9
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1022,
+      "x_min": 0.0,
+      "x_max": 10.7
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1022,
+      "x_min": 1127.3,
+      "x_max": 1134.1
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1022,
+      "x_min": 1137.6,
+      "x_max": 1144.0
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1025,
+      "x_min": 1170.7,
+      "x_max": 1177.5
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1027,
+      "x_min": 671.3,
+      "x_max": 673.0
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1027,
+      "x_min": 1355.3,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1030,
+      "x_min": 1288.5,
+      "x_max": 1295.2
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1032,
+      "x_min": 77.5,
+      "x_max": 84.3
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1032,
+      "x_min": 1355.3,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1033,
+      "x_min": 0.0,
+      "x_max": 10.7
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 105070001,
+    "map_name": "蚂蚁广场",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.355729,
+      "x_offset": 74.703,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.6640941176470587,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 1042,
+      "horizontal_segments": 31,
+      "world_platforms": 31,
+      "platforms": 30,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 20,
+      "skipped_ladders": {
+        "endpoint_too_far": 4,
+        "no_platform_at_x": 16
+      }
+    }
+  }
+}

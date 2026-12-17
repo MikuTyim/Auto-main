@@ -1,0 +1,219 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "石人寺院Ⅱ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1005,
+      "x_min": 523.7,
+      "x_max": 573.2
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1005,
+      "x_min": 583.1,
+      "x_max": 746.0
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1005,
+      "x_min": 758.6,
+      "x_max": 818.0
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1005,
+      "x_min": 832.4,
+      "x_max": 876.5
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1005,
+      "x_min": 887.3,
+      "x_max": 926.0
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1008,
+      "x_min": 505.7,
+      "x_max": 571.4
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1008,
+      "x_min": 764.0,
+      "x_max": 815.3
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1008,
+      "x_min": 826.1,
+      "x_max": 873.8
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1008,
+      "x_min": 882.8,
+      "x_max": 923.3
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1010,
+      "x_min": 419.3,
+      "x_max": 485.0
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1010,
+      "x_min": 677.6,
+      "x_max": 787.4
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1010,
+      "x_min": 796.4,
+      "x_max": 836.9
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1010,
+      "x_min": 898.1,
+      "x_max": 937.7
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1010,
+      "x_min": 953.0,
+      "x_max": 989.0
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1012,
+      "x_min": 409.4,
+      "x_max": 458.9
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1012,
+      "x_min": 468.8,
+      "x_max": 631.7
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1012,
+      "x_min": 644.3,
+      "x_max": 739.7
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1012,
+      "x_min": 764.0,
+      "x_max": 765.8
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1012,
+      "x_min": 773.0,
+      "x_max": 811.7
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1012,
+      "x_min": 817.1,
+      "x_max": 911.6
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1012,
+      "x_min": 926.0,
+      "x_max": 982.7
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1012,
+      "x_min": 994.4,
+      "x_max": 1029.4
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1012,
+      "x_min": 1041.1,
+      "x_max": 1084.3
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1013,
+      "x_min": 718.1,
+      "x_max": 762.2
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1016,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 10,
+      "to": 16,
+      "type": "climb_down",
+      "x": 484.1,
+      "exec": false
+    },
+    {
+      "from": 16,
+      "to": 10,
+      "type": "rope",
+      "x": 484.1,
+      "exec": false
+    },
+    {
+      "from": 20,
+      "to": 25,
+      "type": "climb_down",
+      "x": 891.8,
+      "exec": false
+    },
+    {
+      "from": 25,
+      "to": 20,
+      "type": "rope",
+      "x": 891.8,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 106010104,
+    "map_name": "石人寺院Ⅱ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.899868,
+      "x_offset": 318.553,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 92,
+      "horizontal_segments": 48,
+      "world_platforms": 26,
+      "platforms": 25,
+      "edges": 4,
+      "ladder_edges": 0,
+      "rope_edges": 4,
+      "ladder_ropes_total": 3,
+      "skipped_ladders": {
+        "endpoint_too_far": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "青蘑菇树林",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1004,
+      "x_min": 332.5,
+      "x_max": 659.4
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1009,
+      "x_min": 290.9,
+      "x_max": 742.6
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1012,
+      "x_min": 0.0,
+      "x_max": 202.3
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1012,
+      "x_min": 1039.0,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1013,
+      "x_min": 202.3,
+      "x_max": 243.8
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1013,
+      "x_min": 872.8,
+      "x_max": 1039.0
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1014,
+      "x_min": 243.8,
+      "x_max": 872.8
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 2,
+      "type": "ladder",
+      "x": 520.4,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 1,
+      "type": "ladder",
+      "x": 520.4,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 7,
+      "type": "climb_down",
+      "x": 393.5,
+      "exec": false
+    },
+    {
+      "from": 2,
+      "to": 7,
+      "type": "climb_down",
+      "x": 592.9,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 2,
+      "type": "rope",
+      "x": 393.5,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 2,
+      "type": "rope",
+      "x": 592.9,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 100030001,
+    "map_name": "青蘑菇树林",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.461799,
+      "x_offset": 2387.037,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 90,
+      "horizontal_segments": 64,
+      "world_platforms": 7,
+      "platforms": 7,
+      "edges": 6,
+      "ladder_edges": 2,
+      "rope_edges": 4,
+      "ladder_ropes_total": 3,
+      "skipped_ladders": {}
+    }
+  }
+}

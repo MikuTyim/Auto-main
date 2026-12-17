@@ -1,0 +1,457 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "射手村西部小山",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1005,
+      "x_min": 379.6,
+      "x_max": 422.9
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1006,
+      "x_min": 210.9,
+      "x_max": 522.5
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1006,
+      "x_min": 597.5,
+      "x_max": 1049.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1007,
+      "x_min": 527.2,
+      "x_max": 592.8
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1012,
+      "x_min": 316.3,
+      "x_max": 381.9
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1012,
+      "x_min": 667.8,
+      "x_max": 733.4
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1017,
+      "x_min": 105.4,
+      "x_max": 296.4
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1017,
+      "x_min": 386.6,
+      "x_max": 647.9
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1017,
+      "x_min": 999.3,
+      "x_max": 1260.6
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1018,
+      "x_min": 331.5,
+      "x_max": 381.9
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1018,
+      "x_min": 683.0,
+      "x_max": 733.4
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1018,
+      "x_min": 913.8,
+      "x_max": 964.2
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1024,
+      "x_min": 386.6,
+      "x_max": 452.2
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1024,
+      "x_min": 456.9,
+      "x_max": 522.5
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1024,
+      "x_min": 667.8,
+      "x_max": 733.4
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1024,
+      "x_min": 808.4,
+      "x_max": 874.0
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1024,
+      "x_min": 913.8,
+      "x_max": 979.4
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1024,
+      "x_min": 1071.9,
+      "x_max": 1348.4
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1025,
+      "x_min": 140.6,
+      "x_max": 311.6
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1025,
+      "x_min": 351.5,
+      "x_max": 417.1
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1025,
+      "x_min": 632.6,
+      "x_max": 698.2
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1025,
+      "x_min": 738.1,
+      "x_max": 803.7
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1025,
+      "x_min": 878.6,
+      "x_max": 944.3
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1025,
+      "x_min": 984.1,
+      "x_max": 1049.7
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1025,
+      "x_min": 1265.2,
+      "x_max": 1330.9
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1029,
+      "x_min": 298.7,
+      "x_max": 434.6
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1030,
+      "x_min": 263.6,
+      "x_max": 298.7
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1030,
+      "x_min": 434.6,
+      "x_max": 469.8
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1030,
+      "x_min": 861.1,
+      "x_max": 997.0
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1031,
+      "x_min": 228.4,
+      "x_max": 263.6
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1031,
+      "x_min": 808.4,
+      "x_max": 909.1
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1031,
+      "x_min": 997.0,
+      "x_max": 1032.1
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1031,
+      "x_min": 1212.5,
+      "x_max": 1348.4
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1032,
+      "x_min": 0.0,
+      "x_max": 311.6
+    },
+    {
+      "platform_id": 35,
+      "y_band": 1032,
+      "x_min": 773.2,
+      "x_max": 808.4
+    },
+    {
+      "platform_id": 36,
+      "y_band": 1032,
+      "x_min": 909.1,
+      "x_max": 944.3
+    },
+    {
+      "platform_id": 37,
+      "y_band": 1033,
+      "x_min": 311.6,
+      "x_max": 346.8
+    },
+    {
+      "platform_id": 38,
+      "y_band": 1033,
+      "x_min": 738.1,
+      "x_max": 773.2
+    },
+    {
+      "platform_id": 39,
+      "y_band": 1033,
+      "x_min": 944.3,
+      "x_max": 979.4
+    },
+    {
+      "platform_id": 40,
+      "y_band": 1033,
+      "x_min": 1177.4,
+      "x_max": 1212.5
+    },
+    {
+      "platform_id": 41,
+      "y_band": 1034,
+      "x_min": 346.8,
+      "x_max": 381.9
+    },
+    {
+      "platform_id": 42,
+      "y_band": 1034,
+      "x_min": 702.9,
+      "x_max": 738.1
+    },
+    {
+      "platform_id": 43,
+      "y_band": 1034,
+      "x_min": 979.4,
+      "x_max": 1014.5
+    },
+    {
+      "platform_id": 44,
+      "y_band": 1034,
+      "x_min": 1142.2,
+      "x_max": 1177.4
+    },
+    {
+      "platform_id": 45,
+      "y_band": 1035,
+      "x_min": 381.9,
+      "x_max": 702.9
+    },
+    {
+      "platform_id": 46,
+      "y_band": 1035,
+      "x_min": 1014.5,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 3,
+      "to": 6,
+      "type": "climb_down",
+      "x": 705.3,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 10,
+      "type": "climb_down",
+      "x": 358.9,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 3,
+      "type": "rope",
+      "x": 705.3,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 18,
+      "type": "climb_down",
+      "x": 1186.4,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 5,
+      "type": "rope",
+      "x": 358.9,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 15,
+      "type": "ladder",
+      "x": 698.6,
+      "exec": true
+    },
+    {
+      "from": 12,
+      "to": 17,
+      "type": "ladder",
+      "x": 952.1,
+      "exec": true
+    },
+    {
+      "from": 15,
+      "to": 11,
+      "type": "ladder",
+      "x": 698.6,
+      "exec": true
+    },
+    {
+      "from": 17,
+      "to": 12,
+      "type": "ladder",
+      "x": 952.1,
+      "exec": true
+    },
+    {
+      "from": 18,
+      "to": 9,
+      "type": "rope",
+      "x": 1186.4,
+      "exec": false
+    },
+    {
+      "from": 19,
+      "to": 34,
+      "type": "climb_down",
+      "x": 184.3,
+      "exec": false
+    },
+    {
+      "from": 20,
+      "to": 26,
+      "type": "ladder",
+      "x": 375.7,
+      "exec": true
+    },
+    {
+      "from": 23,
+      "to": 29,
+      "type": "ladder",
+      "x": 900.5,
+      "exec": true
+    },
+    {
+      "from": 25,
+      "to": 33,
+      "type": "ladder",
+      "x": 1297.3,
+      "exec": true
+    },
+    {
+      "from": 26,
+      "to": 20,
+      "type": "ladder",
+      "x": 375.7,
+      "exec": true
+    },
+    {
+      "from": 28,
+      "to": 45,
+      "type": "climb_down",
+      "x": 446.4,
+      "exec": false
+    },
+    {
+      "from": 29,
+      "to": 23,
+      "type": "ladder",
+      "x": 900.5,
+      "exec": true
+    },
+    {
+      "from": 33,
+      "to": 25,
+      "type": "ladder",
+      "x": 1297.3,
+      "exec": true
+    },
+    {
+      "from": 34,
+      "to": 19,
+      "type": "rope",
+      "x": 184.3,
+      "exec": false
+    },
+    {
+      "from": 45,
+      "to": 28,
+      "type": "rope",
+      "x": 446.4,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 104030000,
+    "map_name": "射手村西部小山",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.390509,
+      "x_offset": 1280.479,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.9407999999999999,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 349,
+      "horizontal_segments": 214,
+      "world_platforms": 46,
+      "platforms": 46,
+      "edges": 20,
+      "ladder_edges": 10,
+      "rope_edges": 10,
+      "ladder_ropes_total": 19,
+      "skipped_ladders": {
+        "endpoint_too_far": 9
+      }
+    }
+  }
+}

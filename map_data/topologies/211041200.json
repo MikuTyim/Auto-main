@@ -1,0 +1,149 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "死亡之林Ⅱ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 254.8,
+      "x_max": 354.6
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1010,
+      "x_min": 472.8,
+      "x_max": 730.3
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1011,
+      "x_min": 777.6,
+      "x_max": 1129.6
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1014,
+      "x_min": 236.4,
+      "x_max": 420.3
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1019,
+      "x_min": 493.9,
+      "x_max": 751.3
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1020,
+      "x_min": 352.0,
+      "x_max": 446.6
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1020,
+      "x_min": 751.3,
+      "x_max": 1014.0
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1021,
+      "x_min": 47.3,
+      "x_max": 304.7
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1021,
+      "x_min": 1061.3,
+      "x_max": 1318.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1024,
+      "x_min": 0.0,
+      "x_max": 47.3
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1024,
+      "x_min": 1318.7,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 2,
+      "to": 5,
+      "type": "climb_down",
+      "x": 613.1,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 7,
+      "type": "climb_down",
+      "x": 999.3,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 6,
+      "type": "climb_down",
+      "x": 369.3,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 2,
+      "type": "rope",
+      "x": 613.1,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 4,
+      "type": "rope",
+      "x": 369.3,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 3,
+      "type": "rope",
+      "x": 999.3,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 211041200,
+    "map_name": "死亡之林Ⅱ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.525385,
+      "x_offset": 68.3,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 107,
+      "horizontal_segments": 56,
+      "world_platforms": 11,
+      "platforms": 11,
+      "edges": 6,
+      "ladder_edges": 0,
+      "rope_edges": 6,
+      "ladder_ropes_total": 4,
+      "skipped_ladders": {
+        "endpoint_too_far": 1
+      }
+    }
+  }
+}

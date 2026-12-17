@@ -1,0 +1,115 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "东部岩山Ⅵ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1007,
+      "x_min": 1301.6,
+      "x_max": 1351.9
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1008,
+      "x_min": 405.5,
+      "x_max": 468.4
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1009,
+      "x_min": 1096.6,
+      "x_max": 1144.0
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1010,
+      "x_min": 931.6,
+      "x_max": 962.0
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1014,
+      "x_min": 1198.8,
+      "x_max": 1299.4
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1015,
+      "x_min": 532.8,
+      "x_max": 700.0
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1016,
+      "x_min": 732.6,
+      "x_max": 833.2
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1020,
+      "x_min": 0.0,
+      "x_max": 350.0
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1021,
+      "x_min": 640.8,
+      "x_max": 703.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1021,
+      "x_min": 1132.2,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 5,
+      "to": 10,
+      "type": "climb_down",
+      "x": 1277.2,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 5,
+      "type": "rope",
+      "x": 1277.2,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 101030405,
+    "map_name": "东部岩山Ⅵ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.739978,
+      "x_offset": -49.579,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 100,
+      "horizontal_segments": 30,
+      "world_platforms": 10,
+      "platforms": 10,
+      "edges": 2,
+      "ladder_edges": 0,
+      "rope_edges": 2,
+      "ladder_ropes_total": 5,
+      "skipped_ladders": {
+        "endpoint_too_far": 4
+      }
+    }
+  }
+}

@@ -1,0 +1,275 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "冰独眼兽洞穴Ⅱ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 0.0,
+      "x_max": 21.1
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1003,
+      "x_min": 1212.5,
+      "x_max": 1233.6
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1012,
+      "x_min": 0.0,
+      "x_max": 21.1
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1015,
+      "x_min": 462.4,
+      "x_max": 483.4
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1017,
+      "x_min": 1344.9,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1019,
+      "x_min": 605.0,
+      "x_max": 606.5
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1019,
+      "x_min": 608.5,
+      "x_max": 609.5
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1019,
+      "x_min": 617.8,
+      "x_max": 627.1
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1019,
+      "x_min": 1147.3,
+      "x_max": 1168.4
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1022,
+      "x_min": 154.0,
+      "x_max": 163.3
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1022,
+      "x_min": 168.2,
+      "x_max": 177.0
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1023,
+      "x_min": 419.2,
+      "x_max": 440.3
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1023,
+      "x_min": 749.2,
+      "x_max": 770.3
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1024,
+      "x_min": 182.9,
+      "x_max": 187.8
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1024,
+      "x_min": 353.0,
+      "x_max": 374.1
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1024,
+      "x_min": 815.4,
+      "x_max": 836.5
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1024,
+      "x_min": 882.6,
+      "x_max": 903.6
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1025,
+      "x_min": 244.2,
+      "x_max": 261.3
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1026,
+      "x_min": 441.3,
+      "x_max": 483.4
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1027,
+      "x_min": 139.7,
+      "x_max": 149.1
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1027,
+      "x_min": 154.0,
+      "x_max": 162.8
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1027,
+      "x_min": 485.4,
+      "x_max": 527.6
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1030,
+      "x_min": 638.4,
+      "x_max": 647.7
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1030,
+      "x_min": 652.6,
+      "x_max": 661.4
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1031,
+      "x_min": 74.5,
+      "x_max": 79.4
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1031,
+      "x_min": 135.8,
+      "x_max": 153.0
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1031,
+      "x_min": 485.4,
+      "x_max": 506.5
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1031,
+      "x_min": 638.9,
+      "x_max": 660.0
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1033,
+      "x_min": 683.0,
+      "x_max": 704.1
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1034,
+      "x_min": 264.8,
+      "x_max": 285.8
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1034,
+      "x_min": 1168.4,
+      "x_max": 1189.5
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1035,
+      "x_min": 92.7,
+      "x_max": 102.0
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1035,
+      "x_min": 154.4,
+      "x_max": 175.5
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1035,
+      "x_min": 794.3,
+      "x_max": 815.4
+    },
+    {
+      "platform_id": 35,
+      "y_band": 1036,
+      "x_min": 0.0,
+      "x_max": 21.1
+    },
+    {
+      "platform_id": 36,
+      "y_band": 1036,
+      "x_min": 145.1,
+      "x_max": 151.5
+    },
+    {
+      "platform_id": 37,
+      "y_band": 1036,
+      "x_min": 948.7,
+      "x_max": 969.8
+    },
+    {
+      "platform_id": 38,
+      "y_band": 1036,
+      "x_min": 1322.9,
+      "x_max": 1343.9
+    },
+    {
+      "platform_id": 39,
+      "y_band": 1037,
+      "x_min": 1344.9,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 105090100,
+    "map_name": "冰独眼兽洞穴Ⅱ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.490309,
+      "x_offset": 329.978,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.5749333333333332,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 1071,
+      "horizontal_segments": 39,
+      "world_platforms": 39,
+      "platforms": 39,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 23,
+      "skipped_ladders": {
+        "endpoint_too_far": 11,
+        "no_platform_at_x": 12
+      }
+    }
+  }
+}

@@ -1,0 +1,189 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "钢之黑怪之地",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1004,
+      "x_min": 322.2,
+      "x_max": 361.9
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1008,
+      "x_min": 803.8,
+      "x_max": 816.7
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1009,
+      "x_min": 459.4,
+      "x_max": 486.3
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1009,
+      "x_min": 512.0,
+      "x_max": 538.8
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1009,
+      "x_min": 879.7,
+      "x_max": 906.6
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1009,
+      "x_min": 932.3,
+      "x_max": 959.1
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1010,
+      "x_min": 406.9,
+      "x_max": 433.7
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1010,
+      "x_min": 984.8,
+      "x_max": 1011.7
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1011,
+      "x_min": 354.3,
+      "x_max": 381.2
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1011,
+      "x_min": 1037.3,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1013,
+      "x_min": 91.7,
+      "x_max": 328.7
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1013,
+      "x_min": 750.1,
+      "x_max": 770.6
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1015,
+      "x_min": 406.9,
+      "x_max": 959.1
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1016,
+      "x_min": 354.3,
+      "x_max": 406.9
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1016,
+      "x_min": 959.1,
+      "x_max": 1011.7
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1018,
+      "x_min": 301.8,
+      "x_max": 354.3
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1018,
+      "x_min": 1011.7,
+      "x_max": 1064.2
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1019,
+      "x_min": 39.1,
+      "x_max": 1326.9
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1020,
+      "x_min": 0.0,
+      "x_max": 39.1
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1020,
+      "x_min": 1326.9,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 10,
+      "to": 18,
+      "type": "climb_down",
+      "x": 1154.1,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 18,
+      "type": "climb_down",
+      "x": 129.6,
+      "exec": false
+    },
+    {
+      "from": 18,
+      "to": 10,
+      "type": "rope",
+      "x": 1154.1,
+      "exec": false
+    },
+    {
+      "from": 18,
+      "to": 11,
+      "type": "rope",
+      "x": 129.6,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 101040003,
+    "map_name": "钢之黑怪之地",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.583761,
+      "x_offset": 814.346,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 156,
+      "horizontal_segments": 74,
+      "world_platforms": 20,
+      "platforms": 20,
+      "edges": 4,
+      "ladder_edges": 0,
+      "rope_edges": 4,
+      "ladder_ropes_total": 3,
+      "skipped_ladders": {
+        "endpoint_too_far": 1
+      }
+    }
+  }
+}

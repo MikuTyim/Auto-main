@@ -1,0 +1,64 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "凯琳的训练场",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 74.5,
+      "x_max": 164.3
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1007,
+      "x_min": 438.8,
+      "x_max": 455.9
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1007,
+      "x_min": 866.9,
+      "x_max": 1006.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1012,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 912020000,
+    "map_name": "凯琳的训练场",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.568456,
+      "x_offset": 569.593,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 53,
+      "horizontal_segments": 33,
+      "world_platforms": 4,
+      "platforms": 4,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 10,
+      "skipped_ladders": {
+        "endpoint_too_far": 10
+      }
+    }
+  }
+}

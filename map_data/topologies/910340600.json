@@ -1,0 +1,177 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "第一次同行<首领>",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 160.9,
+      "x_max": 776.0
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1003,
+      "x_min": 804.6,
+      "x_max": 1205.1
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1007,
+      "x_min": 160.9,
+      "x_max": 561.4
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1007,
+      "x_min": 590.0,
+      "x_max": 1205.1
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1010,
+      "x_min": 160.9,
+      "x_max": 776.0
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1010,
+      "x_min": 804.6,
+      "x_max": 1205.1
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1014,
+      "x_min": 160.9,
+      "x_max": 668.7
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1014,
+      "x_min": 697.3,
+      "x_max": 1205.1
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1020,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 3,
+      "type": "ladder",
+      "x": 301.6,
+      "exec": true
+    },
+    {
+      "from": 3,
+      "to": 1,
+      "type": "ladder",
+      "x": 301.6,
+      "exec": true
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "type": "ladder",
+      "x": 250.3,
+      "exec": true
+    },
+    {
+      "from": 4,
+      "to": 6,
+      "type": "ladder",
+      "x": 1064.4,
+      "exec": true
+    },
+    {
+      "from": 5,
+      "to": 3,
+      "type": "ladder",
+      "x": 250.3,
+      "exec": true
+    },
+    {
+      "from": 5,
+      "to": 7,
+      "type": "ladder",
+      "x": 301.6,
+      "exec": true
+    },
+    {
+      "from": 6,
+      "to": 4,
+      "type": "ladder",
+      "x": 1064.4,
+      "exec": true
+    },
+    {
+      "from": 7,
+      "to": 5,
+      "type": "ladder",
+      "x": 301.6,
+      "exec": true
+    },
+    {
+      "from": 7,
+      "to": 9,
+      "type": "ladder",
+      "x": 261.0,
+      "exec": true
+    },
+    {
+      "from": 8,
+      "to": 9,
+      "type": "ladder",
+      "x": 1093.0,
+      "exec": true
+    },
+    {
+      "from": 9,
+      "to": 7,
+      "type": "ladder",
+      "x": 261.0,
+      "exec": true
+    },
+    {
+      "from": 9,
+      "to": 8,
+      "type": "ladder",
+      "x": 1093.0,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 910340600,
+    "map_name": "第一次同行<首领>",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.191972,
+      "x_offset": 468.445,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 91,
+      "horizontal_segments": 67,
+      "world_platforms": 9,
+      "platforms": 9,
+      "edges": 12,
+      "ladder_edges": 12,
+      "rope_edges": 0,
+      "ladder_ropes_total": 6,
+      "skipped_ladders": {}
+    }
+  }
+}

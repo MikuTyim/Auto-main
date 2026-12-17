@@ -1,0 +1,268 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "遗迹发掘队营地",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 251.3,
+      "x_max": 350.8
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1004,
+      "x_min": 240.0,
+      "x_max": 259.1
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1004,
+      "x_min": 336.7,
+      "x_max": 520.0
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1004,
+      "x_min": 521.1,
+      "x_max": 565.0
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1005,
+      "x_min": 914.0,
+      "x_max": 1013.5
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1006,
+      "x_min": 0.0,
+      "x_max": 107.4
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1006,
+      "x_min": 228.8,
+      "x_max": 271.0
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1008,
+      "x_min": 704.9,
+      "x_max": 746.0
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1008,
+      "x_min": 846.6,
+      "x_max": 996.1
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1008,
+      "x_min": 1088.3,
+      "x_max": 1104.6
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1009,
+      "x_min": 1016.3,
+      "x_max": 1092.2
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1010,
+      "x_min": 373.3,
+      "x_max": 431.2
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1010,
+      "x_min": 946.1,
+      "x_max": 1055.7
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1011,
+      "x_min": 285.0,
+      "x_max": 418.2
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1011,
+      "x_min": 968.6,
+      "x_max": 1030.4
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1012,
+      "x_min": 307.5,
+      "x_max": 369.3
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1012,
+      "x_min": 772.9,
+      "x_max": 857.8
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1013,
+      "x_min": 816.8,
+      "x_max": 900.5
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1015,
+      "x_min": 89.9,
+      "x_max": 126.5
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1015,
+      "x_min": 345.7,
+      "x_max": 475.6
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1015,
+      "x_min": 897.2,
+      "x_max": 921.9
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1016,
+      "x_min": 67.5,
+      "x_max": 70.3
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1016,
+      "x_min": 73.6,
+      "x_max": 87.1
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1016,
+      "x_min": 102.3,
+      "x_max": 175.4
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1016,
+      "x_min": 179.3,
+      "x_max": 185.5
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1016,
+      "x_min": 503.7,
+      "x_max": 755.5
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1017,
+      "x_min": 219.2,
+      "x_max": 225.4
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1018,
+      "x_min": 50.6,
+      "x_max": 141.1
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1018,
+      "x_min": 194.5,
+      "x_max": 232.7
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1018,
+      "x_min": 961.3,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1019,
+      "x_min": 28.1,
+      "x_max": 133.2
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1019,
+      "x_min": 151.8,
+      "x_max": 168.1
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1020,
+      "x_min": 0.0,
+      "x_max": 910.7
+    }
+  ],
+  "edges": [
+    {
+      "from": 5,
+      "to": 9,
+      "type": "ladder",
+      "x": 991.6,
+      "exec": true
+    },
+    {
+      "from": 8,
+      "to": 26,
+      "type": "ladder",
+      "x": 735.3,
+      "exec": true
+    },
+    {
+      "from": 9,
+      "to": 5,
+      "type": "ladder",
+      "x": 991.6,
+      "exec": true
+    },
+    {
+      "from": 26,
+      "to": 8,
+      "type": "ladder",
+      "x": 735.3,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 101030104,
+    "map_name": "遗迹发掘队营地",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.56214,
+      "x_offset": 1163.63,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 164,
+      "horizontal_segments": 86,
+      "world_platforms": 46,
+      "platforms": 33,
+      "edges": 4,
+      "ladder_edges": 4,
+      "rope_edges": 0,
+      "ladder_ropes_total": 10,
+      "skipped_ladders": {
+        "endpoint_too_far": 5,
+        "invalid_vertical_order": 3
+      }
+    }
+  }
+}

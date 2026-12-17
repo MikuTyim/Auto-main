@@ -1,0 +1,215 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "北方工地顶部",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 417.0,
+      "x_max": 429.3
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1003,
+      "x_min": 430.3,
+      "x_max": 511.5
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1003,
+      "x_min": 512.5,
+      "x_max": 536.1
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1004,
+      "x_min": 338.9,
+      "x_max": 784.7
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1008,
+      "x_min": 724.1,
+      "x_max": 736.4
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1008,
+      "x_min": 737.4,
+      "x_max": 818.6
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1008,
+      "x_min": 819.6,
+      "x_max": 843.2
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1008,
+      "x_min": 1004.5,
+      "x_max": 1048.6
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1009,
+      "x_min": 98.6,
+      "x_max": 771.3
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1009,
+      "x_min": 796.0,
+      "x_max": 1329.0
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1014,
+      "x_min": 321.5,
+      "x_max": 333.8
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1014,
+      "x_min": 334.8,
+      "x_max": 416.0
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1014,
+      "x_min": 417.0,
+      "x_max": 440.6
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1014,
+      "x_min": 977.8,
+      "x_max": 990.1
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1014,
+      "x_min": 991.1,
+      "x_max": 1072.3
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1014,
+      "x_min": 1073.3,
+      "x_max": 1096.9
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1015,
+      "x_min": 100.7,
+      "x_max": 1325.9
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1018,
+      "x_min": 924.4,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1020,
+      "x_min": 554.6,
+      "x_max": 924.4
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1021,
+      "x_min": 0.0,
+      "x_max": 554.6
+    }
+  ],
+  "edges": [
+    {
+      "from": 4,
+      "to": 6,
+      "type": "climb_down",
+      "x": 755.9,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 4,
+      "type": "rope",
+      "x": 755.9,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 12,
+      "type": "climb_down",
+      "x": 356.4,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 16,
+      "type": "climb_down",
+      "x": 1075.3,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 9,
+      "type": "rope",
+      "x": 356.4,
+      "exec": false
+    },
+    {
+      "from": 16,
+      "to": 10,
+      "type": "rope",
+      "x": 1075.3,
+      "exec": false
+    },
+    {
+      "from": 17,
+      "to": 19,
+      "type": "climb_down",
+      "x": 883.3,
+      "exec": false
+    },
+    {
+      "from": 19,
+      "to": 17,
+      "type": "rope",
+      "x": 883.3,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 102040001,
+    "map_name": "北方工地顶部",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.027068,
+      "x_offset": 2115.759,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 70,
+      "horizontal_segments": 47,
+      "world_platforms": 22,
+      "platforms": 20,
+      "edges": 8,
+      "ladder_edges": 0,
+      "rope_edges": 8,
+      "ladder_ropes_total": 4,
+      "skipped_ladders": {}
+    }
+  }
+}
