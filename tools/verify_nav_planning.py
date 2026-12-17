@@ -251,6 +251,19 @@ def test_config_defaults():
     check("NAV_EDGE_PENALTY_SECONDS 默认 1.0",
           abs(float(cfg.NAV_EDGE_PENALTY_SECONDS) - 1.0) < 1e-9,
           cfg.NAV_EDGE_PENALTY_SECONDS)
+    check("阶段 B 运行时开关默认关",
+          cfg.NAV_WORLD_ROUTE_ENABLED is False
+          and cfg.NAV_SPAWN_MODEL_ENABLED is False,
+          (cfg.NAV_WORLD_ROUTE_ENABLED, cfg.NAV_SPAWN_MODEL_ENABLED))
+    check("刷新点模型默认参数正确",
+          abs(float(cfg.NAV_SPAWN_DEFAULT_RESPAWN_SEC) - 7.0) < 1e-9
+          and cfg.NAV_SPAWN_USE_MOB_TIME is True
+          and abs(float(cfg.NAV_SPAWN_RESPAWN_SCALE) - 1.0) < 1e-9
+          and abs(float(cfg.NAV_SPAWN_UNSEEN_FILL) - 1.0) < 1e-9
+          and cfg.NAV_SPAWN_INCLUDE_HIDDEN is False,
+          (cfg.NAV_SPAWN_DEFAULT_RESPAWN_SEC, cfg.NAV_SPAWN_USE_MOB_TIME,
+           cfg.NAV_SPAWN_RESPAWN_SCALE, cfg.NAV_SPAWN_UNSEEN_FILL,
+           cfg.NAV_SPAWN_INCLUDE_HIDDEN))
     check("POSE_* 四个开关默认全关",
           all(getattr(cfg, name) is False for name in (
               "POSE_ESTIMATOR_ENABLED", "POSE_SNAP_ENABLED",
@@ -266,7 +279,11 @@ def test_config_defaults():
                  "NAV_CORRIDOR_ENABLED", "NAV_CORRIDOR_MARGIN_PX",
                  "NAV_POSITION_AWARE_ENABLED", "NAV_WALK_SPEED_PX",
                  "NAV_LADDER_COST_SEC", "NAV_DROP_COST_SEC",
-                 "NAV_JUMP_COST_SEC", "NAV_EDGE_PENALTY_SECONDS")]
+                 "NAV_JUMP_COST_SEC", "NAV_EDGE_PENALTY_SECONDS",
+                 "NAV_WORLD_ROUTE_ENABLED", "NAV_SPAWN_MODEL_ENABLED",
+                 "NAV_SPAWN_DEFAULT_RESPAWN_SEC", "NAV_SPAWN_USE_MOB_TIME",
+                 "NAV_SPAWN_RESPAWN_SCALE", "NAV_SPAWN_UNSEEN_FILL",
+                 "NAV_SPAWN_INCLUDE_HIDDEN")]
     check("规划层 NAV_* 键集合与预期一致", len(extra) == 0, extra)
 
 
@@ -1116,6 +1133,52 @@ def test_console_switch_map(directory):
         cfg.NAV_STATE_ENABLED = old_enabled
 
 
+def test_spawn_predictions_goal():
+    print("\n【18.5】阶段 B 接线：刷新点预测参与 choose_goal 换台目标排序")
+    topo = parse_topology({
+        "platforms": [
+            {"platform_id": 1, "y_band": 0, "x_min": 0, "x_max": 1300},
+            {"platform_id": 2, "y_band": 1, "x_min": 0, "x_max": 600},
+            {"platform_id": 3, "y_band": 1, "x_min": 700, "x_max": 1300},
+        ],
+        "edges": [
+            {"from": 1, "to": 2, "type": "ladder", "x": 300},
+            {"from": 1, "to": 3, "type": "ladder", "x": 1000},
+        ],
+    })
+    check("不传 score_fn 仍按 (层差, id) 选 2",
+          topo.choose_goal(1).platform_id == 2,
+          topo.choose_goal(1).platform_id)
+    predictions = {2: 0.0, 3: 3.0}
+
+    def score_fn(node):
+        predicted = float(predictions.get(node.platform_id, 0.0))
+        return (0 if predicted > 0.05 else 1, -predicted)
+
+    goal = topo.choose_goal(1, score_fn=score_fn)
+    check("score_fn：预测有怪的 3 优先于 2",
+          goal is not None and goal.platform_id == 3,
+          None if goal is None else goal.platform_id)
+
+    fsm, ctrl, clock = _make_fsm(topo)
+    fsm.layer_band = 0
+    fsm.layer_source = "screen"
+    fsm.spawn_predictions = {2: 0.0, 3: 3.0}
+    ok = fsm._plan_path(0.0, _player(100))
+    check("FSM._plan_path 吃 spawn_predictions 选 3",
+          ok and fsm._path_goal == 3,
+          (ok, fsm._path_goal))
+    fsm.spawn_predictions = {}
+    ok_empty = fsm._plan_path(0.0, _player(100))
+    check("预测为空时行为回到原排序（选 2）",
+          ok_empty and fsm._path_goal == 2,
+          (ok_empty, fsm._path_goal))
+    fsm.spawn_predictions = {3: 3.0}
+    fsm.reset_after_map_change(1.0, topo)
+    check("换图复位会清空 spawn_predictions",
+          fsm.spawn_predictions == {}, fsm.spawn_predictions)
+
+
 def test_route_patrol(directory):
     print("\n【18】route 巡逻：sidecar 读取 / 航点走位 / index 回传 / 换层复用换台")
     old_enabled = cfg.NAV_STATE_ENABLED
@@ -1363,6 +1426,7 @@ def main():
         test_console_snapshot(directory)
         test_console_pause_resume(directory)
         test_console_switch_map(directory)
+        test_spawn_predictions_goal()
         test_route_patrol(directory)
         test_console_disabled_hot(directory)
         test_console_set_route(directory)

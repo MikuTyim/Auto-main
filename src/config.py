@@ -357,6 +357,17 @@ NAV_LADDER_COST_SEC = 1.5       # 单段抓梯动作代价（秒）
 NAV_DROP_COST_SEC = 0.45        # 单段下跳动作代价（秒）
 NAV_JUMP_COST_SEC = 0.6         # 单段跳跃动作代价（秒）
 NAV_EDGE_PENALTY_SECONDS = 1.0  # 失败惩罚每级折算的秒数（位置感知时用）
+# 跨图传送门宏观寻路（Phase B，默认关）：运行时按需加载 map_data/maps 的
+# portals 构图，不整库预读；实际跨图走位执行要等阶段 C 世界坐标反演。
+NAV_WORLD_ROUTE_ENABLED = False
+# 刷新点模型运行时接线（Phase B，默认关）：换图时从地图库 footholds/mobs 建
+# 平台刷新模型，逐帧喂当前平台观测，预测值用于换台目标平台的优先级排序。
+NAV_SPAWN_MODEL_ENABLED = False
+NAV_SPAWN_DEFAULT_RESPAWN_SEC = 7.0  # mobTime<=0 时的默认重生秒数
+NAV_SPAWN_USE_MOB_TIME = True        # True=mobTime>0 按 WZ 秒数
+NAV_SPAWN_RESPAWN_SCALE = 1.0        # 重生周期整体缩放（真机校准用）
+NAV_SPAWN_UNSEEN_FILL = 1.0          # 未观察平台按 capacity * 该值估计
+NAV_SPAWN_INCLUDE_HIDDEN = False     # 是否把 hidden=True 刷新点计入
 # 拓扑坐标参考分辨率（窗口客户区宽, 高）。parse_topology 用它校验 y_band 是否
 # 落在当前分层坐标系、edge.x 是否在窗口内；窗口不是 1366×768 时必须先改这里，
 # 否则校验会把“按别的分辨率标定的拓扑”判成不可用（这是刻意的 fail-closed：

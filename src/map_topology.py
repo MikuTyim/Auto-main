@@ -442,7 +442,7 @@ class MapTopology:
     """平台节点 + 有向连通边；空拓扑 active=False，调用方应回退纯分层模式。"""
 
     def __init__(self, platforms=None, edges=None, errors=None, source="",
-                 sample=False, map_name=""):
+                 sample=False, map_name="", conversion=None):
         self.platforms = list(platforms or ())
         self.edges = list(edges or ())
         self.errors = list(errors or ())
@@ -450,6 +450,9 @@ class MapTopology:
         # JSON 里的 map_name 只用于显示（控制台快照的 map.name）；索引键仍是文件名。
         # 以前它在解析时被丢掉，快照只能拿到路径，人工核对“这是哪张图”很费劲。
         self.map_name = str(map_name or "").strip()
+        # 转换工具写入的投影/坐标元数据（conversion.projection）：运行时把
+        # map_data 的世界坐标门/刷新点映射回屏幕拓扑时要用；旧拓扑没有就是 {}。
+        self.conversion = dict(conversion) if isinstance(conversion, dict) else {}
         # 示例/模板拓扑（JSON 里 "sample": true）：能解析、能当文档看，但绝不能
         # 被 F5/F6 或自动识图激活去挂机——示例坐标全是编的，按它走只会掉台。
         self.sample = bool(sample)
@@ -514,12 +517,16 @@ class MapTopology:
         return [e for e in self.edges if e.from_id == pid]
 
     def choose_goal(self, current_id, avoid_until=None, now=0.0, exclude=None,
-                    planner=None):
+                    planner=None, score_fn=None):
         """挑下一个目标平台：按 (层差, platform_id) 排序后依次尝试。
 
         planner 是可选 callable(node)->bool：给了就按 score 依次试候选，返回
         第一个 planner 为真的——这样“最近的平台实际不可达”不会把整次换台
         卡死在 plan() 返回空上。不传时与旧行为完全一致（只取 score 最小者）。
+
+        score_fn 是可选 callable(node)->可比较键：给了就用它替代默认的
+        (层差) 作为排序主键（platform_id 仍作末位保证确定性），用于阶段 B
+        刷新点模型预测值参与换台目标排序；不传时与旧行为完全一致。
         """
         current = self.get(current_id) if current_id is not None else None
         candidates = []
@@ -530,7 +537,9 @@ class MapTopology:
                 continue
             if exclude and exclude.get(node.platform_id, 0.0) > now:
                 continue
-            if current is None:
+            if score_fn is not None:
+                score = (score_fn(node), node.platform_id)
+            elif current is None:
                 score = (0, node.platform_id)
             else:
                 score = (abs(node.y_band - current.y_band), node.platform_id)
@@ -1065,11 +1074,12 @@ def parse_topology(data, source=""):
     # map_name 只保留在内存里给日志/控制台看；索引键仍由文件名决定。
     map_name = str((data.get("map_name") if isinstance(data, dict) else "")
                    or "").strip()
+    conversion = data.get("conversion") if isinstance(data, dict) else None
     if _validate_frame(platforms, edges, errors):
         return MapTopology(errors=errors, source=source, sample=sample,
-                           map_name=map_name)
+                           map_name=map_name, conversion=conversion)
     return MapTopology(platforms, edges, errors, source, sample=sample,
-                       map_name=map_name)
+                       map_name=map_name, conversion=conversion)
 
 
 def load_topology(path=None, data=None):

@@ -97,8 +97,10 @@ from .low_hp_guard import LowHPGuard
 from .map_ocr import MapNameOCR
 from .minimap_tracker import LayerResolver
 from .monitor import AnomalyMonitor, CrowdGuard, other_player_list
-from .monster_state import MonsterTracker
+from .monster_state import MonsterTracker, count_platform_alive
 from .override_bridge import OverrideBridge, build_source
+from .spawn_model import SpawnModelParams, SpawnModelRuntime
+from .world_route import MapRouteRuntime
 from .player_lost import PlayerLostTracker
 from .pose_bridge import PoseBridge
 from .pose_estimator import PoseEstimator, PoseObservation
@@ -419,6 +421,20 @@ class AutoMapleStory:
         self.channel_action = ChannelAction(
             self.controller, cfg.CHANNEL_SWITCH_STEPS, "channel")
         self.topology_manager = TopologyManager()
+        # 阶段 B 运行时接线（默认关）：跨图宏观寻路 + 刷新点模型。
+        # 关闭时不加载地图库/不喂观测，主循环行为与接线前逐字段一致。
+        self.world_route = (MapRouteRuntime()
+                            if bool(getattr(cfg, "NAV_WORLD_ROUTE_ENABLED", False))
+                            else None)
+        self.spawn_model = None
+        if bool(getattr(cfg, "NAV_SPAWN_MODEL_ENABLED", False)):
+            self.spawn_model = SpawnModelRuntime(params=SpawnModelParams(
+                enabled=True,
+                default_respawn_s=float(cfg.NAV_SPAWN_DEFAULT_RESPAWN_SEC),
+                use_mob_time=bool(cfg.NAV_SPAWN_USE_MOB_TIME),
+                respawn_scale=float(cfg.NAV_SPAWN_RESPAWN_SCALE),
+                unseen_fill=float(cfg.NAV_SPAWN_UNSEEN_FILL),
+                include_hidden=bool(cfg.NAV_SPAWN_INCLUDE_HIDDEN)))
         self._last_diagnose_log = 0.0
         # 已提示过“该图缺指纹”的地图名：每张图只提示一次，不按 20s 周期刷通用告警
         self._missing_fp_warned = set()
@@ -593,6 +609,7 @@ class AutoMapleStory:
                 topo = manager.load(cfg.MAP_TOPOLOGY_NAME)
                 if topo is not None:
                     self._reset_after_map_change(time.time(), topo)
+                    self._prepare_nav_runtimes(topo)
                     logger.info("🗺️ 已按 MAP_TOPOLOGY_NAME 加载 %s",
                                 cfg.MAP_TOPOLOGY_NAME)
                 else:
@@ -1404,6 +1421,90 @@ class AutoMapleStory:
         # 它的拓扑视图也跟着 fsm.topology 走，这里不再重复复位。
         return result
 
+    # ── 阶段 B：跨图寻路 / 刷新点模型运行时接线 ────────────────────────
+    def _current_map_id(self, topology=None):
+        """当前地图的 mapId；优先拓扑索引键，其次 conversion.map_id / 文件名。"""
+        manager = getattr(self, "topology_manager", None)
+        current = str(getattr(manager, "current", "") or "").strip()
+        if current.isdigit():
+            return int(current)
+        if topology is None:
+            topology = getattr(self.fsm, "topology", None)
+        conv = getattr(topology, "conversion", None)
+        if isinstance(conv, dict) and conv.get("map_id") is not None:
+            try:
+                return int(conv["map_id"])
+            except (TypeError, ValueError):
+                pass
+        source = str(getattr(topology, "source", "") or "")
+        stem = os.path.splitext(os.path.basename(source))[0]
+        return int(stem) if stem.isdigit() else None
+
+    def _prepare_nav_runtimes(self, topology):
+        """换图/启动加载拓扑后重建刷新点模型并登记跨图宏观图。"""
+        map_id = self._current_map_id(topology)
+        runtime = getattr(self, "spawn_model", None)
+        if runtime is not None:
+            runtime.clear()
+            summary = (runtime.load_map(map_id, topology)
+                       if map_id is not None else None)
+            if summary is None:
+                reason = (runtime.errors[-1] if runtime.errors
+                          else "当前拓扑没有数字 mapId")
+                logger.warning("🔁 刷新点模型未启用/加载失败（map=%s）：%s",
+                               map_id, reason)
+            else:
+                logger.info(
+                    "🔁 刷新点模型已加载：map=%s 模式=%s 平台=%d 刷新点=%d "
+                    "容量=%d 映射=%d", map_id, summary.get("mode"),
+                    summary.get("platforms", 0),
+                    summary.get("spawn_points", 0),
+                    summary.get("capacity_total", 0),
+                    summary.get("mapped_platforms", 0))
+        world_route = getattr(self, "world_route", None)
+        if world_route is not None:
+            if map_id is not None:
+                world_route.set_current_map(map_id)
+                logger.info("🗺️ 跨图宏观寻路已启用：当前地图=%s 可见跨图门=%d",
+                            map_id,
+                            world_route.planner.portal_count(map_id))
+            else:
+                logger.warning("🗺️ 跨图宏观寻路：当前拓扑没有数字 mapId，"
+                               "无法登记跨图门")
+        self.fsm.spawn_predictions = {}
+
+    def _update_spawn_runtime(self, wall, player, frame_width=0):
+        """每帧喂观测并刷新 FSM 的换台目标预测（未启用时零开销）。"""
+        runtime = getattr(self, "spawn_model", None)
+        if runtime is None or not runtime.has_model:
+            if getattr(self.fsm, "spawn_predictions", None):
+                self.fsm.spawn_predictions = {}
+            return
+        topology = getattr(self.fsm, "topology", None)
+        observed = {}
+        if (topology is not None and getattr(topology, "active", False)
+                and player is not None):
+            feet = getattr(player, "bottom_center", None)
+            center = getattr(player, "center", None)
+            node = topology.node_for(
+                self.layer_band,
+                feet[1] if feet is not None else None,
+                x=center[0] if center is not None else None)
+            if node is not None:
+                observed[int(node.platform_id)] = count_platform_alive(
+                    self.monster_targets, player, frame_width)
+        runtime.update(wall, observed)
+        self.fsm.spawn_predictions = runtime.predicted_topology_counts(wall)
+
+    def plan_world_route(self, target_map):
+        """运行时跨图入口：返回当前图到 target_map 的下一步（dict 或 None）。"""
+        runtime = getattr(self, "world_route", None)
+        if runtime is None:
+            return None
+        topology = getattr(self.fsm, "topology", None)
+        step = runtime.plan_to(topology, target_map)
+        return step.to_dict() if step is not None else None
+
     def _apply_topology(self, topo, message, source="manual", score=None):
         """热切拓扑的唯一入口：三个调用点必须共用这一套签名。
 
@@ -1415,6 +1516,7 @@ class AutoMapleStory:
         now = time.time()
         self.controller.release_all()
         self._reset_after_map_change(now, topo)
+        self._prepare_nav_runtimes(topo)
         self._crowd_escalated = False
         self.anomaly.reset_baselines(now)
         self.topology_source = str(source or "manual")
@@ -1726,6 +1828,12 @@ class AutoMapleStory:
                 frame=self.last_frame_dets,
                 decision_ts=time.perf_counter()):
             logger.info(line)
+        if self.spawn_model is not None or self.world_route is not None:
+            spawn = (self.spawn_model.summary()
+                     if self.spawn_model is not None else None)
+            route = (self.world_route.summary()
+                     if self.world_route is not None else None)
+            logger.info("[诊断] nav spawn=%s world_route=%s", spawn, route)
 
     def _draw_debug_overlay(self, annotated, dets, player):
         """调试图层：怪物血条 ROI/比例、脚底线、分层来源、小地图黄点。"""
@@ -2143,6 +2251,10 @@ class AutoMapleStory:
                         logger.info("✅ 其他玩家已离开，恢复正常挂机")
                     if self.crowd_guard.just_escalated:
                         self._on_crowd_escalation(wall)
+
+                    # 5.4) 阶段 B：刷新点模型喂本帧观测并更新换台预测；
+                    # 若紧接着发生换图，_prepare_nav_runtimes 会清空预测。
+                    self._update_spawn_runtime(wall, player, dets.width)
 
                     # 5.5) 第八阶段：过图 → 稳定 → 自动识图热切拓扑
                     self._map_switch_step(wall, signature, img)

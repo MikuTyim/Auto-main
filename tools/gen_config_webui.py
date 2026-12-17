@@ -893,6 +893,30 @@ FIELDS.update({
     "NAV_EDGE_PENALTY_SECONDS": F(
         "失败惩罚折算秒数", "位置感知寻路中每级失败惩罚（1/3/7）折算的秒数。",
         min=0, max=30, step=0.5, unit="秒"),
+    "NAV_WORLD_ROUTE_ENABLED": F(
+        "跨图宏观寻路", "运行时按需加载 map_data/maps 的可见跨图门构图，供跨图路线规划；"
+        "默认关闭，跨图执行还需等世界坐标反演。",
+        risk={"level": "low", "text": "默认关闭；开启只读地图库 JSON，不会自动走图。"}),
+    "NAV_SPAWN_MODEL_ENABLED": F(
+        "刷新点怪物预测", "换图时用地图库 footholds/mobs 建平台刷新模型，预测离屏平台怪数并"
+        "参与换台目标排序；默认关闭。",
+        risk={"level": "medium",
+              "text": "预测不是服务端真相，抢怪/额外刷新会让预测偏乐观；先真机观察。"}),
+    "NAV_SPAWN_DEFAULT_RESPAWN_SEC": F(
+        "默认重生秒数", "mobTime 为 0/空时使用的刷新周期。",
+        min=0.5, max=120, step=0.5, unit="秒"),
+    "NAV_SPAWN_USE_MOB_TIME": F(
+        "采用 WZ 刷新时间", "True=mobTime>0 时按地图库记录的秒数；False=全部用默认重生秒数。",
+        risk={"level": "low", "text": "WZ mobTime 可能被服务端改写，可配合缩放校准。"}),
+    "NAV_SPAWN_RESPAWN_SCALE": F(
+        "重生周期缩放", "刷新周期整体缩放系数（实测校准用，1.0=原值）。",
+        min=0.05, max=5.0, step=0.05),
+    "NAV_SPAWN_UNSEEN_FILL": F(
+        "未见平台先验占比", "从未观察过的平台按容量乘该值估计（0=保守，1=满容量）。",
+        min=0, max=1, step=0.05),
+    "NAV_SPAWN_INCLUDE_HIDDEN": F(
+        "计入隐藏刷新点", "是否把 hidden=True 的刷新点也计入容量与预测。",
+        risk={"level": "low", "text": "隐藏怪通常不出现在画面，开启会让预测偏高。"}),
     "MAP_TOPOLOGY_REF_SIZE": F(
         "拓扑参考分辨率", "拓扑 JSON 的坐标参考（窗口客户区宽, 高）；"
         "y_band 与 edge.x 的校验都按它，窗口不是 1366×768 时必须同步改。",

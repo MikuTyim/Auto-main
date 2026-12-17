@@ -15,15 +15,19 @@
 """
 from __future__ import annotations
 
+import json
 import math
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from src.map_topology import parse_topology  # noqa: E402
 from src.spawn_model import (  # noqa: E402
-    PlatformSpawnModel, SpawnModelParams, platforms_from_footholds,
+    PlatformSpawnModel, SpawnModelParams, SpawnModelRuntime,
+    map_platforms_to_topology, platforms_from_footholds,
 )
 
 PASS = 0
@@ -168,6 +172,76 @@ def test_reset_and_summary():
               {"default_respawn_s": 3.0}).default_respawn_s - 3.0) < 1e-9)
 
 
+def test_runtime(temp_dir):
+    print("\n【5】SpawnModelRuntime：换图加载 / 拓扑平台映射 / 观测与预测")
+    maps_dir = Path(temp_dir)
+    mobs = [
+        _mob(0, 10, 0, 1, mob_time=10), _mob(1, 20, 0, 2, mob_time=10),
+        _mob(2, 10, 100, 3, mob_time=10), _mob(3, 20, 100, 4, mob_time=10),
+    ]
+    (maps_dir / "9001.json").write_text(json.dumps({
+        "mapId": 9001, "mapName": "合成测试图",
+        "footholds": _footholds(), "mobs": mobs,
+        "miniMap": {"height": 200, "canvasHeight": 100, "centerY": 100},
+    }, ensure_ascii=False), encoding="utf-8")
+    projection = {
+        "x_scale": 1.0, "x_offset": 50.0, "band_px": 3.0,
+        "layer_offset": 1000, "minimap_y_scale": 1.0,
+        "minimap_y_offset": 0.0,
+    }
+    topology = parse_topology({
+        "platforms": [
+            {"platform_id": 5, "y_band": 1016, "x_min": 40, "x_max": 260},
+            {"platform_id": 9, "y_band": 1033, "x_min": 40, "x_max": 260},
+        ],
+        "conversion": {"map_id": 9001, "projection": projection},
+    })
+    spawn_platforms = platforms_from_footholds(_footholds())
+    mapping = map_platforms_to_topology(
+        spawn_platforms, topology, projection,
+        {"height": 200, "canvasHeight": 100, "centerY": 100})
+    check("世界平台映射到拓扑 platform_id",
+          set(mapping.values()) == {5, 9} and len(mapping) == 2, mapping)
+    check("缺投影时映射安全为空",
+          map_platforms_to_topology(spawn_platforms, topology, None, {}) == {})
+
+    runtime = SpawnModelRuntime(maps_dir=str(maps_dir),
+                                params=SpawnModelParams(enabled=True))
+    summary = runtime.load_map(9001, topology)
+    check("load_map 走拓扑模式且主键=拓扑平台 id",
+          summary is not None and summary["mode"] == "topology"
+          and sorted(runtime.model.platform_ids()) == [5, 9]
+          and summary["spawn_points"] == 4,
+          summary)
+    check("未观察平台按容量先验（4 只）",
+          abs(runtime.predicted_total(0.0) - 4.0) < 1e-9,
+          runtime.predicted_total(0.0))
+    runtime.update(0.0, {5: 0})
+    predicted = runtime.predicted_topology_counts(0.0)
+    check("观测平台被视觉校准为 0，离屏平台保持 2",
+          abs(predicted.get(5, -1) - 0.0) < 1e-9
+          and abs(predicted.get(9, -1) - 2.0) < 1e-9,
+          predicted)
+    check("target_x 可按拓扑平台 id 查到世界目标点",
+          runtime.target_x(5) is not None, runtime.target_x(5))
+    runtime.update(10.0, {})
+    check("离屏平台按时间预测补满（10s / tau=10）",
+          abs(runtime.predicted_topology_counts(10.0).get(5, -1)
+              - 2.0 * (1.0 - math.exp(-1.0))) < 1e-6,
+          runtime.predicted_topology_counts(10.0))
+
+    world_only = SpawnModelRuntime(maps_dir=str(maps_dir),
+                                   params=SpawnModelParams(enabled=True))
+    world_summary = world_only.load_map(9001, None)
+    check("无拓扑时退回 world 模式且不输出拓扑预测",
+          world_summary["mode"] == "world"
+          and world_only.predicted_topology_counts(0.0) == {},
+          world_summary)
+    check("缺失地图 JSON 返回 None 并记录错误",
+          runtime.load_map(9999, topology) is None and runtime.errors,
+          runtime.errors[-1] if runtime.errors else None)
+
+
 def main():
     print("=" * 60)
     print("刷新点模型自检（spawn_model）")
@@ -175,6 +249,8 @@ def main():
     test_capacity_and_tau()
     test_prediction()
     test_reset_and_summary()
+    with tempfile.TemporaryDirectory(prefix="verify_spawn_model_") as td:
+        test_runtime(td)
     print("-" * 60)
     print(f"通过 {PASS}，失败 {FAIL}（共 {PASS + FAIL} 项检查）")
     return 0 if FAIL == 0 else 1

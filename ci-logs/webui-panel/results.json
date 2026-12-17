@@ -3,11 +3,11 @@
   "total": 39,
   "passed": 39,
   "failed": 0,
-  "duration_sec": 12.647,
+  "duration_sec": 6.286,
   "fatal": null,
   "checks": [
     {
-      "name": "渲染 307 个字段卡片",
+      "name": "渲染 314 个字段卡片",
       "ok": true,
       "actual": "",
       "expected": ""
@@ -187,7 +187,7 @@
       "expected": ""
     },
     {
-      "name": "可编辑筛选 279 项",
+      "name": "可编辑筛选 286 项",
       "ok": true,
       "actual": "",
       "expected": ""
@@ -205,7 +205,7 @@
       "expected": ""
     },
     {
-      "name": "需重启筛选 76 项",
+      "name": "需重启筛选 83 项",
       "ok": true,
       "actual": "",
       "expected": ""

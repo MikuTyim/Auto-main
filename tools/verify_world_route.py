@@ -14,15 +14,18 @@
 """
 from __future__ import annotations
 
+import json
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from src.map_topology import parse_topology  # noqa: E402
 from src.world_route import (  # noqa: E402
-    CROSS_MAP_PORTAL_KIND, PORTAL_TO_MAP_NULL, WorldRoutePlanner,
-    portal_to_step,
+    CROSS_MAP_PORTAL_KIND, PORTAL_TO_MAP_NULL, MapRouteRuntime,
+    WorldRoutePlanner, portal_to_step, resolve_portal_platform,
 )
 
 PASS = 0
@@ -120,12 +123,112 @@ def test_multi_hop():
           p2.find_route(1, 2)[0].target_map == 2)
 
 
+def test_runtime(temp_dir):
+    print("\n【4】MapRouteRuntime：懒加载 / 路线缓存 / 门→拓扑平台映射")
+    maps_dir = Path(temp_dir)
+    map1 = {
+        "mapId": 1, "mapName": "甲",
+        "miniMap": {"height": 100, "canvasHeight": 200, "centerY": 0},
+        "portals": [
+            _portal(2, 2, "a->b", 50, 0),
+            _portal(0, 9, "spawn", 0, 0),
+        ],
+    }
+    map2 = {
+        "mapId": 2, "mapName": "乙", "miniMap": {},
+        "portals": [_portal(2, 3, "b->c", 10, 0)],
+    }
+    map3 = {"mapId": 3, "mapName": "丙", "portals": []}
+    for mid, data in ((1, map1), (2, map2), (3, map3)):
+        (maps_dir / f"{mid}.json").write_text(
+            json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    runtime = MapRouteRuntime(maps_dir=str(maps_dir))
+    check("set_current_map 登记当前图并返回 mapId",
+          runtime.set_current_map(1) == 1, runtime.current_map)
+    check("懒加载只读了当前图",
+          runtime.summary()["loaded_maps"] == 1
+          and runtime.planner.portal_count(1) == 1,
+          runtime.summary())
+    route = runtime.find_route(1, 3)
+    check("运行时可求多跳路线 1→2→3",
+          route is not None and [s.source_map for s in route] == [1, 2]
+          and [s.target_map for s in route] == [2, 3],
+          [s.to_dict() for s in route] if route else None)
+    check("运行时按需展开节点（未加载目标图 3）",
+          runtime.summary()["loaded_maps"] == 2, runtime.summary())
+    check("第二次查询命中路线缓存",
+          runtime.next_step(1, 3).portal_name == "a->b")
+    check("不可达返回 None",
+          runtime.find_route(3, 1) is None)
+
+    topo = parse_topology({
+        "platforms": [
+            {"platform_id": 7, "y_band": 1000, "x_min": 80, "x_max": 200},
+            {"platform_id": 8, "y_band": 1003, "x_min": 0, "x_max": 50},
+        ],
+        "conversion": {
+            "map_id": 1,
+            "projection": {
+                "x_scale": 2.0, "x_offset": 0.0,
+                "band_px": 3.0, "layer_offset": 1000,
+                "minimap_y_scale": 1.0, "minimap_y_offset": 0.0,
+            },
+        },
+    })
+    check("拓扑加载保留 conversion 元数据",
+          topo.conversion.get("map_id") == 1, topo.conversion)
+    check("门世界坐标→拓扑平台：x=50 投影 100，命中 y_band=1000 的平台 7",
+          resolve_portal_platform(topo, map1, 50, 0) == 7,
+          resolve_portal_platform(topo, map1, 50, 0))
+    step = runtime.plan_to(topo, 3)
+    check("plan_to 返回补好 source_platform_id 的下一步",
+          step is not None and step.source_map == 1
+          and step.target_map == 2 and step.portal_name == "a->b"
+          and step.source_platform_id == 7,
+          step.to_dict() if step else None)
+    check("没有 conversion 的拓扑安全返回 None",
+          resolve_portal_platform(parse_topology({
+              "platforms": [{"platform_id": 1, "y_band": 1000,
+                             "x_min": 0, "x_max": 100}],
+          }), map1, 50, 0) is None)
+    check("坏/缺失地图 JSON 不抛异常",
+          runtime.get_map_record(999) is None)
+    runtime.reset()
+    check("reset 清空已加载图与缓存",
+          runtime.summary()["loaded_maps"] == 0
+          and runtime.summary()["cached_routes"] == 0,
+          runtime.summary())
+
+
+def test_runtime_real_data():
+    print("\n【5】真实地图库冒烟：门→拓扑平台可解析")
+    topo_path = ROOT / "map_data" / "topologies" / "100000000.json"
+    maps_dir = ROOT / "map_data" / "maps"
+    if not topo_path.is_file() or not maps_dir.is_dir():
+        check("真实地图库/拓扑存在（缺资产跳过）", True)
+        return
+    from src.map_topology import load_topology
+    topology = load_topology(path=str(topo_path))
+    runtime = MapRouteRuntime(maps_dir=str(maps_dir))
+    runtime.set_current_map(100000000)
+    step = runtime.plan_to(topology, 100010000)
+    check("真实地图 100000000→100010000 有下一步且解析到图内平台",
+          step is not None and step.target_map == 100010000
+          and step.source_platform_id is not None
+          and topology.get(step.source_platform_id) is not None,
+          step.to_dict() if step else None)
+
+
 def main():
     print("=" * 60)
     print("跨图传送门宏观图自检（world_route）")
     test_portal_filter()
     test_planner()
     test_multi_hop()
+    with tempfile.TemporaryDirectory(prefix="verify_world_route_") as td:
+        test_runtime(td)
+    test_runtime_real_data()
     print("-" * 60)
     print(f"通过 {PASS}，失败 {FAIL}（共 {PASS + FAIL} 项检查）")
     return 0 if FAIL == 0 else 1

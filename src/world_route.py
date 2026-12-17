@@ -20,8 +20,20 @@
 from __future__ import annotations
 
 import heapq
-from dataclasses import dataclass
+import json
+import math
+import os
+from dataclasses import dataclass, replace
 from typing import Any, Iterable
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _resolve_maps_dir(path=None) -> str:
+    raw = str(path if path is not None else "map_data/maps").strip()
+    if not raw:
+        return ""
+    return raw if os.path.isabs(raw) else os.path.join(_ROOT, raw)
 
 #: 可见跨图传送门（普通可见门 type==2；type==1 隐藏/脚本、type==0 出生点排除）
 CROSS_MAP_PORTAL_KIND = 2
@@ -217,6 +229,16 @@ class WorldRoutePlanner:
                 seen.append(edge.target_map)
         return seen
 
+    def outgoing_steps(self, source_map) -> list[WorldRouteStep]:
+        """某张图所有可见跨图门（按登记顺序）；懒加载引擎逐节点展开用。"""
+        return [edge.step for edge in self._adj.get(int(source_map), ())]
+
+    def portal_count(self, source_map) -> int:
+        return int(self._portal_counts.get(int(source_map), 0))
+
+    def edge_count(self) -> int:
+        return sum(len(v) for v in self._adj.values())
+
     def summary(self) -> dict[str, Any]:
         """宏观图规模（节点/边数），供日志与自检。"""
         nodes = set(self._adj) | {
@@ -228,5 +250,244 @@ class WorldRoutePlanner:
         }
 
 
-__all__ = ["WorldRoutePlanner", "WorldRouteStep", "portal_to_step",
+# ---------------------------------------------------------------------------
+# 世界坐标 → 屏幕拓扑映射（复用转换工具写进 topology.conversion 的投影参数）
+# ---------------------------------------------------------------------------
+def _world_x_to_screen(world_x, projection):
+    try:
+        scale = float(projection.get("x_scale"))
+        offset = float(projection.get("x_offset", 0.0))
+    except (TypeError, ValueError, AttributeError):
+        return None
+    if not math.isfinite(scale) or abs(scale) < 1e-12:
+        return None
+    return float(world_x) * scale + offset
+
+
+def _world_y_to_band(world_y, minimap, projection):
+    """世界 y → 运行时 minimap 层 key；缺 minimap/投影字段返回 None。"""
+    try:
+        height = float(minimap["height"])
+        canvas_h = float(minimap["canvasHeight"])
+        center_y = float(minimap.get("centerY") or 0.0)
+        band_px = float(projection.get("band_px") or 3.0)
+        layer_offset = int(projection.get("layer_offset") or 1000)
+        y_scale = float(projection.get("minimap_y_scale", 1.0))
+        y_offset = float(projection.get("minimap_y_offset", 0.0))
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
+    if height <= 0 or canvas_h <= 0 or band_px <= 0:
+        return None
+    canvas_y = (float(world_y) + center_y) * canvas_h / height
+    canvas_y = max(0.0, min(canvas_h, canvas_y))
+    roi_y = canvas_y * y_scale + y_offset
+    return int(layer_offset) + int(math.floor(roi_y / band_px))
+
+
+def resolve_portal_platform(topology, map_record, portal_x, portal_y):
+    """把传送门世界坐标解析成当前屏幕拓扑的 platform_id；解析不到返回 None。
+
+    依赖拓扑 JSON 的 ``conversion.projection``（转换工具写入）与地图库
+    ``miniMap`` 元数据；旧拓扑没有投影信息时安全返回 None（阶段 C 前的过渡）。
+    """
+    if topology is None or not getattr(topology, "platforms", None):
+        return None
+    conv = getattr(topology, "conversion", None)
+    projection = (conv.get("projection")
+                  if isinstance(conv, dict) else None)
+    if not isinstance(projection, dict):
+        return None
+    sx = _world_x_to_screen(portal_x, projection)
+    if sx is None:
+        return None
+    minimap = (map_record or {}).get("miniMap") if isinstance(map_record, dict) \
+        else None
+    band = _world_y_to_band(portal_y, minimap or {}, projection)
+    if band is not None:
+        node = topology.node_for(band, None, x=sx)
+        if node is not None:
+            return int(node.platform_id)
+    # 兜底：层带量化可能有偏差，按包含 x 的平台里挑层带最近的一个
+    candidates = []
+    try:
+        for node in topology.platforms:
+            if not node.contains_x(sx):
+                continue
+            diff = (abs(int(node.y_band) - int(band))
+                    if band is not None else 0)
+            candidates.append((diff, int(node.platform_id)))
+    except Exception:                                            # noqa: BLE001
+        return None
+    if not candidates:
+        return None
+    candidates.sort()
+    return candidates[0][1]
+
+
+class MapRouteRuntime:
+    """运行时跨图寻路服务：按需加载 map_data/maps，只在展开节点时读盘。
+
+    与 :class:`WorldRoutePlanner` 的分工：Planner 是纯内存图算法；Runtime 负责
+    文件懒加载、路线缓存、当前地图跟踪，以及把宏观门坐标落到图内拓扑平台。
+    """
+
+    def __init__(self, maps_dir=None, *, hop_cost: float = 1.0) -> None:
+        self.maps_dir = _resolve_maps_dir(maps_dir)
+        self.planner = WorldRoutePlanner(hop_cost=hop_cost)
+        self.current_map: int | None = None
+        self._records: dict[int, dict | None] = {}
+        self._loaded: set[int] = set()
+        self._route_cache: dict[tuple[int, int], list[WorldRouteStep] | None] = {}
+        self.errors: list[str] = []
+
+    # ---------- 懒加载 ----------
+    def get_map_record(self, map_id) -> dict | None:
+        """读并缓存 ``map_data/maps/<mapId>.json``；缺失/坏 JSON 返回 None。"""
+        key = _as_int(map_id)
+        if key is None:
+            return None
+        if key in self._records:
+            return self._records[key]
+        path = os.path.join(self.maps_dir, f"{key}.json")
+        record = None
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+            if isinstance(data, dict):
+                record = data
+            else:
+                self.errors.append(f"{key}.json 不是 JSON 对象")
+        except FileNotFoundError:
+            pass
+        except Exception as e:                                   # noqa: BLE001
+            self.errors.append(f"读取地图库 {key}.json 失败: {e}")
+        self._records[key] = record
+        return record
+
+    def ensure_map(self, map_id) -> bool:
+        """确保一张图的 portals 已登记到宏观图。"""
+        key = _as_int(map_id)
+        if key is None:
+            return False
+        if key in self._loaded:
+            return True
+        self._loaded.add(key)
+        record = self.get_map_record(key)
+        if record is None:
+            return False
+        self.planner.register_portals(key, record.get("portals") or ())
+        return True
+
+    def set_current_map(self, map_id) -> int:
+        key = _as_int(map_id)
+        self.current_map = key
+        if key is not None:
+            self.ensure_map(key)
+        return key or 0
+
+    # ---------- 寻路 ----------
+    def find_route(self, start_map, target_map) -> list[WorldRouteStep] | None:
+        """懒加载 Dijkstra 最少跳数路线；同图 []、不可达/缺图 None。"""
+        start = _as_int(start_map)
+        target = _as_int(target_map)
+        if start is None or target is None:
+            return None
+        if start == target:
+            return []
+        cache_key = (start, target)
+        if cache_key in self._route_cache:
+            cached = self._route_cache[cache_key]
+            return list(cached) if cached is not None else None
+        best: dict[int, float] = {start: 0.0}
+        came: dict[int, tuple[int, WorldRouteStep]] = {}
+        heap: list[tuple[float, int]] = [(0.0, start)]
+        done: set[int] = set()
+        hop = self.planner.hop_cost
+        while heap:
+            cost, cur = heapq.heappop(heap)
+            if cur in done:
+                continue
+            done.add(cur)
+            if cur == target:
+                break
+            if cost > best.get(cur, float("inf")):
+                continue
+            self.ensure_map(cur)
+            for step in self.planner.outgoing_steps(cur):
+                nxt = step.target_map
+                if nxt in done:
+                    continue
+                new_cost = cost + hop
+                if new_cost < best.get(nxt, float("inf")):
+                    best[nxt] = new_cost
+                    came[nxt] = (cur, step)
+                    heapq.heappush(heap, (new_cost, nxt))
+        if target not in came:
+            self._route_cache[cache_key] = None
+            return None
+        steps: list[WorldRouteStep] = []
+        cur = target
+        guard = 0
+        while cur != start and guard < 10000:
+            prev, step = came[cur]
+            steps.append(step)
+            cur = prev
+            guard += 1
+        steps.reverse()
+        self._route_cache[cache_key] = steps
+        return list(steps)
+
+    def next_step(self, start_map, target_map) -> WorldRouteStep | None:
+        route = self.find_route(start_map, target_map)
+        return route[0] if route else None
+
+    # ---------- 拓扑映射 ----------
+    def resolve_step_platform(self, topology, step):
+        """给宏观路线第一步补 source_platform_id（解析不到时原样返回）。"""
+        if step is None or topology is None:
+            return step
+        if step.source_platform_id is not None:
+            return step
+        record = self.get_map_record(step.source_map)
+        pid = resolve_portal_platform(topology, record,
+                                      step.portal_x, step.portal_y)
+        if pid is None:
+            return step
+        return replace(step, source_platform_id=int(pid))
+
+    def plan_to(self, topology, target_map, start_map=None):
+        """面向引擎的入口：从当前图出发，返回补好平台 id 的下一步（或 None）。"""
+        start = _as_int(start_map)
+        if start is None and topology is not None:
+            conv = getattr(topology, "conversion", None)
+            if isinstance(conv, dict):
+                start = _as_int(conv.get("map_id"))
+        if start is None:
+            start = self.current_map
+        if start is None:
+            return None
+        step = self.next_step(start, target_map)
+        return self.resolve_step_platform(topology, step)
+
+    def summary(self) -> dict[str, Any]:
+        return {
+            "enabled": True,
+            "maps_dir": self.maps_dir,
+            "current_map": self.current_map,
+            "loaded_maps": len(self._loaded),
+            "portal_edges": self.planner.edge_count(),
+            "cached_routes": len(self._route_cache),
+            "errors": len(self.errors),
+        }
+
+    def reset(self) -> None:
+        self.planner = WorldRoutePlanner(hop_cost=self.planner.hop_cost)
+        self._records.clear()
+        self._loaded.clear()
+        self._route_cache.clear()
+        self.errors.clear()
+
+
+__all__ = ["WorldRoutePlanner", "WorldRouteStep", "MapRouteRuntime",
+           "portal_to_step", "resolve_portal_platform",
            "CROSS_MAP_PORTAL_KIND", "PORTAL_TO_MAP_NULL"]

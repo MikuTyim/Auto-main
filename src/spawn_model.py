@@ -37,9 +37,20 @@ YOLO/MOT 只能看到当前屏幕：换台决策里「其他平台有多少怪�
 """
 from __future__ import annotations
 
+import json
 import math
+import os
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _resolve_maps_dir(path=None) -> str:
+    raw = str(path if path is not None else "map_data/maps").strip()
+    if not raw:
+        return ""
+    return raw if os.path.isabs(raw) else os.path.join(_ROOT, raw)
 
 
 def _as_float(value, default=None):
@@ -504,5 +515,241 @@ class PlatformSpawnModel:
         }
 
 
+# ---------------------------------------------------------------------------
+# 世界坐标平台 → 屏幕拓扑平台映射 + 运行时服务（阶段 B 接线）
+# ---------------------------------------------------------------------------
+def _platform_attr(platform, name, default=None):
+    if isinstance(platform, dict):
+        return platform.get(name, default)
+    return getattr(platform, name, default)
+
+
+def map_platforms_to_topology(platforms, topology, projection, minimap):
+    """把世界坐标 spawn 平台映射到屏幕拓扑 platform_id。
+
+    返回 ``{world_platform_id: topology_platform_id}``。依赖拓扑 JSON 的
+    ``conversion.projection``（x_scale/x_offset/band_px/layer_offset/
+    minimap_y_scale/y_offset）与地图库 ``miniMap``（centerY/height/
+    canvasHeight）；缺投影/小地图信息时返回 {}，调用方退回世界坐标模式。
+    """
+    if not platforms or topology is None:
+        return {}
+    topo_platforms = list(getattr(topology, "platforms", None) or ())
+    if not topo_platforms or not isinstance(projection, dict):
+        return {}
+    try:
+        scale = float(projection.get("x_scale"))
+        offset = float(projection.get("x_offset", 0.0))
+    except (TypeError, ValueError):
+        return {}
+    if not math.isfinite(scale) or abs(scale) < 1e-12:
+        return {}
+    mini = minimap if isinstance(minimap, dict) else {}
+    y_ok = False
+    try:
+        height = float(mini["height"])
+        canvas_h = float(mini["canvasHeight"])
+        center_y = float(mini.get("centerY") or 0.0)
+        band_px = float(projection.get("band_px") or 3.0)
+        layer_offset = int(projection.get("layer_offset") or 1000)
+        y_scale = float(projection.get("minimap_y_scale", 1.0))
+        y_offset = float(projection.get("minimap_y_offset", 0.0))
+        y_ok = height > 0 and canvas_h > 0 and band_px > 0
+    except (KeyError, TypeError, ValueError):
+        height = canvas_h = band_px = 0.0
+        center_y = y_offset = 0.0
+        layer_offset = 1000
+        y_scale = 1.0
+
+    mapping: dict[int, int] = {}
+    for plat in platforms:
+        try:
+            pid = int(plat["id"])
+            wx1 = float(plat["x1"])
+            wx2 = float(plat["x2"])
+            wy = float(plat.get("y", 0.0))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if wx2 < wx1:
+            wx1, wx2 = wx2, wx1
+        sx1, sx2 = wx1 * scale + offset, wx2 * scale + offset
+        band = None
+        if y_ok:
+            canvas_y = (wy + center_y) * canvas_h / height
+            canvas_y = max(0.0, min(canvas_h, canvas_y))
+            band = int(layer_offset) + int(
+                math.floor((canvas_y * y_scale + y_offset) / band_px))
+        best_pid, best_score = None, 0.0
+        for node in topo_platforms:
+            nx1 = float(_platform_attr(node, "x_min", 0.0))
+            nx2 = float(_platform_attr(node, "x_max", 0.0))
+            overlap = min(sx2, nx2) - max(sx1, nx1)
+            if overlap <= 0.0:
+                continue
+            denom = max(1e-6, min(sx2 - sx1, nx2 - nx1))
+            score = (overlap / denom)
+            if band is not None:
+                node_band = _platform_attr(node, "y_band", None)
+                diff = abs(int(node_band) - int(band)) \
+                    if node_band is not None else 4
+                score /= (1.0 + float(diff))
+            if score > best_score:
+                best_score = score
+                best_pid = int(_platform_attr(node, "platform_id"))
+        if best_pid is not None:
+            mapping[pid] = best_pid
+    return mapping
+
+
+def _merge_platforms_for_topology(spawn_platforms, mapping):
+    """按映射把世界平台合并成以拓扑 platform_id 为主键的平台条目。"""
+    grouped: dict[int, dict[str, Any]] = {}
+    for plat in spawn_platforms:
+        try:
+            tpid = mapping.get(int(plat["id"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if tpid is None:
+            continue
+        rec = grouped.setdefault(int(tpid), {
+            "id": int(tpid), "x1": float("inf"), "x2": float("-inf"),
+            "ys": [], "foothold_ids": set(),
+        })
+        rec["x1"] = min(rec["x1"], float(plat.get("x1", 0.0)))
+        rec["x2"] = max(rec["x2"], float(plat.get("x2", 0.0)))
+        rec["ys"].append(float(plat.get("y", 0.0)))
+        rec["foothold_ids"].update(
+            int(fid) for fid in (plat.get("foothold_ids") or ())
+            if _as_int(fid) is not None)
+    merged = []
+    for tpid in sorted(grouped):
+        rec = grouped[tpid]
+        merged.append({
+            "id": tpid, "x1": rec["x1"], "x2": rec["x2"],
+            "y": sum(rec["ys"]) / max(1, len(rec["ys"])),
+            "foothold_ids": sorted(rec["foothold_ids"]),
+        })
+    return merged
+
+
+class SpawnModelRuntime:
+    """刷新点模型的运行时服务：换图加载、逐帧观测、给 FSM 提供预测值。
+
+    * ``platform_mode="topology"``：投影可用时把世界平台按拓扑 platform_id
+      合并，模型主键就是拓扑平台 id，可直接喂观测/读预测；
+    * ``platform_mode="world"``：无投影/无拓扑时保持世界平台主键，此时
+      :meth:`predicted_topology_counts` 返回空（不能与拓扑 id 混用）。
+    """
+
+    def __init__(self, maps_dir=None, params: SpawnModelParams | None = None):
+        self.maps_dir = _resolve_maps_dir(maps_dir)
+        self.params = params or SpawnModelParams(enabled=True)
+        self.map_id: int | None = None
+        self.model: PlatformSpawnModel | None = None
+        self.platform_mode = ""
+        self.platform_mapping: dict[int, int] = {}
+        self.errors: list[str] = []
+
+    @property
+    def has_model(self) -> bool:
+        return self.model is not None
+
+    def clear(self) -> None:
+        self.map_id = None
+        self.model = None
+        self.platform_mode = ""
+        self.platform_mapping = {}
+
+    def load_map(self, map_id, topology=None):
+        """为一张地图构建运行时模型；成功返回 summary，失败返回 None。"""
+        key = _as_int(map_id)
+        if key is None:
+            self.errors.append(f"非法 mapId: {map_id!r}")
+            return None
+        path = os.path.join(self.maps_dir, f"{key}.json")
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+            if not isinstance(data, dict):
+                raise ValueError("地图库 JSON 不是对象")
+        except Exception as e:                                   # noqa: BLE001
+            self.errors.append(f"读取地图库 {key}.json 失败: {e}")
+            self.clear()
+            return None
+        spawn_platforms = platforms_from_footholds(data.get("footholds"))
+        mapping: dict[int, int] = {}
+        projection = None
+        conv = getattr(topology, "conversion", None) if topology is not None \
+            else None
+        if isinstance(conv, dict):
+            projection = conv.get("projection")
+        if topology is not None and isinstance(projection, dict):
+            mapping = map_platforms_to_topology(
+                spawn_platforms, topology, projection,
+                data.get("miniMap") or {})
+        if topology is not None and mapping:
+            platforms = _merge_platforms_for_topology(spawn_platforms, mapping)
+            mode = "topology"
+        else:
+            platforms = spawn_platforms
+            mode = "world"
+        model = PlatformSpawnModel(platforms, data.get("mobs"),
+                                   self.params)
+        self.map_id = key
+        self.model = model
+        self.platform_mode = mode
+        self.platform_mapping = mapping
+        return self.summary()
+
+    def update(self, now: float, observed_counts=None) -> None:
+        """喂入本帧观测；只有拓扑模式才接受 ``{topology_pid: count}``。"""
+        if self.model is None or self.platform_mode != "topology":
+            return
+        observed = {}
+        for raw_pid, raw_count in (observed_counts or {}).items():
+            try:
+                observed[int(raw_pid)] = max(0, int(raw_count))
+            except (TypeError, ValueError):
+                continue
+        self.model.update(float(now), observed)
+
+    def predicted_topology_counts(self, now=None) -> dict[int, float]:
+        """拓扑平台 id → 预测怪数；世界模式/未加载返回 {}。"""
+        if self.model is None or self.platform_mode != "topology":
+            return {}
+        return {int(pid): float(value)
+                for pid, value in self.model.expected_counts(now).items()}
+
+    def predicted_total(self, now=None) -> float:
+        if self.model is None:
+            return 0.0
+        return float(sum(self.model.expected_counts(now).values()))
+
+    def target_x(self, topology_pid):
+        """某拓扑平台对应的刷新点世界 X 重心（阶段 C 转屏幕目标用）。"""
+        if self.model is None:
+            return None
+        if self.platform_mode == "world":
+            return None
+        return self.model.target_x(int(topology_pid))
+
+    def summary(self, now=None) -> dict[str, Any]:
+        model = self.model
+        if model is None:
+            return {"enabled": bool(self.params.enabled), "map_id": None,
+                    "mode": "", "platforms": 0, "spawn_points": 0,
+                    "capacity_total": 0, "seen_platforms": 0,
+                    "predicted_total": 0.0}
+        base = model.summary(now)
+        base.update({
+            "map_id": self.map_id,
+            "mode": self.platform_mode,
+            "mapped_platforms": len(self.platform_mapping),
+            "errors": len(self.errors),
+        })
+        return base
+
+
 __all__ = ["PlatformSpawnModel", "SpawnModelParams", "SpawnPoint",
-           "PlatformSpawnState", "platforms_from_footholds"]
+           "PlatformSpawnState", "platforms_from_footholds",
+           "map_platforms_to_topology", "SpawnModelRuntime"]
