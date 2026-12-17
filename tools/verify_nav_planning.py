@@ -1178,6 +1178,45 @@ def test_spawn_predictions_goal():
     check("换图复位会清空 spawn_predictions",
           fsm.spawn_predictions == {}, fsm.spawn_predictions)
 
+    # 优先级细则：有怪(>0.05) > 层差 > 预测怪数
+    topo2 = parse_topology({
+        "platforms": [
+            {"platform_id": 1, "y_band": 0, "x_min": 0, "x_max": 1300},
+            {"platform_id": 2, "y_band": 1, "x_min": 0, "x_max": 600},
+            {"platform_id": 3, "y_band": 1, "x_min": 700, "x_max": 1300},
+            {"platform_id": 4, "y_band": 2, "x_min": 0, "x_max": 600},
+        ],
+        "edges": [
+            {"from": 1, "to": 2, "type": "ladder", "x": 300},
+            {"from": 1, "to": 3, "type": "ladder", "x": 1000},
+            {"from": 1, "to": 4, "type": "ladder", "x": 100},
+        ],
+    })
+    fsm2, _ctrl2, _clock2 = _make_fsm(topo2)
+    fsm2.layer_band = 0
+    fsm2.layer_source = "screen"
+
+    fsm2.spawn_predictions = {2: 0.01, 3: 2.0, 4: 5.0}
+    ok = fsm2._plan_path(0.0, _player(100))
+    check("同为有怪候选时层差近优先（3 胜过预测更多的 4）",
+          ok and fsm2._path_goal == 3, (ok, fsm2._path_goal))
+
+    fsm2.spawn_predictions = {2: 0.0, 3: 0.0, 4: 0.2}
+    ok = fsm2._plan_path(0.0, _player(100))
+    check("有怪候选优先于无怪候选（4 胜过更近的 2）",
+          ok and fsm2._path_goal == 4, (ok, fsm2._path_goal))
+
+    fsm2.spawn_predictions = {2: 0.0, 3: 0.0, 4: 0.049}
+    ok = fsm2._plan_path(0.0, _player(100))
+    check("0.05 阈值边界：0.049 不算有怪，仍按层差选更近的 2",
+          ok and fsm2._path_goal == 2, (ok, fsm2._path_goal))
+
+    fsm2.spawn_predictions = {2: 1.0, 3: 2.0, 4: 0.0}
+    ok = fsm2._plan_path(0.0, _player(100))
+    check("同层差下预测怪数多着优先（3 胜过 2）",
+          ok and fsm2._path_goal == 3, (ok, fsm2._path_goal))
+
+
 
 def test_route_patrol(directory):
     print("\n【18】route 巡逻：sidecar 读取 / 航点走位 / index 回传 / 换层复用换台")
