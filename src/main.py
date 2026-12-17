@@ -80,8 +80,7 @@ from . import preflight
 from .calib_image import build_arg_parser, calib_image, parse_calib_box
 from .config import (
     INFERENCE_INTERVAL, LOG_DIR, LOG_LEVEL,
-    MAX_FPS, PLAYER_ANCHOR_X, PLAYER_ANCHOR_Y,
-    SHOW_WINDOW, WINDOW_TITLE,
+    MAX_FPS, PLAYER_ANCHOR_X, PLAYER_ANCHOR_Y, WINDOW_TITLE,
 )
 from .controller import GameController
 from .combat_fsm import CombatFSM
@@ -299,7 +298,7 @@ class AutoMapleStory:
         self._record_thread = None
         # --dry-run 强制空后端：完整跑截图/推理/决策，但不向游戏发真实按键
         self.controller = GameController(dry_run=self.dry_run)
-        self.show_window = bool(SHOW_WINDOW)
+        self.show_window = bool(cfg.SHOW_WINDOW)
         # 战斗/巡逻闭环：所有按键决策都交给状态机，主循环只喂检测结果
         self.fsm = CombatFSM(self.controller)
         # P0-1 玩家丢失状态机：main 维护 player_lost_since，lost 时

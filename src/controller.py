@@ -27,8 +27,7 @@ from . import config as cfg
 from .config import (
     ATTACK_DELAY, ATTACK_RADIUS, ATTACK_STOP_RADIUS, DEBUG_MODE,
     HEAL_COOLDOWN, HP_THRESHOLD, JUMP_COOLDOWN, JUMP_DY_THRESHOLD,
-    JUMP_HORIZONTAL_MAX, KEY_ATTACK, KEY_HEAL, KEY_JUMP, KEY_LEFT, KEY_MP,
-    KEY_RIGHT, MOVE_DEADZONE, MP_THRESHOLD, POTION_MIN_VALID,
+    JUMP_HORIZONTAL_MAX, MOVE_DEADZONE, MP_THRESHOLD, POTION_MIN_VALID,
 )
 from .input_arbiter import InputArbiter
 from .keyboard_backend import create_backend
@@ -247,9 +246,9 @@ class GameController:
     @staticmethod
     def _tap_direction(key):
         """方向键 → 'left'/'right'；其它键返回空串（攻击/跳跃不是冲量）。"""
-        if key == KEY_LEFT:
+        if key == cfg.KEY_LEFT:
             return "left"
-        if key == KEY_RIGHT:
+        if key == cfg.KEY_RIGHT:
             return "right"
         return ""
 
@@ -300,14 +299,14 @@ class GameController:
         if direction == self.held_dir:
             return
         if self.held_dir == "left":
-            self._let_go(KEY_LEFT)
+            self._let_go(cfg.KEY_LEFT)
         elif self.held_dir == "right":
-            self._let_go(KEY_RIGHT)
+            self._let_go(cfg.KEY_RIGHT)
         self.held_dir = direction
         if direction == "left":
-            self._hold(KEY_LEFT)
+            self._hold(cfg.KEY_LEFT)
         elif direction == "right":
-            self._hold(KEY_RIGHT)
+            self._hold(cfg.KEY_RIGHT)
 
     def release_all(self):
         """退出/异常时兜底抬键：不再依赖 held_dir，直接补发抬键并返回是否成功。
@@ -328,7 +327,7 @@ class GameController:
                 self._downjump = None
                 if self._key_up(cfg.KEY_DOWN) is False:
                     ok = False
-            for key in (KEY_LEFT, KEY_RIGHT):
+            for key in (cfg.KEY_LEFT, cfg.KEY_RIGHT):
                 if self._key_up(key) is False:
                     ok = False
             self.held_dir = None
@@ -371,7 +370,7 @@ class GameController:
         if self.held_dir == want:
             return
         self.set_direction(None)
-        self._press(KEY_RIGHT if dx > 0 else KEY_LEFT)
+        self._press(cfg.KEY_RIGHT if dx > 0 else cfg.KEY_LEFT)
 
     # ── 攻击 / 跳跃（带拟人化冷却）──────────────────────────────────
     def attack_ready_in(self, now=None):
@@ -391,7 +390,7 @@ class GameController:
         if now < self._attack_ready_at:
             return False
         group = int(monster_count) >= int(cfg.GROUP_ATTACK_MONSTER_COUNT)
-        key = cfg.KEY_ATTACK_GROUP if group else KEY_ATTACK
+        key = cfg.KEY_ATTACK_GROUP if group else cfg.KEY_ATTACK
         self._press(key)
         self.last_attack_time = now
         # 攻击间隔拟人化：对称抖动，但 ATTACK_DELAY 是不可跌破的安全下限
@@ -404,7 +403,7 @@ class GameController:
         now = self._now() if now is None else float(now)
         if now < self._jump_ready_at:
             return False
-        self._press(KEY_JUMP)
+        self._press(cfg.KEY_JUMP)
         self.last_jump_time = now
         self._jump_ready_at = now + jitter_seconds(
             JUMP_COOLDOWN, cfg.JUMP_COOLDOWN_JITTER)
@@ -488,7 +487,7 @@ class GameController:
         return False
 
     def jump(self):
-        self._press(KEY_JUMP)
+        self._press(cfg.KEY_JUMP)
 
     # ── 其它技能键 ──────────────────────────────────────────────────
     def press_buff(self, key):
@@ -548,7 +547,7 @@ class GameController:
         if state["jumped_at"] is None:
             hold = float(state.get("hold", cfg.DOWN_JUMP_HOLD_SEC))
             if elapsed >= hold:
-                self._press(KEY_JUMP)
+                self._press(cfg.KEY_JUMP)
                 state["jumped_at"] = now
                 self._jump_ready_at = now + jitter_seconds(
                     JUMP_COOLDOWN, cfg.JUMP_COOLDOWN_JITTER)
@@ -584,11 +583,11 @@ class GameController:
 
     # ── 补药 ────────────────────────────────────────────────────────
     def heal(self):
-        self._press(KEY_HEAL)
+        self._press(cfg.KEY_HEAL)
         _log(f"💊 补血中 (HP: {self.last_hp_percent * 100:.1f}%)")
 
     def mp_recovery(self):
-        self._press(KEY_MP)
+        self._press(cfg.KEY_MP)
         _log(f"💊 补蓝中 (MP: {self.last_mp_percent * 100:.1f}%)")
 
     def auto_heal(self, hp_percent, mp_percent, last_heal_time=None,

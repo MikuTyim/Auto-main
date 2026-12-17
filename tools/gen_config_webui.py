@@ -57,7 +57,7 @@ GROUPS = [
     ("YOLO 模型配置", "识别模型", "model",
      "模型文件、置信度、推理尺寸与设备；决定「看见什么」。", "electric"),
     ("YOLO 类别", "类别映射", "model",
-     "与 best.pt 的类名/类别 ID 绑定，只读保护，不参与导出。", "psychic"),
+     "当前模型的类名/类别 ID 映射（默认 best.onnx 中文模型），只读保护，不参与导出。", "psychic"),
     ("动作键位 / 冷却 / 时序（第五阶段统一收拢）", "动作键位与时序", "keys",
      "移动/跳跃/攻击/喝药/拾取/抓梯/下跳的键位与冷却；键位必须按国服设置对表。", "fighting"),
     ("战斗/移动", "战斗与移动", "combat",
@@ -263,18 +263,18 @@ FIELDS = {
 
     # YOLO 类别（只读）
     "CLASS_PLAYER_NAME": F("玩家类名", "模型 names 中代表玩家的类名，优先于兜底 ID 使用。",
-                           lock="类别映射与 best.pt 绑定，本轮约束禁止修改。"),
+                           lock="类别映射与当前模型绑定，本轮约束禁止修改。"),
     "CLASS_MONSTER_NAMES": F("怪物类名列表（遗留）", "旧版兜底类名集合；当前通配规则只看 PLAYER/OTHER/IGNORED/LADDER 类名，"
                                                 "其余框一律算怪物，本键不再参与 ID 解析。",
-                             lock="类别映射与 best.pt 绑定，本轮约束禁止修改。"),
+                             lock="类别映射与当前模型绑定，本轮约束禁止修改。"),
     "CLASS_LADDER_NAME": F("梯子类名", "梯子单独识别，用于巡逻换层，不会进入怪物列表。",
-                           lock="类别映射与 best.pt 绑定，本轮约束禁止修改。"),
+                           lock="类别映射与当前模型绑定，本轮约束禁止修改。"),
     "CLASS_PLAYER": F("玩家兜底 ID", "模型 names 缺失时使用的玩家类别 ID。",
-                      lock="类别映射与 best.pt 绑定，本轮约束禁止修改。"),
+                      lock="类别映射与当前模型绑定，本轮约束禁止修改。"),
     "CLASS_MONSTER": F("怪物兜底 ID 列表", "模型 names 缺失时使用的怪物类别 ID 集合。",
-                       lock="类别映射与 best.pt 绑定，本轮约束禁止修改。"),
+                       lock="类别映射与当前模型绑定，本轮约束禁止修改。"),
     "CLASS_LADDER": F("梯子兜底 ID", "模型 names 缺失时使用的梯子类别 ID。",
-                      lock="类别映射与 best.pt 绑定，本轮约束禁止修改。"),
+                      lock="类别映射与当前模型绑定，本轮约束禁止修改。"),
     # 通用类别映射（第一步）：列表型值本面板不编辑（text 控件只收单行字符串，
     # 硬塞会把列表写成字符串），统一按只读展示，真实修改走 config_custom.yaml。
     "PLAYER_CLASS_NAMES": F(
@@ -1584,7 +1584,7 @@ def build_schema(stamp=False):
         "fields": fields,
         "constraints": [
             "当前没有热重载入口：所有配置改动都需重启进程生效。",
-            "不改 models/best.pt 与类别映射（CLASS_* 字段只读，不参与导出）。",
+            "不改模型文件与类别映射（CLASS_* 字段只读，不参与导出）。",
             "不动按键释放链路（controller.release_all / keyboard_backend atexit）。",
             "控制后端 tools/webui_control_server.py 只监听 127.0.0.1，接口只有 "
             "start/stop/command/status/telemetry/topology/maps/nav_state。",

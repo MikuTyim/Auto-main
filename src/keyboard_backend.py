@@ -24,7 +24,7 @@ import time
 import weakref
 from dataclasses import dataclass
 
-from .config import INPUT_BACKEND, INTERCEPTION_LIB_DIR
+from . import config as cfg
 
 logger = logging.getLogger("auto-maple.input")
 
@@ -143,7 +143,7 @@ def pick_arch(is_64bit=None):
 
 def resolve_dll_path(lib_dir=None, arch=None):
     """把配置里的相对目录（可能写的是反斜杠）解析成 interception.dll 绝对路径。"""
-    raw = str(lib_dir if lib_dir is not None else INTERCEPTION_LIB_DIR)
+    raw = str(lib_dir if lib_dir is not None else cfg.INTERCEPTION_LIB_DIR)
     # 配置按 Windows 习惯写反斜杠，Linux 自检时也要能拼出路径
     raw = raw.replace("\\", os.sep).replace("/", os.sep)
     if not os.path.isabs(raw):
@@ -428,7 +428,7 @@ def create_backend(mode=None, lib_dir=None, dll_path=None,
     interception_factory / sendinput_factory 只给自检注入假实现用，
     生产路径保持默认。
     """
-    mode = str(mode if mode is not None else INPUT_BACKEND).strip().lower()
+    mode = str(mode if mode is not None else cfg.INPUT_BACKEND).strip().lower()
     if mode not in ("auto", "interception", "sendinput"):
         logger.warning("未知 INPUT_BACKEND=%r，按 auto 处理", mode)
         mode = "auto"
@@ -515,7 +515,7 @@ class InputPrecheck:
 
 def precheck_input(mode=None, lib_dir=None):
     """检测 DLL/驱动/管理员状态，用于启动日志；任何异常都转成 detail。"""
-    mode = str(mode if mode is not None else INPUT_BACKEND).strip().lower() or "auto"
+    mode = str(mode if mode is not None else cfg.INPUT_BACKEND).strip().lower() or "auto"
     arch = pick_arch()
     dll_path = resolve_dll_path(lib_dir, arch)
     dll_exists = os.path.isfile(dll_path)

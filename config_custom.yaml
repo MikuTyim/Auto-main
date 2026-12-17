@@ -1,0 +1,27 @@
+# Auto-main 外置配置（灰度 S0 / S1 安全基线）
+# 只在启动时读取一次；修改后必须重启进程才生效。
+# 阶段切换前先备份为 config_custom.S0.yaml / config_custom.S1.yaml，出问题整份换回。
+# 模型路径与中文类别保留在 src/config.py（best.onnx / 主角色）；
+# 键位等机器相关配置放在本文件，不再修改 src/config.py 的公共默认值。
+
+# 机器相关键位（覆盖 src/config.py 默认 e / r / z）
+KEY_ATTACK: s
+KEY_ATTACK_GROUP: f
+KEY_PICKUP: ctrl
+
+# 按键后端：灰度期间显式指定 Interception；驱动未就绪时非 dry-run 预检会直接阻断，
+# 不允许静默回退 SendInput 上号（S0 的 --dry-run 不受此限制）。
+INPUT_BACKEND: interception
+
+# S0/S1 全部关闭高风险功能
+MAP_AUTO_SWITCH_ENABLED: false
+CHANNEL_ACTION_ENABLED: false
+LOGIN_GUARD_ENABLED: false
+LOW_HP_FALLBACK_ENABLED: false
+OVERRIDE_SOURCE: none
+DASH_ENABLED: false
+CROWD_GUARD_ENABLED: false
+
+# 预览与 HUD：S0/S1 打开便于现场核对；追求性能或无人值守时可改 false
+SHOW_WINDOW: true
+DEBUG_HUD: true

@@ -165,9 +165,9 @@
 
 5. **权重缺失与类别数问题，文档完全没覆盖。**
    文档假设"给一个 ONNX/PT 路径"就能跑（L26）。现实：
-   - 仓库 `models/` 目录不存在，`*.pt` 被 `.gitignore` 排除，浅克隆（`git rev-parse --is-shallow-repository` = true）拿不到；
-   - 代码写的是 `best.pt` + 8 类 names（[config.py](file:///workspace/Auto-main-igqgbqcp/src/config.py#L26-L36)、[README.md](file:///workspace/Auto-main-igqgbqcp/README.md#L100-L113)），团队背景写的是 `best.onnx` + 113 类；
-   - 两边都没有"类数不匹配就拒绝启动"的硬门禁（`preflight` 只 WARN，[preflight.py](file:///workspace/Auto-main-igqgbqcp/src/preflight.py#L486-L495)）。
+   - 仓库不收录 `models/` 权重（`.gitignore` 排除），需本地放置 `models/best.onnx`；
+   - **2026-12-17 已同步**：`config.py` 默认 `MODEL_PATH=models\best.onnx`，对应 113 类中文模型（主角类名「主角色」），README 已同步；旧 8 类 `best.pt` 仍可通过 `MODEL_PATH` 覆盖；
+   - 类数/类别不匹配目前仍主要是启动预检 WARN 与加载日志提示，未见“不匹配就拒绝启动”的硬门禁（`preflight.py`）。
    → 文档没有任何"权重不存在/类数不符"的降级或校验设计，这是它最大的工程空洞之一。
 
 6. **"将死怪独立类"与"朝向拆类"缺标注定义。**

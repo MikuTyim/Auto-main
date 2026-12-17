@@ -331,6 +331,47 @@ def test_create_backend():
     except BackendUnavailable as exc:
         check("NullBackend 按键要报错", "不可用" in str(exc) or "后端" in str(exc), str(exc))
 
+    # 外置配置在 main() 里于模块 import 之后才 apply_custom_config；
+    # 默认模式/库目录必须实时读 cfg，不能停留在 import 时的旧值。
+    old_backend = cfg.INPUT_BACKEND
+    old_lib = cfg.INTERCEPTION_LIB_DIR
+    try:
+        used = []
+
+        def mark_ic():
+            used.append("interception")
+            raise BackendUnavailable("模拟：驱动未安装")
+
+        cfg.INPUT_BACKEND = "sendinput"
+        backend5 = create_backend(
+            interception_factory=mark_ic,
+            sendinput_factory=lambda: SendInputBackend(FakeInput(), "fake"))
+        check("运行时 cfg.INPUT_BACKEND=sendinput 立即生效",
+              not used and backend5.name == "sendinput",
+              f"used={used} name={backend5.name}")
+
+        cfg.INPUT_BACKEND = "interception"
+        used.clear()
+        backend6 = create_backend(
+            interception_factory=lambda: (
+                used.append("interception")
+                or SendInputBackend(FakeInput(), "fake")),
+            sendinput_factory=mark_ic)
+        check("运行时 cfg.INPUT_BACKEND=interception 立即生效",
+              used == ["interception"], f"used={used}")
+
+        cfg.INTERCEPTION_LIB_DIR = "custom_lib"
+        dll_path = resolve_dll_path().replace("\\", "/")
+        check("resolve_dll_path 实时读取 cfg.INTERCEPTION_LIB_DIR",
+              dll_path.endswith(
+                  "custom_lib/x64/interception.dll"
+                  if sys.maxsize > 2 ** 32
+                  else "custom_lib/x86/interception.dll"),
+              dll_path)
+    finally:
+        cfg.INPUT_BACKEND = old_backend
+        cfg.INTERCEPTION_LIB_DIR = old_lib
+
 
 def test_controller():
     print("\n【5】控制器接口不变 + 退出抬键（verify_key_failure_visible）")

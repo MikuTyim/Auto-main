@@ -245,7 +245,8 @@ def test_controller():
     target2 = det("Mushroom", 550, 400, 40, 60, 0.9, 2)
     c.update_combat(player, target2, 50)
     check("进入停止半径：松方向", c.held_dir is None, f"{c.held_dir}")
-    check("攻击键已发送", any(e == ("press", "e") for e in events), f"{events}")
+    check("攻击键已发送", any(e == ("press", cfg.KEY_ATTACK) for e in events),
+          f"{events}")
     c.release_all()
     check("release_all 后无方向", c.held_dir is None, f"{c.held_dir}")
 
@@ -275,6 +276,17 @@ def test_group_attack():
     c2.update_combat(player, target, 100, monster_count=threshold)
     check("update_combat 够数发群攻键",
           presses(events2, cfg.KEY_ATTACK_GROUP) == 1, f"{events2}")
+
+    # 运行时通过 cfg 覆盖键位（config_custom.yaml 外置键位依赖这条）应立即生效
+    restore_key = _with_cfg(KEY_ATTACK="u")
+    try:
+        clock.set(30.0)
+        c4, events4 = make_controller(clock, stub_press=True)
+        c4.try_attack(0)
+        check("运行时覆盖 cfg.KEY_ATTACK 即时生效",
+              presses(events4, "u") == 1, f"{events4}")
+    finally:
+        restore_key()
 
     # “周边”只数半径内的怪，不是全屏怪数
     clock.set(100.0)
@@ -842,7 +854,8 @@ def test_key_driver():
     check("自定义驱动可注册", create_driver("unit-test") is rec)
     auto = create_driver("auto")
     check("auto 总能拿到可用驱动",
-          auto.name in ("pydirectinput", "pyautogui", "none"), auto.name)
+          auto.name in ("interception", "sendinput", "pydirectinput",
+                        "pyautogui", "none"), auto.name)
     check("未知驱动名不抛异常", isinstance(create_driver("not-exists"), KeyDriver))
     try:
         KeyDriver().key_down("x")
@@ -5023,7 +5036,7 @@ def test_class_mapping_chinese_model():
     try:
         with _DetectorLogSink() as sink:
             d = _fake_detector({0: "主角色", 1: "绿水灵", 2: "蓝蘑菇"}, boxes)
-            check("主角解析出 1 个（按内置别名认出「主角色」）",
+            check("主角解析出 1 个（配置类名或内置别名认出「主角色」）",
                   sorted(d.player_ids) == [0], sorted(d.player_ids))
             check("怪物解析出 2 个",
                   sorted(d.monster_ids) == [1, 2], sorted(d.monster_ids))
@@ -5031,8 +5044,9 @@ def test_class_mapping_chinese_model():
                   d.ladder_ids == set(), sorted(d.ladder_ids))
             check("名字来源=模型元数据",
                   d.class_name_source == "model", d.class_name_source)
-            check("主角依据=内置别名（没改代码也没配中文名）",
-                  d.player_name_source == "alias", d.player_name_source)
+            check("主角依据允许 config/alias（兼容配置中文名与内置别名）",
+                  d.player_name_source in ("config", "alias"),
+                  d.player_name_source)
             check("通配模式标记为 True", d.wildcard_monsters is True)
             frame = d.detect(_blank_frame())
             check("detect 不抛异常且无 error", frame.error == "", frame.error)

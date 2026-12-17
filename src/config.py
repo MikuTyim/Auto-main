@@ -10,7 +10,7 @@
 """
 
 # ----- YOLO 模型配置 -----
-MODEL_PATH = r"models\best.pt"          # 模型路径（相对项目根目录）
+MODEL_PATH = r"models\best.onnx"          # 模型路径（相对项目根目录）
 WINDOW_TITLE = "冒险岛怀旧服"           # 游戏窗口标题
 
 CONF_THRESHOLD = 0.35     # 送进 YOLO 的基础置信度；最终按类别再过滤
@@ -23,15 +23,15 @@ USE_HALF = False          # CUDA 下可设 True 提速；CPU 保持 False
 DEVICE = ""               # ""=自动；"cpu"；"0"=第一张 GPU
 
 # ----- YOLO 类别 -----
-# 当前 best.pt 的 names：{0: Ground, 1: Ladder, 2: Mushroom, 3: Pig,
-#                          4: Player, 5: Slime, 6: Snail, 7: Stump}
+# 当前 models/best.onnx 是 113 类中文模型（0..111 为怪物/其他类别，最后一类为「主角色」）。
+# 旧的 8 类 best.pt（Ground/Ladder/Mushroom/Pig/Player/Slime/Snail/Stump）仍可通过 MODEL_PATH 切换。
 # 下面三个 *_NAME 只是“默认提示名”，不再是硬编码依赖：换训练集导出的 pt/onnx 不用改代码。
 # 名字表（id→类名）优先级：模型 names（class0.. 占位名算无名字）> 同目录 classes.txt
 #   > 同目录 data.yaml > 旧 8 类兜底表。
 # 语义分组优先级：配置类名列表 > CLASS_PLAYER_NAME 旧键 > 内置别名（player/主角…）> 兜底 ID。
 # 没有名字表（走旧 8 类兜底）时类名列表映射不到 ID，只能靠 classes.txt / data.yaml 补名字。
 # 兜底 ID 只在模型没有任何可用类名时使用。
-CLASS_PLAYER_NAME = "Player"
+CLASS_PLAYER_NAME = "主角色"
 # 旧字段：通配模式下不再参与解析（除主角/路人/忽略/梯子外全部算怪），
 # 仅保留兼容，避免老配置文件报“未知键”；改成具体列表请用 MONSTER_CLASS_NAMES。
 CLASS_MONSTER_NAMES = ("Mushroom", "Pig", "Slime", "Snail", "Stump")
@@ -68,6 +68,7 @@ MONSTER_CLASS_NAMES = "*"
 #   KEY_PICKUP             [占位] 拾取
 #   KEY_LADDER_GRAB        [占位] 抓梯/抓绳（向上）
 #   KEY_DOWN               下方向键（安全下跳用）
+# 这里只放公共默认基线；本机实际键位请写在 config_custom.yaml（例如 s / f / ctrl）。
 KEY_LEFT = "left"
 KEY_RIGHT = "right"
 KEY_JUMP = "space"
