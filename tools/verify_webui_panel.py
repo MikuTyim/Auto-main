@@ -4,7 +4,7 @@
 
 覆盖：
   · file:// 离线加载，断言不发起任何非 file:// 请求（含控制后端轮询）；
-  · 295 张字段卡 / 36 个分组 / 6 个只读字段 / 36 个属性色卡；
+  · 307 张字段卡 / 36 个分组 / 6 个只读字段 / 36 个属性色卡；
   · 开关、数字、区间、区域、Buff 列表等控件；
   · 可编辑 / 已修改 / 启动时读取 / 需重启 / 有风险 / 只读筛选与搜索；
   · 默认值与当前值、单项/全部重置、越界校验禁止导出；
@@ -49,9 +49,11 @@ VIEWPORT = {"width": 1600, "height": 1000}
 # 2026-12-17 方案 A 键位外置：controller 的 KEY_ATTACK/KEY_HEAL/KEY_JUMP/
 # KEY_LEFT/KEY_MP/KEY_RIGHT 改为运行时 cfg.KEY_* 读取（原为 import 绑定），
 # 6 个字段由 restart 转 hot：hot 208→214、restart 82→76，字段/可编辑不变。
-EXPECTED_FIELDS = 295
-EXPECTED_EDITABLE = 267
-EXPECTED_HOT = 214
+# 位置感知寻路新增 6 个 NAV_* 键 + 小地图原图判图新增 6 个 MAP_* 键（均按调用时
+# 读取归类为 hot）：字段数 295→307、可编辑 267→279、hot 214→226、restart 76 不变。
+EXPECTED_FIELDS = 307
+EXPECTED_EDITABLE = 279
+EXPECTED_HOT = 226
 EXPECTED_RESTART = 76
 
 
