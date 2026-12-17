@@ -94,6 +94,11 @@ _SPEC = {
     "CROWD_ACTION": ("choice", ("pause", "avoid", "alert")),
     "CROWD_ESCALATE_ACTION": ("choice", ("pause", "exit")),
     "PLATFORM_LAYER_SOURCE": ("choice", ("auto", "screen", "minimap")),
+    # 面板上是固定下拉框，但代码遇到未知值会静默回退（INPUT_BACKEND→auto、
+    # JITTER_DISTRIBUTION→uniform）。外置配置写错一个字母就会“看起来生效、
+    # 实际退回默认”，所以在入口就按枚举拒绝，别让错值溜到运行时。
+    "INPUT_BACKEND": ("choice", ("auto", "interception", "sendinput")),
+    "JITTER_DISTRIBUTION": ("choice", ("uniform", "normal")),
     "MAP_TOPOLOGY_REF_SIZE": ("list", 0, 4096),
     "STUCK_ENGAGED_ATTACK_SEC": ("float", 0.0, 10.0),
     # 第八阶段：三项挂机增强（默认关闭，这里只补范围/取值校验）
