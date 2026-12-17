@@ -5,25 +5,19 @@
     {
       "platform_id": 1,
       "y_band": 1016,
-      "x_min": 2.3,
-      "x_max": 219.7
+      "x_min": 1.7,
+      "x_max": 1364.3
     },
     {
       "platform_id": 2,
       "y_band": 1033,
-      "x_min": 0.0,
-      "x_max": 145.0
+      "x_min": 880.9,
+      "x_max": 963.4
     },
     {
       "platform_id": 3,
       "y_band": 1034,
-      "x_min": 677.3,
-      "x_max": 801.9
-    },
-    {
-      "platform_id": 4,
-      "y_band": 1034,
-      "x_min": 1316.2,
+      "x_min": 0.0,
       "x_max": 1366.0
     }
   ],
@@ -36,8 +30,8 @@
     "calibrated": true,
     "projection": {
       "x_mode": "auto_fit",
-      "x_scale": 2.26534,
-      "x_offset": 455.333,
+      "x_scale": 1.68434,
+      "x_offset": 688.895,
       "screen_width": 1366.0,
       "minimap_y_scale": 1.0,
       "minimap_y_offset": 0.0,
@@ -45,20 +39,30 @@
       "layer_offset": 1000,
       "ladder_x_tol": 8.0,
       "ladder_y_tol": 80.0,
-      "merge_gap": 1.0
+      "merge_gap": 1.0,
+      "jump_vx": 125.0,
+      "jump_vy0": -555.0,
+      "jump_gravity": 2000.0,
+      "jump_max_air_sec": 0.5,
+      "jump_max_down": 320.0,
+      "jump_margin": 10.0
     },
     "stats": {
       "footholds_total": 26,
       "horizontal_segments": 4,
-      "world_platforms": 4,
-      "platforms": 4,
+      "sloped_segments": 22,
+      "vertical_ignored": 0,
+      "world_platforms": 3,
+      "platforms": 3,
       "edges": 0,
       "ladder_edges": 0,
       "rope_edges": 0,
+      "jump_edges": 0,
       "ladder_ropes_total": 1,
       "skipped_ladders": {
-        "no_platform_at_x": 1
-      }
+        "invalid_vertical_order": 1
+      },
+      "skipped_jumps": {}
     }
   }
 }

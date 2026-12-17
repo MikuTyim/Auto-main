@@ -6,8 +6,9 @@
 可直接解析的拓扑 JSON，输出到 map_data/topologies/<mapId>.json。
 
 转换规则（全部只读原始地图库，不修改源文件）：
-  · 平台：只取水平 foothold（y1==y2），同一 y 上相邻/重叠的段按
-    --merge-gap 合并成一条平台；斜段/竖段不参与平台生成（计入统计）；
+  · 平台：按 foothold 的 prev/next 把连续地形链聚成平台，水平段与斜段都保留
+    （斜坡不做水平平均，单平台内保存原始线段用于表面高度插值）；竖墙忽略。
+    同一 y_band 且 x 相邻/重叠的平台按 --merge-gap 合并；
   · y_band：按小地图画布坐标投影到运行时层 key
     ``layer_offset + floor(canvas_y / band_px)``，
     其中 ``canvas_y = (world_y + centerY) * canvasHeight / height``；
@@ -17,6 +18,10 @@
     也可用 --x-scale/--x-offset 指定真机标定后的映射；
   · 梯绳：ladderRopes.isLadder=True → ladder（双向，可执行）；
     isLadder=False → 上行 rope + 下行 climb_down（只表达拓扑，不可执行）；
+    端点优先匹配斜段在梯绳 x 处的真实表面高度；
+  · 跳跃：按文档运动学（vx=125、vy0=-555、g=2000、最大滞空 0.5s、
+    最大上跳约 77px、自动起跳/落点安全边距与中间平台遮挡过滤）生成
+    jump 有向边（exec=True），只连接水平相邻且落点可达的平台对；
     边上的 ``exec`` 字段显式标出是否进入规划；
   · 校验：输出前调用 map_topology.parse_topology 严格校验，active=False
     或存在任何 errors 都判失败、不写文件；
@@ -65,6 +70,15 @@ DEFAULT_MERGE_GAP = 1.0
 # 投影后宽度小于此值（屏幕 px）的碎平台直接丢弃，避免校验时 x_max<=x_min
 MIN_PLATFORM_WIDTH_PX = 0.5
 
+# 跳跃边生成参数（取自项目设计文档 §4.2 的运动学基准）
+DEFAULT_JUMP_VX = 125.0            # 水平速度 px/s
+DEFAULT_JUMP_VY0 = -555.0          # 起跳竖直初速度 px/s（向上为负）
+DEFAULT_JUMP_GRAVITY = 2000.0      # 重力 px/s²
+DEFAULT_JUMP_MAX_AIR_SEC = 0.5     # 空中水平推进最多按 0.5s 计
+DEFAULT_JUMP_MAX_DOWN = 320.0      # 向下跳跃最大高差世界 px
+DEFAULT_JUMP_MARGIN = 10.0         # 起跳/落点离平台边缘的安全边距（屏幕 px）
+DEFAULT_JUMP_OVERLAP_TOL = 2.0     # 允许平台边界轻微相接的容差（屏幕 px）
+
 
 def _num(value, default=None):
     """把 JSON 值安全转成有限 float；失败返回 default。"""
@@ -84,48 +98,171 @@ def _foothold_values(raw):
     return []
 
 
-def _horizontal_world_platforms(data, merge_gap):
-    """把水平 foothold 段按 y 分组并合并为世界坐标平台段。
+def _surface_ys(surfaces, world_x, x_tol):
+    """返回平台在指定世界 x 处的所有表面高度（斜坡用线性插值）。"""
+    ys = []
+    for seg in surfaces or ():
+        sx1 = seg["x1"]
+        sy1 = seg["y1"]
+        sx2 = seg["x2"]
+        sy2 = seg["y2"]
+        lo, hi = (sx1, sx2) if sx1 <= sx2 else (sx2, sx1)
+        if world_x < lo - x_tol or world_x > hi + x_tol:
+            continue
+        dx = sx2 - sx1
+        if abs(dx) <= 1e-9:
+            continue
+        t = (world_x - sx1) / dx
+        t = max(0.0, min(1.0, t))
+        ys.append(sy1 + t * (sy2 - sy1))
+    return ys
 
-    返回 (platforms, stats)；platforms 每项：
-    {"x_min", "x_max", "y"}（世界坐标 px）。
+
+def _foothold_platforms(data, *, band_px, layer_offset, y_scale, y_offset,
+                        merge_gap):
+    """把 foothold 按 prev/next 连续地形链聚成世界坐标平台（含斜段）。
+
+    每个平台保留原始线段列表 surfaces，供梯绳端点与跳跃计算做表面高度插值；
+    同一 y_band 且 x 间隙不超过 merge_gap 的平台继续合并。返回 (platforms, stats)。
     """
     stats = {
         "footholds_total": 0,
         "horizontal_segments": 0,
+        "sloped_segments": 0,
+        "vertical_ignored": 0,
+        "invalid_ignored": 0,
         "sloped_or_vertical_ignored": 0,
         "world_platforms": 0,
+        "merged_same_band": 0,
     }
-    by_y = {}
-    for item in _foothold_values(data.get("footholds")):
+    ordered = []
+    by_id = {}
+    for index, item in enumerate(_foothold_values(data.get("footholds"))):
         stats["footholds_total"] += 1
         x1 = _num(item.get("x1"))
         y1 = _num(item.get("y1"))
         x2 = _num(item.get("x2"))
         y2 = _num(item.get("y2"))
         if None in (x1, y1, x2, y2):
-            stats["sloped_or_vertical_ignored"] += 1
+            stats["invalid_ignored"] += 1
             continue
-        if abs(y1 - y2) > 1e-6 or abs(x2 - x1) <= 1e-6:
-            stats["sloped_or_vertical_ignored"] += 1
-            continue
-        stats["horizontal_segments"] += 1
-        lo, hi = (x1, x2) if x1 < x2 else (x2, x1)
-        by_y.setdefault(round((y1 + y2) / 2.0, 6), []).append((lo, hi))
+        raw_id = item.get("id", index)
+        key = str(raw_id)
+        rec = {
+            "key": key, "x1": x1, "y1": y1, "x2": x2, "y2": y2,
+            "prev": item.get("prev"), "next": item.get("next"),
+        }
+        ordered.append(rec)
+        by_id.setdefault(key, rec)
 
-    platforms = []
-    for y in sorted(by_y):
-        merged = []
-        for lo, hi in sorted(by_y[y]):
-            if merged and lo <= merged[-1][1] + float(merge_gap):
-                merged[-1][1] = max(merged[-1][1], hi)
+    standable = {}
+    for rec in ordered:
+        if abs(rec["x2"] - rec["x1"]) <= 1e-6:
+            stats["vertical_ignored"] += 1
+            continue
+        if abs(rec["y2"] - rec["y1"]) <= 1e-6:
+            stats["horizontal_segments"] += 1
+        else:
+            stats["sloped_segments"] += 1
+        standable[rec["key"]] = rec
+
+    # 只沿可站立段建链：竖墙不把不同高度的地面串成一个“巨型斜坡平台”。
+    adjacency = {key: set() for key in standable}
+    for key, rec in standable.items():
+        for link in (rec["prev"], rec["next"]):
+            if link in (None, "", 0, "0"):
+                continue
+            other = str(link)
+            if other in standable and other != key:
+                adjacency[key].add(other)
+                adjacency[other].add(key)
+
+    components = []
+    seen = set()
+    for rec in ordered:
+        key = rec["key"]
+        if key not in standable or key in seen:
+            continue
+        stack = [key]
+        seen.add(key)
+        comp = []
+        while stack:
+            current = stack.pop()
+            seg = standable[current]
+            comp.append(seg)
+            for neighbor in adjacency.get(current, ()):
+                if neighbor not in seen:
+                    seen.add(neighbor)
+                    stack.append(neighbor)
+        components.append(comp)
+
+    world_platforms = []
+    for comp in components:
+        xs = []
+        ys = []
+        total_len = 0.0
+        weighted_y = 0.0
+        surfaces = []
+        for seg in comp:
+            xs.extend((seg["x1"], seg["x2"]))
+            ys.extend((seg["y1"], seg["y2"]))
+            length = abs(seg["x2"] - seg["x1"])
+            mid_y = (seg["y1"] + seg["y2"]) / 2.0
+            weighted_y += mid_y * length
+            total_len += length
+            surfaces.append({
+                "x1": seg["x1"], "y1": seg["y1"],
+                "x2": seg["x2"], "y2": seg["y2"],
+            })
+        mean_y = weighted_y / total_len if total_len > 0 else sum(ys) / len(ys)
+        world_platforms.append({
+            "x_min": float(min(xs)),
+            "x_max": float(max(xs)),
+            "y": float(mean_y),
+            "y_min": float(min(ys)),
+            "y_max": float(max(ys)),
+            "weight": float(max(total_len, 1e-6)),
+            "surfaces": surfaces,
+        })
+
+    # 按 y_band 合并相邻/重叠平台（保留全部原始线段）
+    by_band = {}
+    for plat in world_platforms:
+        band, _ = _world_y_to_band(
+            plat["y"], data.get("miniMap"), band_px=band_px,
+            layer_offset=layer_offset, y_scale=y_scale, y_offset=y_offset)
+        plat["band"] = band
+        by_band.setdefault(band, []).append(plat)
+
+    merged = []
+    merged_same_band = 0
+    for band in sorted(by_band):
+        items = sorted(by_band[band], key=lambda p: (p["x_min"], p["x_max"]))
+        current = None
+        for plat in items:
+            if (current is not None
+                    and plat["x_min"] <= current["x_max"] + float(merge_gap)):
+                merged_same_band += 1
+                current["x_max"] = max(current["x_max"], plat["x_max"])
+                current["y_min"] = min(current["y_min"], plat["y_min"])
+                current["y_max"] = max(current["y_max"], plat["y_max"])
+                weight = current["weight"] + plat["weight"]
+                current["y"] = ((current["y"] * current["weight"]
+                                 + plat["y"] * plat["weight"]) / weight)
+                current["weight"] = weight
+                current["surfaces"].extend(plat["surfaces"])
             else:
-                merged.append([lo, hi])
-        for lo, hi in merged:
-            platforms.append({"x_min": float(lo), "x_max": float(hi),
-                              "y": float(y)})
-    stats["world_platforms"] = len(platforms)
-    return platforms, stats
+                current = {
+                    "x_min": plat["x_min"], "x_max": plat["x_max"],
+                    "y": plat["y"], "y_min": plat["y_min"],
+                    "y_max": plat["y_max"], "weight": plat["weight"],
+                    "surfaces": list(plat["surfaces"]), "band": band,
+                }
+                merged.append(current)
+    stats["world_platforms"] = len(merged)
+    stats["merged_same_band"] = merged_same_band
+    stats["sloped_or_vertical_ignored"] = stats["vertical_ignored"]
+    return merged, stats
 
 
 def _valid_minimap(minimap):
@@ -177,6 +314,131 @@ def _visible_roi_height():
         return max(1.0, 0.245 * 768.0 * 0.66)
 
 
+def _safe_interval(x_min, x_max, margin):
+    """平台内扣除边缘安全距离后的可站立/可落点区间。"""
+    width = max(0.0, float(x_max) - float(x_min))
+    inset = min(float(margin), width * 0.2)
+    if width <= 2.0 * inset:
+        inset = width * 0.45
+    return float(x_min) + inset, float(x_max) - inset
+
+
+def _jump_edges(platforms, meta_by_pid, *, screen_width, vx, vy0, gravity,
+                max_air_sec, max_down, margin, overlap_tol):
+    """按文档运动学生成相邻平台间的 jump 边（exec=True）。
+
+    水平方向使用拓扑屏幕 x；竖直高差使用平台世界 y（与 y_band 同源）。
+    只连接水平相邻（间隙在最大射程内、无重叠）且落点/起跳点安全边距
+    可同时满足的平台对；中间有平台遮挡的轨迹直接放弃，避免凭空跳。
+    """
+    edges = []
+    skipped = Counter()
+    max_travel = float(vx) * float(max_air_sec)
+    max_up = (float(vy0) ** 2) / (2.0 * float(gravity))
+    nodes = []
+    for plat in platforms:
+        pid = int(plat["platform_id"])
+        meta = meta_by_pid.get(pid) or {}
+        nodes.append({
+            "pid": pid,
+            "x_min": float(plat["x_min"]),
+            "x_max": float(plat["x_max"]),
+            "wy": float(meta.get("world_y", 0.0)),
+            "wy_min": float(meta.get("world_y_min", 0.0)),
+            "wy_max": float(meta.get("world_y_max", 0.0)),
+        })
+    ordered = sorted(nodes, key=lambda n: (n["x_min"], n["x_max"], n["pid"]))
+
+    def try_dir(src, dst, direction):
+        dy = dst["wy"] - src["wy"]
+        if dy < -max_up - 1e-6:
+            skipped["too_high"] += 1
+            return None
+        if dy > float(max_down):
+            skipped["too_far_down"] += 1
+            return None
+        disc = float(vy0) ** 2 + 2.0 * float(gravity) * dy
+        if disc < 0.0:
+            skipped["unreachable"] += 1
+            return None
+        air_time = (-float(vy0) + math.sqrt(disc)) / float(gravity)
+        if air_time <= 0.0:
+            skipped["unreachable"] += 1
+            return None
+        travel = float(vx) * min(float(max_air_sec), air_time)
+        gap = (dst["x_min"] - src["x_max"] if direction == "right"
+               else src["x_min"] - dst["x_max"])
+        if gap < -float(overlap_tol):
+            return None
+        if gap > max_travel + 1e-6:
+            return None
+
+        src_lo, src_hi = _safe_interval(src["x_min"], src["x_max"], margin)
+        dst_lo, dst_hi = _safe_interval(dst["x_min"], dst["x_max"], margin)
+        if direction == "right":
+            lo = max(src_lo, dst_lo - travel)
+            hi = min(src_hi, dst_hi - travel)
+            preferred = (dst["x_min"] + dst["x_max"]) / 2.0 - travel
+        else:
+            lo = max(src_lo, dst_lo + travel)
+            hi = min(src_hi, dst_hi + travel)
+            preferred = (dst["x_min"] + dst["x_max"]) / 2.0 + travel
+        if lo > hi + 1e-6:
+            skipped["no_launch_window"] += 1
+            return None
+
+        launch = min(max(preferred, lo), hi)
+        launch = min(max(launch, 0.0), float(screen_width))
+        launch = min(max(launch, src["x_min"]), src["x_max"])
+        launch = round(float(launch), 1)
+        launch = min(max(launch, src["x_min"]), src["x_max"])
+        landing = launch + travel if direction == "right" else launch - travel
+        if not (dst_lo - 0.6 <= landing <= dst_hi + 0.6):
+            skipped["landing_outside"] += 1
+            return None
+
+        # 中间平台遮挡：检查轨迹下降支在每个平台高度处的 x 是否落在该平台上；
+        # 落在则会先被中间平台接住，不能直接连到目标平台。
+        for other in nodes:
+            if other["pid"] in (src["pid"], dst["pid"]):
+                continue
+            dy_other = other["wy"] - src["wy"]
+            if dy_other < -max_up - 1.0 or dy_other > dy + 1.0:
+                continue
+            disc_other = float(vy0) ** 2 + 2.0 * float(gravity) * dy_other
+            if disc_other < 0.0:
+                continue
+            t_other = ((-float(vy0) + math.sqrt(disc_other))
+                       / float(gravity))
+            if t_other <= 0.0 or t_other > air_time + 1e-6:
+                continue
+            horizontal = float(vx) * min(float(max_air_sec), t_other)
+            x_cross = (launch + horizontal if direction == "right"
+                       else launch - horizontal)
+            if other["x_min"] - 1.0 <= x_cross <= other["x_max"] + 1.0:
+                skipped["blocked"] += 1
+                return None
+        return {
+            "from": src["pid"], "to": dst["pid"],
+            "type": "jump", "x": float(launch), "exec": True,
+        }
+
+    for index, left in enumerate(ordered):
+        for right in ordered[index + 1:]:
+            gap = right["x_min"] - left["x_max"]
+            if gap > max_travel + float(overlap_tol) + 1.0:
+                break
+            if gap < -float(overlap_tol):
+                continue
+            edge = try_dir(left, right, "right")
+            if edge is not None:
+                edges.append(edge)
+            edge = try_dir(right, left, "left")
+            if edge is not None:
+                edges.append(edge)
+    return edges, skipped
+
+
 def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
                      x_scale=0.0, x_offset=0.0, minimap_y_scale=1.0,
                      minimap_y_offset=0.0, band_px=DEFAULT_BAND_PX,
@@ -184,7 +446,14 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
                      ladder_y_tol=DEFAULT_LADDER_Y_TOL,
                      ladder_x_tol=DEFAULT_LADDER_X_TOL,
                      merge_gap=DEFAULT_MERGE_GAP, calibrated=False,
-                     fit_minimap_y=False):
+                     fit_minimap_y=False,
+                     jump_vx=DEFAULT_JUMP_VX,
+                     jump_vy0=DEFAULT_JUMP_VY0,
+                     jump_gravity=DEFAULT_JUMP_GRAVITY,
+                     jump_max_air_sec=DEFAULT_JUMP_MAX_AIR_SEC,
+                     jump_max_down=DEFAULT_JUMP_MAX_DOWN,
+                     jump_margin=DEFAULT_JUMP_MARGIN,
+                     jump_overlap_tol=DEFAULT_JUMP_OVERLAP_TOL):
     """把一份 cn-map-library-v2 地图数据转换为拓扑 dict。
 
     纯函数、不写盘；返回：
@@ -204,15 +473,13 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
         return _fail("band_px 必须 > 0")
     if minimap_y_scale <= 0:
         return _fail("minimap_y_scale 必须 > 0")
+    if jump_vx <= 0 or jump_gravity <= 0 or jump_max_air_sec <= 0:
+        return _fail("jump_vx / jump_gravity / jump_max_air_sec 必须 > 0")
 
     minimap = data.get("miniMap")
     valid_mm, mm_reason = _valid_minimap(minimap)
     if not valid_mm:
         return _fail(mm_reason, skippable=True)
-
-    world_platforms, stats = _horizontal_world_platforms(data, merge_gap)
-    if not world_platforms:
-        return _fail("没有可用的水平 foothold 平台", stats, skippable=True)
 
     # 画布高度超过运行时小地图可见高度时，按可见高度等比收缩到 ROI：
     # 只缩不放（正常高度画布保持 1.0），避免 y_band 超出分层坐标系被整图拒载。
@@ -222,6 +489,13 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
         visible_h = _visible_roi_height()
         if canvas_h > visible_h:
             effective_y_scale = visible_h / canvas_h
+
+    world_platforms, stats = _foothold_platforms(
+        data, band_px=band_px, layer_offset=layer_offset,
+        y_scale=effective_y_scale, y_offset=minimap_y_offset,
+        merge_gap=merge_gap)
+    if not world_platforms:
+        return _fail("没有可站立的 foothold 平台", stats, skippable=True)
 
     # 横向投影：默认把 foothold 世界 x 范围线性铺满 screen_width。
     wx_min = min(p["x_min"] for p in world_platforms)
@@ -241,7 +515,7 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
     projected = []
     dropped_narrow = 0
     clamped_y = 0
-    for index, plat in enumerate(world_platforms):
+    for plat in world_platforms:
         sx1 = plat["x_min"] * scale + offset
         sx2 = plat["x_max"] * scale + offset
         if sx2 < sx1:
@@ -260,7 +534,13 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
             "y_band": int(band),
             "x_min": float(lo),
             "x_max": float(hi),
-            "members": [index],
+            "surfaces": list(plat["surfaces"]),
+            "world_x_min": float(plat["x_min"]),
+            "world_x_max": float(plat["x_max"]),
+            "world_y": float(plat["y"]),
+            "world_y_min": float(plat["y_min"]),
+            "world_y_max": float(plat["y_max"]),
+            "weight": max(1e-6, float(plat["x_max"] - plat["x_min"])),
         })
     stats["dropped_narrow"] = dropped_narrow
     stats["clamped_y"] = clamped_y
@@ -278,39 +558,68 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
         for plat in items:
             if current is not None and plat["x_min"] <= current["x_max"] + 1e-6:
                 current["x_max"] = max(current["x_max"], plat["x_max"])
-                current["members"].extend(plat["members"])
+                current["surfaces"].extend(plat["surfaces"])
+                current["world_x_min"] = min(current["world_x_min"],
+                                             plat["world_x_min"])
+                current["world_x_max"] = max(current["world_x_max"],
+                                             plat["world_x_max"])
+                current["world_y_min"] = min(current["world_y_min"],
+                                             plat["world_y_min"])
+                current["world_y_max"] = max(current["world_y_max"],
+                                             plat["world_y_max"])
+                weight = current["weight"] + plat["weight"]
+                current["world_y"] = (
+                    current["world_y"] * current["weight"]
+                    + plat["world_y"] * plat["weight"]) / weight
+                current["weight"] = weight
                 merged_same_band += 1
             else:
-                current = {"y_band": band, "x_min": plat["x_min"],
-                           "x_max": plat["x_max"],
-                           "members": list(plat["members"])}
+                current = {
+                    "y_band": band, "x_min": plat["x_min"],
+                    "x_max": plat["x_max"],
+                    "surfaces": list(plat["surfaces"]),
+                    "world_x_min": plat["world_x_min"],
+                    "world_x_max": plat["world_x_max"],
+                    "world_y": plat["world_y"],
+                    "world_y_min": plat["world_y_min"],
+                    "world_y_max": plat["world_y_max"],
+                    "weight": plat["weight"],
+                }
                 merged.append(current)
-    stats["merged_same_band"] = merged_same_band
+    stats["merged_same_band"] = stats.get("merged_same_band", 0) + merged_same_band
 
     platforms = []
-    world_to_platform = {}
+    meta_by_pid = {}
     for item in sorted(merged, key=lambda p: (p["y_band"], p["x_min"], p["x_max"])):
         x_min = round(float(item["x_min"]), 1)
         x_max = round(float(item["x_max"]), 1)
         if x_max <= x_min:
             dropped_narrow += 1
             continue
+        pid = len(platforms) + 1
         platform = {
-            "platform_id": len(platforms) + 1,
+            "platform_id": pid,
             "y_band": int(item["y_band"]),
             "x_min": x_min,
             "x_max": x_max,
         }
         platforms.append(platform)
-        for member in item["members"]:
-            world_to_platform[member] = platform
+        meta_by_pid[pid] = {
+            "surfaces": item["surfaces"],
+            "world_x_min": float(item["world_x_min"]),
+            "world_x_max": float(item["world_x_max"]),
+            "world_y": float(item["world_y"]),
+            "world_y_min": float(item["world_y_min"]),
+            "world_y_max": float(item["world_y_max"]),
+        }
+    platform_by_id = {p["platform_id"]: p for p in platforms}
     stats["dropped_narrow"] = dropped_narrow
     stats["platforms"] = len(platforms)
     if not platforms:
         return _fail("转换后没有可用平台（坐标全部落在有效范围外？）", stats)
 
-    # 梯绳 → 有向边：先在世界坐标里把端点匹配到最近的水平平台，
-    # 再用最终（合并后）的 platform_id 连边。
+    # 梯绳 → 有向边：端点匹配平台表面在梯绳 x 处的真实高度（斜段插值），
+    # 再用最终 platform_id 连边。
     ladder_edges = 0
     rope_edges = 0
     skipped = Counter()
@@ -318,6 +627,15 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
     ropes = raw_ropes if isinstance(raw_ropes, list) else []
     edges = []
     seen_edges = set()
+
+    def endpoint_match(pid, target_y):
+        meta = meta_by_pid[pid]
+        ys = _surface_ys(meta["surfaces"], x, float(ladder_x_tol))
+        if not ys:
+            ys = [meta["world_y"]]
+        matched = min(ys, key=lambda value: abs(value - target_y))
+        return abs(matched - target_y), matched
+
     for rope in ropes:
         if not isinstance(rope, dict):
             skipped["invalid_item"] += 1
@@ -331,32 +649,31 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
         y_top = min(y1, y2)
         y_bottom = max(y1, y2)
         candidates = [
-            (idx, wp) for idx, wp in enumerate(world_platforms)
-            if wp["x_min"] - float(ladder_x_tol)
-            <= x <= wp["x_max"] + float(ladder_x_tol)
+            pid for pid, meta in meta_by_pid.items()
+            if meta["world_x_min"] - float(ladder_x_tol)
+            <= x <= meta["world_x_max"] + float(ladder_x_tol)
         ]
         if not candidates:
             skipped["no_platform_at_x"] += 1
             continue
-        top_idx, top_wp = min(candidates,
-                              key=lambda item: abs(item[1]["y"] - y_top))
-        bot_idx, bot_wp = min(candidates,
-                              key=lambda item: abs(item[1]["y"] - y_bottom))
-        if (abs(top_wp["y"] - y_top) > float(ladder_y_tol)
-                or abs(bot_wp["y"] - y_bottom) > float(ladder_y_tol)):
+        top_pid = min(candidates,
+                      key=lambda pid: endpoint_match(pid, y_top)[0])
+        bot_pid = min(candidates,
+                      key=lambda pid: endpoint_match(pid, y_bottom)[0])
+        top_dist, top_surface_y = endpoint_match(top_pid, y_top)
+        bot_dist, bot_surface_y = endpoint_match(bot_pid, y_bottom)
+        if (top_dist > float(ladder_y_tol)
+                or bot_dist > float(ladder_y_tol)):
             skipped["endpoint_too_far"] += 1
             continue
-        if bot_wp["y"] <= top_wp["y"]:
+        if bot_surface_y <= top_surface_y:
             skipped["invalid_vertical_order"] += 1
             continue
-        top_plat = world_to_platform.get(top_idx)
-        bot_plat = world_to_platform.get(bot_idx)
-        if top_plat is None or bot_plat is None:
-            skipped["platform_dropped"] += 1
-            continue
-        if top_plat["platform_id"] == bot_plat["platform_id"]:
+        if top_pid == bot_pid:
             skipped["same_platform"] += 1
             continue
+        top_plat = platform_by_id[top_pid]
+        bot_plat = platform_by_id[bot_pid]
 
         edge_x = x * scale + offset
         is_ladder = bool(rope.get("isLadder", True))
@@ -390,12 +707,33 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
             else:
                 rope_edges += 1
 
+    # 跳跃边：按文档运动学在相邻平台间生成可执行 jump 边。
+    jump_edges = 0
+    jump_skipped = Counter()
+    if len(platforms) >= 2:
+        jump_list, jump_skipped = _jump_edges(
+            platforms, meta_by_pid, screen_width=float(screen_width),
+            vx=float(jump_vx), vy0=float(jump_vy0),
+            gravity=float(jump_gravity),
+            max_air_sec=float(jump_max_air_sec),
+            max_down=float(jump_max_down), margin=float(jump_margin),
+            overlap_tol=float(jump_overlap_tol))
+        for edge in jump_list:
+            key = (edge["from"], edge["to"], edge["type"], edge["x"])
+            if key in seen_edges:
+                continue
+            seen_edges.add(key)
+            edges.append(edge)
+            jump_edges += 1
+
     edges.sort(key=lambda e: (e["from"], e["to"], e["type"], e["x"]))
     stats["edges"] = len(edges)
     stats["ladder_edges"] = ladder_edges
     stats["rope_edges"] = rope_edges
+    stats["jump_edges"] = jump_edges
     stats["ladder_ropes_total"] = len(ropes)
     stats["skipped_ladders"] = dict(sorted(skipped.items()))
+    stats["skipped_jumps"] = dict(sorted(jump_skipped.items()))
 
     map_name = str(data.get("mapName") or "").strip()
     map_id = data.get("mapId")
@@ -424,17 +762,27 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
                 "ladder_x_tol": float(ladder_x_tol),
                 "ladder_y_tol": float(ladder_y_tol),
                 "merge_gap": float(merge_gap),
+                "jump_vx": float(jump_vx),
+                "jump_vy0": float(jump_vy0),
+                "jump_gravity": float(jump_gravity),
+                "jump_max_air_sec": float(jump_max_air_sec),
+                "jump_max_down": float(jump_max_down),
+                "jump_margin": float(jump_margin),
             },
             "stats": {
                 "footholds_total": stats["footholds_total"],
                 "horizontal_segments": stats["horizontal_segments"],
+                "sloped_segments": stats["sloped_segments"],
+                "vertical_ignored": stats["vertical_ignored"],
                 "world_platforms": stats["world_platforms"],
                 "platforms": stats["platforms"],
                 "edges": stats["edges"],
                 "ladder_edges": stats["ladder_edges"],
                 "rope_edges": stats["rope_edges"],
+                "jump_edges": stats["jump_edges"],
                 "ladder_ropes_total": stats["ladder_ropes_total"],
                 "skipped_ladders": stats["skipped_ladders"],
+                "skipped_jumps": stats["skipped_jumps"],
             },
         },
     }
@@ -631,7 +979,9 @@ def main(argv=None):
             f"platforms={stats.get('platforms', 0)} "
             f"edges={stats.get('edges', 0)} "
             f"(ladder={stats.get('ladder_edges', 0)}, "
-            f"rope={stats.get('rope_edges', 0)}) "
+            f"rope={stats.get('rope_edges', 0)}, "
+            f"jump={stats.get('jump_edges', 0)}) "
+            f"slopes={stats.get('sloped_segments', 0)} "
             f"skipped_ladders={sum((stats.get('skipped_ladders') or {}).values())} "
             f"sample={'false' if args.calibrated else 'true'}"
         )

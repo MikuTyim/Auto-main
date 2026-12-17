@@ -2,7 +2,8 @@
 """地图库转换工具离线自检（不需要游戏 / 不按键 / 不写仓库 map_data）。
 
 覆盖：
-  · 水平 foothold 合并、斜/竖段忽略、y_band 与 x 投影公式；
+  · 水平 foothold 合并、斜段聚成平台且用表面插值匹配梯绳端点、竖段忽略；
+  · y_band 与 x 投影公式、按运动学生成可达 jump 边并过滤过高/遮挡；
   · ladderRopes：isLadder=True → 双向 ladder（exec=True），
     isLadder=False → rope/climb_down（exec=False），端点不匹配计入跳过；
   · 同 y_band 且 x 重叠的平台自动合并，保证能过 map_topology 校验；
@@ -92,19 +93,20 @@ def test_synthetic():
           f"active={getattr(parsed, 'active', None)} errors={getattr(parsed, 'errors', None)}")
     check("默认带 sample=true", data.get("sample") is True and parsed.sample)
     platforms = data.get("platforms") or []
-    check("平台数=3（斜/竖段被忽略）", len(platforms) == 3,
+    check("平台数=4（含斜段平台，竖段被忽略）", len(platforms) == 4,
           f"{len(platforms)}")
     check("y_band = 1000 + floor(canvas_y / 3)",
-          [p["y_band"] for p in platforms] == [1003, 1004, 1011],
+          [p["y_band"] for p in platforms] == [1003, 1004, 1005, 1011],
           f"{[p['y_band'] for p in platforms]}")
     check("x 按世界跨度线性铺满 1200",
           [(p["x_min"], p["x_max"]) for p in platforms]
-          == [(0.0, 800.0), (900.0, 1100.0), (200.0, 1200.0)],
+          == [(0.0, 800.0), (900.0, 1100.0), (0.0, 200.0), (200.0, 1200.0)],
           f"{[(p['x_min'], p['x_max']) for p in platforms]}")
-    check("统计：水平段=4 / 忽略斜竖=2 / 平台=3",
+    check("统计：水平段=4 / 斜段=1 / 竖段=1 / 平台=4",
           stats.get("horizontal_segments") == 4
-          and stats.get("sloped_or_vertical_ignored") == 2
-          and stats.get("platforms") == 3, f"{stats}")
+          and stats.get("sloped_segments") == 1
+          and stats.get("vertical_ignored") == 1
+          and stats.get("platforms") == 4, f"{stats}")
 
     edges = data.get("edges") or []
     by_type = {}
@@ -126,12 +128,17 @@ def test_synthetic():
           (stats.get("skipped_ladders") or {}).get("invalid_vertical_order") == 1,
           f"{stats.get('skipped_ladders')}")
     check("所有边落点都在 from 平台 x 区间内",
-          all(parse_topology(data).get(e["from"]).contains_x(e["x"])
-              for e in edges))
-    check("规划层只走 ladder 边（3→1 可达，3→2 不可达）",
-          len(parsed.plan(3, 1)) == 1
-          and parsed.plan(3, 1)[0]["action"] == "ladder"
-          and parsed.plan(3, 2) == [])
+          all(parsed.get(e["from"]).contains_x(e["x"]) for e in edges))
+    jumps = by_type.get("jump") or []
+    check("生成的 jump 边均为可执行边且落点在 from 平台内",
+          all(e["exec"] is True for e in jumps)
+          and all(parsed.get(e["from"]).contains_x(e["x"]) for e in jumps),
+          f"{jumps}")
+    top_pid = next(p["platform_id"] for p in platforms if p["y_band"] == 1003)
+    lower_pid = next(p["platform_id"] for p in platforms if p["y_band"] == 1011)
+    check("规划层只走可执行边（下层→上层走 ladder）",
+          len(parsed.plan(lower_pid, top_pid)) == 1
+          and parsed.plan(lower_pid, top_pid)[0]["action"] == "ladder")
 
     cal = convert_map_data(make_synthetic(), screen_width=1200,
                            calibrated=True)
@@ -139,6 +146,100 @@ def test_synthetic():
           cal["ok"] and "sample" not in (cal["data"] or {})
           and parse_topology(cal["data"]).active
           and not parse_topology(cal["data"]).sample, cal["reason"])
+
+
+def test_slope_and_jump_edges():
+    print("\n【1b】斜段表面插值匹配梯绳 / 跳跃边射程与遮挡过滤")
+    data = make_synthetic()
+    # 斜坡 x0..400 y100->200；梯绳 x=100 顶端真实表面 y=125（不等于平台均值 150）
+    data["footholds"] = {
+        "1": {"id": 1, "x1": 0, "y1": 100, "x2": 400, "y2": 200, "prev": 0, "next": 0},
+        "2": {"id": 2, "x1": 0, "y1": 350, "x2": 400, "y2": 350, "prev": 0, "next": 0},
+    }
+    data["ladderRopes"] = [
+        {"id": 1, "x": 100, "y1": 125, "y2": 350, "isLadder": True},
+    ]
+    res = convert_map_data(data, screen_width=1200, x_scale=1.0, x_offset=0.0,
+                           ladder_y_tol=10.0)
+    edges = (res.get("data") or {}).get("edges") or []
+    check("斜坡平台保留斜段并以表面高度匹配梯绳（tol=10 仍连边）",
+          res["ok"] and any(e["type"] == "ladder" for e in edges),
+          f"ok={res['ok']} reason={res['reason']} edges={edges}")
+
+    # 两个同层平台水平间隙 40px：在最大跳跃射程 62.5px 内，应生成双向 jump
+    jump_map = make_synthetic()
+    jump_map["footholds"] = {
+        "1": {"id": 1, "x1": 0, "y1": 100, "x2": 100, "y2": 100},
+        "2": {"id": 2, "x1": 140, "y1": 100, "x2": 240, "y2": 100},
+    }
+    jump_map["ladderRopes"] = []
+    res_jump = convert_map_data(jump_map, screen_width=1200,
+                                x_scale=1.0, x_offset=0.0)
+    edges = (res_jump.get("data") or {}).get("edges") or []
+    jumps = [e for e in edges if e["type"] == "jump"]
+    parsed = parse_topology(res_jump["data"]) if res_jump["ok"] else None
+    check("水平间隙 40px 的同层平台生成双向 jump 且 exec=True",
+          res_jump["ok"] and len(jumps) == 2
+          and all(e["exec"] is True for e in jumps)
+          and parsed is not None and not parsed.errors, f"{jumps}")
+    check("jump 落点在 from 平台内且规划可通行",
+          parsed is not None
+          and all(parsed.get(e["from"]).contains_x(e["x"]) for e in jumps)
+          and [s["action"] for s in parsed.plan(1, 2)] == ["jump"])
+
+    # 目标高出 ~155px 超过最大上跳高度 77px：不应生成 jump
+    high_map = make_synthetic()
+    high_map["footholds"] = {
+        "1": {"id": 1, "x1": 0, "y1": 300, "x2": 100, "y2": 300},
+        "2": {"id": 2, "x1": 140, "y1": 150, "x2": 240, "y2": 150},
+    }
+    high_map["ladderRopes"] = []
+    res_high = convert_map_data(high_map, screen_width=1200,
+                                x_scale=1.0, x_offset=0.0)
+    high_plats = (res_high.get("data") or {}).get("platforms") or []
+    low_pid = next((p["platform_id"] for p in high_plats if p["y_band"] == 1010), None)
+    high_pid = next((p["platform_id"] for p in high_plats if p["y_band"] == 1005), None)
+    high_jumps = [e for e in (res_high.get("data") or {}).get("edges") or []
+                  if e["type"] == "jump"
+                  and e["from"] == low_pid and e["to"] == high_pid]
+    check("超出最大上跳高度的目标不生成向上 jump",
+          res_high["ok"] and low_pid is not None and high_pid is not None
+          and not high_jumps, f"{high_jumps}")
+
+    # 中间层平台遮挡：源(上) 跳到下层目标时，下降轨迹经过中间平台 → 截断
+    block_map = make_synthetic()
+    block_map["footholds"] = {
+        "1": {"id": 1, "x1": 0, "y1": 100, "x2": 100, "y2": 100},
+        "2": {"id": 2, "x1": 140, "y1": 300, "x2": 240, "y2": 300},
+        "3": {"id": 3, "x1": 120, "y1": 200, "x2": 160, "y2": 200},
+    }
+    block_map["ladderRopes"] = []
+    res_block = convert_map_data(block_map, screen_width=1200,
+                                 x_scale=1.0, x_offset=0.0)
+    block_plats = (res_block.get("data") or {}).get("platforms") or []
+    src_pid = next((p["platform_id"] for p in block_plats if p["y_band"] == 1003), None)
+    dst_pid = next((p["platform_id"] for p in block_plats if p["y_band"] == 1010), None)
+    block_jumps = [e for e in (res_block.get("data") or {}).get("edges") or []
+                   if e["type"] == "jump"
+                   and e["from"] == src_pid and e["to"] == dst_pid]
+    check("下降轨迹被中间平台截获时不生成对应 jump",
+          res_block["ok"] and src_pid is not None and dst_pid is not None
+          and not block_jumps, f"{block_jumps}")
+
+    # 去掉中间遮挡平台后，同样的上→下平台对应当生成 jump
+    clear_map = make_synthetic()
+    clear_map["footholds"] = {
+        "1": {"id": 1, "x1": 0, "y1": 100, "x2": 100, "y2": 100},
+        "2": {"id": 2, "x1": 140, "y1": 300, "x2": 240, "y2": 300},
+    }
+    clear_map["ladderRopes"] = []
+    res_clear = convert_map_data(clear_map, screen_width=1200,
+                                 x_scale=1.0, x_offset=0.0)
+    clear_jumps = [e for e in (res_clear.get("data") or {}).get("edges") or []
+                   if e["type"] == "jump" and e["from"] == 1 and e["to"] == 2]
+    check("无遮挡时上→下平台对生成 jump",
+          res_clear["ok"] and len(clear_jumps) == 1,
+          f"{clear_jumps}")
 
 
 def test_same_band_merge():
@@ -351,6 +452,7 @@ def test_cli():
 
 def main():
     test_synthetic()
+    test_slope_and_jump_edges()
     test_same_band_merge()
     test_edge_clamp_and_reject()
     test_real_maps()

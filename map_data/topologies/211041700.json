@@ -10,158 +10,110 @@
     },
     {
       "platform_id": 2,
-      "y_band": 1009,
-      "x_min": 1010.7,
+      "y_band": 1010,
+      "x_min": 786.4,
       "x_max": 1366.0
     },
     {
       "platform_id": 3,
-      "y_band": 1011,
-      "x_min": 786.4,
-      "x_max": 945.1
-    },
-    {
-      "platform_id": 4,
       "y_band": 1012,
       "x_min": 364.8,
       "x_max": 424.5
     },
     {
-      "platform_id": 5,
-      "y_band": 1013,
-      "x_min": 289.8,
-      "x_max": 551.9
-    },
-    {
-      "platform_id": 6,
+      "platform_id": 4,
       "y_band": 1014,
       "x_min": 131.1,
-      "x_max": 224.3
-    },
-    {
-      "platform_id": 7,
-      "y_band": 1015,
-      "x_min": 683.0,
-      "x_max": 748.5
-    },
-    {
-      "platform_id": 8,
-      "y_band": 1017,
-      "x_min": 814.1,
       "x_max": 907.3
     },
     {
-      "platform_id": 9,
+      "platform_id": 5,
       "y_band": 1021,
       "x_min": 0.0,
       "x_max": 448.5
     },
     {
-      "platform_id": 10,
-      "y_band": 1021,
-      "x_min": 945.1,
+      "platform_id": 6,
+      "y_band": 1022,
+      "x_min": 655.3,
       "x_max": 1366.0
     },
     {
-      "platform_id": 11,
-      "y_band": 1023,
-      "x_min": 814.1,
-      "x_max": 879.6
+      "platform_id": 7,
+      "y_band": 1026,
+      "x_min": 436.2,
+      "x_max": 468.9
     },
     {
-      "platform_id": 12,
-      "y_band": 1024,
-      "x_min": 655.3,
-      "x_max": 748.5
-    },
-    {
-      "platform_id": 13,
+      "platform_id": 8,
       "y_band": 1027,
       "x_min": 327.7,
       "x_max": 448.5
     },
     {
-      "platform_id": 14,
+      "platform_id": 9,
       "y_band": 1027,
       "x_min": 983.0,
       "x_max": 1103.9
     },
     {
-      "platform_id": 15,
-      "y_band": 1031,
-      "x_min": 420.9,
-      "x_max": 683.0
+      "platform_id": 10,
+      "y_band": 1030,
+      "x_min": 635.7,
+      "x_max": 668.4
     },
     {
-      "platform_id": 16,
+      "platform_id": 11,
       "y_band": 1032,
       "x_min": 0.0,
-      "x_max": 355.3
-    },
-    {
-      "platform_id": 17,
-      "y_band": 1032,
-      "x_min": 849.0,
-      "x_max": 933.5
-    },
-    {
-      "platform_id": 18,
-      "y_band": 1032,
-      "x_min": 940.0,
-      "x_max": 951.7
-    },
-    {
-      "platform_id": 19,
-      "y_band": 1032,
-      "x_min": 959.0,
-      "x_max": 1076.9
-    },
-    {
-      "platform_id": 20,
-      "y_band": 1033,
-      "x_min": 814.1,
       "x_max": 1366.0
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1033,
+      "x_min": 841.0,
+      "x_max": 871.6
     }
   ],
   "edges": [
     {
-      "from": 6,
-      "to": 9,
+      "from": 4,
+      "to": 5,
       "type": "climb_down",
       "x": 180.6,
       "exec": false
     },
     {
-      "from": 9,
-      "to": 6,
+      "from": 5,
+      "to": 4,
       "type": "rope",
       "x": 180.6,
       "exec": false
     },
     {
-      "from": 13,
-      "to": 16,
+      "from": 8,
+      "to": 11,
       "type": "climb_down",
       "x": 354.6,
       "exec": false
     },
     {
-      "from": 14,
-      "to": 20,
+      "from": 9,
+      "to": 11,
       "type": "climb_down",
       "x": 1087.8,
       "exec": false
     },
     {
-      "from": 16,
-      "to": 13,
+      "from": 11,
+      "to": 8,
       "type": "rope",
       "x": 354.6,
       "exec": false
     },
     {
-      "from": 20,
-      "to": 14,
+      "from": 11,
+      "to": 9,
       "type": "rope",
       "x": 1087.8,
       "exec": false
@@ -184,20 +136,32 @@
       "layer_offset": 1000,
       "ladder_x_tol": 8.0,
       "ladder_y_tol": 80.0,
-      "merge_gap": 1.0
+      "merge_gap": 1.0,
+      "jump_vx": 125.0,
+      "jump_vy0": -555.0,
+      "jump_gravity": 2000.0,
+      "jump_max_air_sec": 0.5,
+      "jump_max_down": 320.0,
+      "jump_margin": 10.0
     },
     "stats": {
       "footholds_total": 125,
       "horizontal_segments": 82,
-      "world_platforms": 23,
-      "platforms": 20,
+      "sloped_segments": 21,
+      "vertical_ignored": 22,
+      "world_platforms": 12,
+      "platforms": 12,
       "edges": 6,
       "ladder_edges": 0,
       "rope_edges": 6,
+      "jump_edges": 0,
       "ladder_ropes_total": 8,
       "skipped_ladders": {
-        "endpoint_too_far": 4,
-        "no_platform_at_x": 1
+        "endpoint_too_far": 5
+      },
+      "skipped_jumps": {
+        "too_far_down": 2,
+        "too_high": 2
       }
     }
   }
