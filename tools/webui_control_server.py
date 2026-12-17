@@ -1,14 +1,25 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""webui 启停控制后端（只用 Python 标准库）。
+"""webui 控制后端（只用 Python 标准库）。
 
-页面（webui/config_panel.html）原来只是离线原型：启停按钮没有后端可调。
-这里补一个只监听 127.0.0.1 的本地 HTTP 服务，暴露三个固定动作：
+页面（webui/console.html / config_panel.html）原来只是离线原型：启停按钮
+没有后端可调。这里补一个只监听 127.0.0.1 的本地 HTTP 服务：
 
     GET  /api/status   运行状态 + 最近 N 行日志
     POST /api/start    拉起 `python -m src.main`（可选 --dry-run / --no-window / --debug-save）
     POST /api/stop     先发 CTRL_BREAK_EVENT 走 main.py 的 SIGBREAK 抬键链路，
                        超时才强杀，并在日志里写明「强杀，可能未抬键」
+
+第二步·控制台数据面（只加接口，不另起端口、不做 WebSocket/SSE）：
+
+    GET  /api/telemetry         原样返回 logs/telemetry.json；缺失/半截时 503 + 空壳
+    POST /api/command           原子写 logs/ui_command.json，主循环 ≤5Hz 轮询
+    GET  /api/topology?name=    返回 MapTopology.as_dict()（含 executable 标记）
+    GET  /api/nav_state         返回当前地图的 nav_state.json sidecar 快照
+    GET  /api/maps              返回拓扑目录里可用地图（索引键 + 展示名）
+
+页面每 250ms（4Hz）轮询 /api/telemetry；命令结果由主循环写回 telemetry 的
+cmd_ack，页面无需长连接。
 
 为什么不用 Flask/FastAPI：页面只需要三个接口，标准库 http.server 足够，
 不新增第三方依赖（requirements.txt 不需要改），也不会把 Web 框架带进 Windows 打包。
@@ -64,11 +75,24 @@ import traceback
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 WEBUI_DIR = ROOT / "webui"
 DEFAULT_LOG_DIR = ROOT / "logs" / "webui"
+
+# 数据面文件与 src/telemetry.py / src/ui_command.py 共用同一套常量，
+# 避免控制后端和主循环各写一个路径（真机上 cwd 不同会直接读不到）。
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from src import config as cfg                                    # noqa: E402
+from src import telemetry as telemetry_mod                       # noqa: E402
+from src import ui_command as ui_command_mod                     # noqa: E402
+from src.map_topology import nav_state_path                      # noqa: E402
+
+TELEMETRY_PATH = telemetry_mod.TELEMETRY_PATH
+COMMAND_PATH = ui_command_mod.COMMAND_PATH
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 24910
@@ -226,6 +250,163 @@ def read_tail(path, limit=TAIL_LINES, max_bytes=TAIL_MAX_BYTES):
     if size > max_bytes and lines:
         lines = lines[1:]      # 首行大概率被截断，丢掉避免误导
     return lines[-limit:]
+
+
+# ── 第二步·数据面：拓扑 / sidecar / 页面坐标换算 ─────────────────────
+def default_topology_dir():
+    """拓扑目录固定取 cfg.MAP_TOPOLOGY_DIR；相对路径按仓库根目录解析。"""
+    path = Path(str(getattr(cfg, "MAP_TOPOLOGY_DIR", "") or ""))
+    return path if path.is_absolute() else (ROOT / path)
+
+
+def _topology_manager(directory=None):
+    """按请求构造只读索引；目录很小，不缓存免得新增地图后必须重启后端。"""
+    from src.topology_manager import TopologyManager
+    return TopologyManager(directory=str(directory or default_topology_dir()))
+
+
+def topology_space(topology):
+    """画布坐标空间。
+
+    拓扑的 x 是窗口像素（0~1366），y_band 才是层键；页面统一用窗口像素做
+    x 轴（见 方案 §6.6：禁止把 ROI 像素直接当画布 x），y 轴按平台 y_band
+    排序后等距铺开。小地图来源的角色点 x 需要按 ROI 宽度比例缩放到窗口宽度，
+    所以这里同时返回 roi_width / roi_height 与 bands 列表。
+    """
+    ref_w, ref_h = (1366.0, 768.0)
+    try:
+        raw = cfg.MAP_TOPOLOGY_REF_SIZE
+        ref_w, ref_h = float(raw[0]), float(raw[1])
+    except Exception:                                            # noqa: BLE001
+        pass
+    ref_w = ref_w if ref_w > 0 else 1366.0
+    ref_h = ref_h if ref_h > 0 else 768.0
+
+    bands = []
+    for node in getattr(topology, "platforms", ()) or ():
+        try:
+            bands.append(int(node.y_band))
+        except Exception:                                        # noqa: BLE001
+            continue
+    bands = sorted(set(bands))
+    mode = str(getattr(cfg, "PLATFORM_LAYER_SOURCE", "auto") or "auto").lower()
+    offset = int(getattr(cfg, "MINIMAP_LAYER_KEY_OFFSET", 1000))
+    if mode not in ("screen", "minimap"):
+        mode = "minimap" if any(b >= offset for b in bands) else "screen"
+
+    try:
+        roi = tuple(float(v) for v in (cfg.MINIMAP_ROI or ()))
+        roi_w = max(1.0, roi[2] * ref_w) if len(roi) >= 4 else ref_w
+        roi_h = max(1.0, roi[3] * ref_h) if len(roi) >= 4 else ref_h
+    except Exception:                                            # noqa: BLE001
+        roi_w, roi_h = ref_w, ref_h
+
+    return {
+        "mode": mode,
+        # x 轴始终是窗口像素；小地图角色点由页面按 roi_width 比例换算。
+        "width": ref_w,
+        "height": ref_h,
+        "roi_width": roi_w,
+        "roi_height": roi_h,
+        "bands": bands,
+        "band_px": max(0.01, float(getattr(
+            cfg, "MINIMAP_LAYER_BAND_PX", 3.0) if mode == "minimap"
+            else getattr(cfg, "PLATFORM_BAND_PX", 90.0))),
+        "y_offset": offset if mode == "minimap" else 0,
+    }
+
+
+def _rel(path):
+    """仓库内路径转相对路径；失败就原样返回。"""
+    if path is None:
+        return None
+    try:
+        return str(Path(path).resolve().relative_to(ROOT))
+    except (OSError, ValueError):
+        return str(path)
+
+
+def usable_maps(directory=None):
+    """拓扑目录里真正能用于挂机的地图：索引键 + JSON 里的展示名。
+
+    「可用」与 TopologyManager.load() 同一口径：没有 platforms（别的项目的
+    JSON）、sample=true（坐标是编的示例）都不算；但这里只读文件、不改动
+    管理器的 current/errors，免得刷新一下下拉框就把正在跑的地图状态搅乱。
+    展示名取 map_name，缺失时退回索引键，页面显示的是玩家认得的名字。
+    """
+    manager = _topology_manager(directory)
+    maps, errors = [], []
+    for name in manager.names:
+        path = manager.index.get(name) or ""
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            errors.append(f"{name}: 读取失败（{exc}）")
+            continue
+        if not isinstance(data, dict) or not data.get("platforms"):
+            errors.append(f"{name}: 没有 platforms 字段")
+            continue
+        if data.get("sample"):
+            errors.append(f"{name}: 示例拓扑（sample=true），不可挂机")
+            continue
+        label = str(data.get("map_name") or "").strip() or name
+        maps.append({"name": name, "label": label, "path": _rel(path)})
+    return {"ok": True, "dir": _rel(manager.directory),
+            "count": len(maps), "maps": maps, "errors": errors}
+
+
+def telemetry_map_name(path=TELEMETRY_PATH):
+    """从最近一帧遥测里取地图名；文件缺失/半截时返回空串。"""
+    _raw, data, _error = telemetry_mod.read_telemetry(path)
+    if not isinstance(data, dict):
+        return ""
+    return str((data.get("map") or {}).get("name") or "")
+
+
+def nav_state_snapshot(directory=None, name=None, telemetry_path=TELEMETRY_PATH):
+    """读当前地图的 nav_state.json：只读、容错，缺失也返回 ok 的空快照。"""
+    manager = _topology_manager(directory)
+    key = str(name or telemetry_map_name(telemetry_path) or "").strip()
+    if not key:
+        key = (manager.names or [""])[0]
+    if not key:
+        return {"ok": True, "map": "", "path": None, "disabled": [],
+                "errors": ["拓扑目录为空"]}
+    topo_file = manager.index.get(key)
+    if topo_file is None:
+        raise ActionError(f"拓扑目录里没有 {key!r}", "not_found", 404)
+    path = nav_state_path(topo_file, getattr(cfg, "NAV_STATE_FILENAME", None))
+    disabled, errors = [], []
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            raw = json.load(fh)
+    except FileNotFoundError:
+        raw = {}
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raw = {}
+        errors.append(f"读取 sidecar 失败：{exc}")
+    if not isinstance(raw, dict):
+        errors.append("sidecar 不是 JSON 对象，已忽略")
+        raw = {}
+    maps = raw.get("maps")
+    block = maps.get(key) if isinstance(maps, dict) else raw
+    entries = (block or {}).get("disabled_edges") if isinstance(
+        block, dict) else None
+    for item in entries or ():
+        try:
+            if isinstance(item, dict):
+                disabled.append({"action": str(item["action"]).lower(),
+                                 "from": int(item["from"]),
+                                 "to": int(item["to"])})
+            else:
+                disabled.append({"action": str(item[0]).lower(),
+                                 "from": int(item[1]), "to": int(item[2])})
+        except Exception:                                        # noqa: BLE001
+            errors.append(f"禁用边条目格式不对：{item!r}")
+    return {"ok": True, "map": key, "path": _rel(path),
+            "disabled": disabled, "errors": errors,
+            "raw": raw if isinstance(raw, dict) else {}}
 
 
 def _default_spawn(argv, log_path):
@@ -664,8 +845,14 @@ class ControlServer(ThreadingHTTPServer):
     # POSIX：必须开，否则重启时旧连接处于 TIME_WAIT 会误报「端口占用」。
     allow_reuse_address = os.name != "nt"
 
-    def __init__(self, address, supervisor):
+    def __init__(self, address, supervisor, telemetry_path=None,
+                 command_path=None, topology_dir=None):
         self.supervisor = supervisor
+        # 自检可注入临时路径/目录；生产默认与主循环共用同一套常量。
+        self.telemetry_path = Path(telemetry_path or TELEMETRY_PATH)
+        self.command_path = Path(command_path or COMMAND_PATH)
+        self.topology_dir = (Path(topology_dir) if topology_dir is not None
+                             else None)
         super().__init__(address, ControlHandler)
 
 
@@ -681,10 +868,31 @@ class ControlHandler(BaseHTTPRequestHandler):
             if path == "/api/status":
                 self._send_json(200, self.server.supervisor.status())
                 return
+            if path == "/api/telemetry":
+                self._serve_telemetry()
+                return
+            if path == "/api/topology":
+                self._serve_topology()
+                return
+            if path == "/api/maps":
+                # 手动切图下拉：只回可用地图，展示名用 JSON 里的 map_name。
+                self._send_json(200, usable_maps(self.server.topology_dir))
+                return
+            if path == "/api/nav_state":
+                name = (parse_qs(urlparse(self.path).query).get("name")
+                        or [""])[0]
+                self._send_json(200, nav_state_snapshot(
+                    self.server.topology_dir, name=name,
+                    telemetry_path=self.server.telemetry_path))
+                return
             if path == "/favicon.ico":
                 self._send_bytes(204, b"", "image/x-icon")
                 return
-            if path == "/":
+            if path in ("/", "/console", "/console/"):
+                # 第二步起控制台是主视图；配置面板仍保留在 /config。
+                self._serve_static("/console.html")
+                return
+            if path in ("/config", "/config/"):
                 self._serve_static("/config_panel.html")
                 return
             self._serve_static(path)
@@ -697,23 +905,85 @@ class ControlHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         try:
-            if path not in ("/api/start", "/api/stop"):
-                raise ActionError("未知接口：只提供 /api/start 与 /api/stop",
-                                  "not_found", 404)
+            if path not in ("/api/start", "/api/stop", "/api/command"):
+                raise ActionError(
+                    "未知接口：只提供 /api/start、/api/stop 与 /api/command",
+                    "not_found", 404)
             if not self._origin_allowed():
                 raise ActionError("拒绝跨站请求（Origin 不是本机控制页）",
                                   "forbidden_origin", 403)
             payload = self._read_json_body()
             if path == "/api/start":
                 result = self.server.supervisor.start(payload)
-            else:
+            elif path == "/api/stop":
                 result = self.server.supervisor.stop()
+            else:
+                result = self._write_command(payload)
             self._send_json(200, result)
         except ActionError as exc:
             self._send_json(exc.http_status,
                             {"ok": False, "error": exc.code, "message": exc.message})
         except Exception as exc:                                  # noqa: BLE001
             self._server_error(exc)
+
+    # ── 第二步·数据面 ───────────────────────────────────────────────
+    def _serve_telemetry(self):
+        """正常时原样发文件字节（不重新序列化）；缺失/半截回 503 + 空壳。"""
+        raw, data, error = telemetry_mod.read_telemetry(
+            self.server.telemetry_path)
+        if data is None:
+            shell = telemetry_mod.empty_payload()
+            shell["ok"] = False
+            shell["error"] = error or "unavailable"
+            shell["log_path"] = _rel(self.server.telemetry_path)
+            self._send_json(503, shell)
+            return
+        self._send_bytes(200, raw, "application/json; charset=utf-8")
+
+    def _serve_topology(self):
+        query = parse_qs(urlparse(self.path).query)
+        name = str((query.get("name") or [""])[0] or "").strip()
+        if not name:
+            raise ActionError("缺少查询参数 name", "bad_request", 400)
+        manager = _topology_manager(self.server.topology_dir)
+        # 只认索引里的名字：不允许通过 ?name=../../etc/passwd 读任意文件。
+        if name not in manager.index:
+            raise ActionError(f"拓扑目录里没有 {name!r}", "not_found", 404)
+        topo = manager.load(name)
+        if topo is None:
+            detail = "；".join(list(manager.errors)[-3:]) or "加载失败"
+            raise ActionError(f"{name}: {detail}", "load_failed", 404)
+        self._send_json(200, {
+            "ok": True,
+            "name": name,
+            "active": bool(getattr(topo, "active", False)),
+            "errors": list(getattr(topo, "errors", ()) or ()),
+            "space": topology_space(topo),
+            "topology": topo.as_dict(),
+        })
+
+    def _write_command(self, payload):
+        if not isinstance(payload, dict):
+            raise ActionError("命令必须是 JSON 对象", "bad_request", 400)
+        try:
+            command = ui_command_mod.write_command(
+                self.server.command_path, payload)
+        except ValueError as exc:
+            raise ActionError(str(exc), "bad_command", 400)
+        except OSError as exc:
+            raise ActionError(f"写命令文件失败：{exc}", "write_failed", 500)
+        running = bool(self.server.supervisor.status().get("running"))
+        return {
+            "ok": True,
+            "seq": command["seq"],
+            "cmd": command["cmd"],
+            "path": _rel(self.server.command_path),
+            "running": running,
+            "message": ("命令已排队，主循环 ≤5Hz 轮询后写回 cmd_ack"
+                        if running else
+                        "脚本未在运行：命令文件已写入，但 %ss 内无主循环消费会作废"
+                        % f"{ui_command_mod.COMMAND_MAX_AGE_SEC:g}"),
+        }
 
     # ── 请求处理 ────────────────────────────────────────────────────
     def _read_json_body(self):

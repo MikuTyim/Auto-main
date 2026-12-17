@@ -108,6 +108,9 @@ from .run_logging import (
 )
 from .topology_manager import MapRecognition, MapSwitchWatcher, TopologyManager
 from .topology_recorder import TopologyRecorder
+from .telemetry import TelemetryWriter, build_payload
+from .ui_command import (COMMAND_POLL_PERIOD_SEC, CommandPoller,
+                         CommandRouter, apply_route)
 from .ui_detector import UIDetector, UIVisualizer
 from .utils import is_on_same_platform
 from .window_manager import (
@@ -280,7 +283,7 @@ class AutoMapleStory:
     """自动冒险岛主类。"""
 
     def __init__(self, dry_run=False, record_path="", diagnose=False,
-                 skip_preflight=False):
+                 skip_preflight=False, enable_telemetry=True):
         self.window_hwnd = None
         self.detector = None
         self.diag_mode = bool(diagnose)
@@ -366,9 +369,14 @@ class AutoMapleStory:
 
         # 第四阶段：小地图主角标记 → 平台层基准；标定/调试状态
         self.layer = LayerResolver()
-        # 姿态估计：把 5 帧中位数点换成“每帧预测”的 x/y；关闭时桥直接透传中位数
-        self.pose = PoseBridge(topology=self.fsm.topology,
-                               clock=time.perf_counter)
+        # 姿态估计：把 5 帧中位数点换成“每帧预测”的 x/y；关闭时桥直接透传中位数。
+        # topology 必须走 _TopologyPoseView：裸 MapTopology 没有 ladders()，
+        # POSE_SNAP_ENABLED 打开时梯子吸附会静默失效。视图每次调用都重新向
+        # FSM 取当前拓扑，换图后不用再手工替换 estimator.topology。
+        self.pose = PoseBridge(
+            topology=_TopologyPoseView(
+                lambda: getattr(self.fsm, "topology", None)),
+            clock=time.perf_counter)
         self.layer_band = None
         self.layer_band_source = "screen"
         self.minimap_state = {}
@@ -414,6 +422,24 @@ class AutoMapleStory:
         # 强制小地图分层但不可信（minimap_required）时的告警限频与抬键标记
         self._last_minimap_gap_warn = 0.0
         self._minimap_gap_released = False
+        # 第二步·控制台数据面：4Hz 遥测 + ≤5Hz 命令轮询。
+        # --no-telemetry 时两个对象都不创建，主循环与输出行为保持不变。
+        self._minimap_cost_ms = 0.0
+        self._ui_paused = False
+        self.ui_route = {"enabled": False, "waypoints": [], "index": 0}
+        self.last_cmd_ack = {"seq": None, "ok": None, "error": None}
+        self._last_cmd_poll = None   # 命令轮询节流：≤5Hz，不跟着帧率空转
+        self.telemetry = TelemetryWriter() if enable_telemetry else None
+        # 命令轮询与遥测解耦：--no-telemetry 只关写盘，暂停/急停仍应可用。
+        self.command_poller = CommandPoller()
+        self.command_router = CommandRouter(
+            fsm=self.fsm,
+            pause=self._ui_pause,
+            resume=self._ui_resume,
+            stop=self._emergency_release,
+            switch_map=self._ui_switch_map,
+            set_route=self._ui_set_route,
+            logger=logger)
 
         # 第八阶段：掉线守护 + 低血兜底（默认关闭；关闭时主循环整块跳过）
         self.login_guard = LoginGuard()
@@ -716,6 +742,107 @@ class AutoMapleStory:
         logger.warning("收到信号 %s，安全抬键后退出", signum)
         self._emergency_release()
         raise SystemExit(1)
+
+    # ── 第二步·webui 命令与遥测 ─────────────────────────────────────
+    def _ui_pause(self, _args):
+        """UI 暂停：抬键 + 冻结 FSM；与异常暂停同样走现有按键链路。"""
+        wall = time.time()
+        self._ui_paused = True
+        self.fsm.suspend(wall, "webui 暂停")
+        ok = self.controller.release_all()
+        if ok:
+            logger.warning("⏸ webui 暂停：已抬键，等待页面「恢复运行」")
+            return True, None
+        logger.error("❌ webui 暂停：抬键失败，请手动确认方向键")
+        return False, "抬键失败，请手动确认角色没有继续移动/按着下键"
+
+    def _ui_resume(self, _args):
+        """UI 恢复：清暂停标记，按接管结束路径复位瞬态后重新巡逻。"""
+        self._ui_paused = False
+        self.fsm.exit_override(time.time())
+        logger.info("▶ webui 恢复运行")
+        return True, None
+
+    def _ui_switch_map(self, args):
+        """UI 切图：只切已索引的拓扑名，走与 F5/F6 相同的热切入口。"""
+        name = str((args or {}).get("name") or "").strip()
+        topo = self.topology_manager.load(name)
+        if topo is None:
+            detail = "；".join(list(self.topology_manager.errors)[-3:])
+            return False, detail or f"拓扑目录里没有 {name!r}"
+        self._apply_topology(topo, f"webui 切换地图 {name}", source="webui")
+        return True, None
+
+    def _ui_set_route(self, args):
+        """路线命令：交给 ui_command.apply_route 分发（set_route 缺失时回退 apply_command）。
+
+        合入后的 CombatFSM 只有 apply_command 入口；旧实现找不到 setter 就只把
+        航点记在内存，回执成功但没落盘 sidecar。这里把 FSM 的 ok/error 带回 ack。
+        """
+        waypoints = list((args or {}).get("waypoints") or ())
+        index = int((args or {}).get("index", 0) or 0)
+        enabled = bool((args or {}).get("enabled", True))
+        self.ui_route = {"enabled": enabled, "waypoints": waypoints,
+                         "index": index}
+        ok, error = apply_route(self.fsm, waypoints, index=index,
+                                enabled=enabled)
+        if ok is None:
+            return True, None    # 两个入口都没有：只保留主循环状态
+        return ok, error
+
+    def _poll_ui_command(self, wall):
+        """主循环 ≤5Hz 轮询命令文件；任何异常都只记日志，不打断抓帧。"""
+        if self.command_poller is None or self.command_router is None:
+            return
+        # ≤5Hz：主循环帧率通常在 30-60Hz，不节流会每帧读一次命令文件。
+        if (self._last_cmd_poll is not None
+                and wall - self._last_cmd_poll < COMMAND_POLL_PERIOD_SEC):
+            return
+        self._last_cmd_poll = wall
+        try:
+            command = self.command_poller.poll(wall)
+            if command is None:
+                return
+            ack = self.command_router.apply(command, wall)
+            self.last_cmd_ack = {"seq": ack.get("seq"), "ok": ack.get("ok"),
+                                 "error": ack.get("error")}
+            # 命令回执立即落盘一次，页面下一次 4Hz 轮询就能看到，不必等
+            # 常规节流窗口（250ms）过去。
+            self._publish_telemetry(wall, force=True)
+            if ack.get("ok"):
+                logger.info("🕹️ webui 命令 %s seq=%s 已执行",
+                            command["cmd"], command["seq"])
+            else:
+                logger.warning("🕹️ webui 命令 %s seq=%s 失败: %s",
+                               command["cmd"], command["seq"],
+                               ack.get("error"))
+        except Exception as e:                                   # noqa: BLE001
+            logger.warning("webui 命令轮询异常（本轮跳过）: %s", e)
+
+    def _publish_telemetry(self, wall, force=False):
+        """组装并写一帧遥测；4Hz 节流在 TelemetryWriter 内，这里只取值。"""
+        if self.telemetry is None:
+            return
+        try:
+            payload = build_payload(
+                running=self.running,
+                fsm=self.fsm,
+                topology=getattr(self.fsm, "topology", None),
+                minimap=self.minimap_state,
+                minimap_cost_ms=self._minimap_cost_ms,
+                player=self.player_detection,
+                layer_band=self.layer_band,
+                layer_source=self.layer_band_source,
+                map_name=self.topology_manager.current,
+                route=self.ui_route,
+                paused=(self._ui_paused or self.anomaly.paused
+                        or bool(self.crowd_guard.pause_requested)
+                        or self._crowd_escalated),
+                cmd_ack=self.last_cmd_ack,
+                ts=wall)
+            self.telemetry.write(payload, force=force)
+        except Exception as e:                                   # noqa: BLE001
+            logger.debug("遥测组装失败（本轮跳过）: %s", e)
 
     # ── 启动自检 / 事件埋点 ─────────────────────────────────────────
     def _log_preflight(self, report, phase):
@@ -1210,8 +1337,9 @@ class AutoMapleStory:
             wall, topology, resolver=getattr(self, "layer", None))
         pose = getattr(self, "pose", None)
         if pose is not None:
-            # 新图坐标系/拓扑都可能变：吸附用最新拓扑，滤波器清速度重新收敛
-            pose.estimator.topology = self.fsm.topology
+            # estimator.topology 是 _TopologyPoseView（provider 形式），换图后
+            # 它自己就会取到新拓扑；这里只清速度重新收敛，不再裸赋值 MapTopology
+            # （裸对象没有 ladders()，会把梯子吸附悄悄关掉）。
             pose.reset("map_change")
         # self.pose_est（取层用）由 fsm.reset_after_map_change 统一 reset，
         # 它的拓扑视图也跟着 fsm.topology 走，这里不再重复复位。
@@ -1728,6 +1856,8 @@ class AutoMapleStory:
 
         self.running = True
         logger.info("🔄 进入主循环...")
+        # 先写一帧 standby，页面在模型预热/等第一帧时也能看到“已启动”。
+        self._publish_telemetry(time.time(), force=True)
         if self.recorder is not None:
             self._start_record_inputs()
         try:
@@ -1738,6 +1868,19 @@ class AutoMapleStory:
                 try:
                     # 0) 外部高优接管：进入即抬键冻结，期间不发任何挂机按键
                     wall = time.time()
+                    # 命令轮询与遥测都在帧首：暂停/急停最多延迟一个轮询周期，
+                    # 页面也能在 override/截图失败分支 continue 时继续刷新。
+                    self._poll_ui_command(wall)
+                    if not self.running:
+                        # 急停已经抬键并置 running=False：本帧不能再抓图/发键。
+                        break
+                    self._publish_telemetry(wall)
+                    if self._ui_paused:
+                        # 暂停期间不抓图、不推理、不补药、不发键；只保留命令轮询，
+                        # 这样 resume 一到就能立刻恢复，又不会在暂停中误按任何键。
+                        self.fsm.suspend(wall, "webui 暂停")
+                        time.sleep(0.05)
+                        continue
                     ov = self.override.update(wall)
                     if ov["just_entered"]:
                         if self.channel_action.active:
@@ -1880,7 +2023,11 @@ class AutoMapleStory:
                                                  capture_ts=now)
 
                     # 2) 小地图黄点 → 当前层 key（优先 my，失效自动回退屏幕带号）
+                    # 计时段只包住检测本身，耗时写进遥测；tracker 自己不记耗时。
+                    mm_t0 = time.perf_counter()
                     self.minimap_state = self.layer.update(img, wall)
+                    self._minimap_cost_ms = max(
+                        0.0, (time.perf_counter() - mm_t0) * 1000.0)
                     # 喂给取层估计器的必须是“本帧真实检出”的快照：PoseBridge
                     # 会把 point/valid 换成滤波后的预测值，coast 期间 valid 仍为
                     # True，直接拿它当观测会把预测再喂一遍，越滤越自信。
@@ -1960,6 +2107,10 @@ class AutoMapleStory:
                     elif self.player_lost.state == "lost":
                         # 玩家丢失是一等状态：优先于异常/路人保护，恢复后自动回到 combat
                         action = self._player_lost_step(wall)
+                    elif self._ui_paused:
+                        # webui 暂停是持续状态：每帧重新 suspend，防止下一帧
+                        # 又被 FSM 的巡逻分支接管（只在收到 resume 后解除）。
+                        action = self.fsm.suspend(wall, "webui 暂停")
                     elif (self.anomaly.paused or self.crowd_guard.pause_requested
                             or self._crowd_escalated):
                         action = self._pause_step(
@@ -2095,6 +2246,9 @@ class AutoMapleStory:
             logger.info("收到 Ctrl+C")
         finally:
             released = self.controller.release_all()
+            # 退出最后一帧固定写 estop：页面不会一直停在“运行中”。
+            self.running = False
+            self._publish_telemetry(time.time(), force=True)
             self._stop_record_inputs()
             if self.recorder is not None and cfg.RECORD_SAVE_ON_EXIT \
                     and not self._record_exported:
@@ -2143,7 +2297,16 @@ def main(argv=None):
 
 
 def _main(argv=None):
-    args = build_arg_parser().parse_args(argv)
+    parser = build_arg_parser()
+    # 第二步的数据面开关：路径/频率固定，不新增配置键，只能命令行关闭。
+    parser.add_argument("--no-telemetry", action="store_true",
+                        help="关闭 logs/telemetry.json 遥测写入（webui 将回 503）")
+    parser.add_argument("--trace-nav", default="", metavar="PATH",
+                        help="启用导航轨迹录制（等价 NAV_TRACE_PATH=<PATH>）")
+    args = parser.parse_args(argv)
+    if args.trace_nav:
+        # nav_trace 首次调用时才读环境变量，这里设置即可，不需要改它的接口。
+        os.environ["NAV_TRACE_PATH"] = os.path.abspath(args.trace_nav)
     if args.debug_save is not None:
         cfg.DEBUG_SAVE_INTERVAL_SEC = max(0.0, float(args.debug_save))
     custom_path = args.custom_config or cfg.CUSTOM_CONFIG_PATH
@@ -2200,7 +2363,8 @@ def _main(argv=None):
     app = AutoMapleStory(dry_run=args.dry_run,
                          record_path=args.record_topology,
                          diagnose=args.diagnose,
-                         skip_preflight=bool(args.skip_preflight))
+                         skip_preflight=bool(args.skip_preflight),
+                         enable_telemetry=not bool(args.no_telemetry))
     if args.no_window:
         app.show_window = False
     return 0 if app.run() else 3

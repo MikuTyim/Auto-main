@@ -3124,7 +3124,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:610"
+        "combat_fsm.py:1076"
       ],
       "refCount": 1,
       "line": 84
@@ -3250,7 +3250,7 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:119"
+        "combat_fsm.py:125"
       ],
       "refCount": 1,
       "line": 88
@@ -3285,7 +3285,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1599"
+        "combat_fsm.py:2075"
       ],
       "refCount": 1,
       "line": 94
@@ -3320,7 +3320,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1602"
+        "combat_fsm.py:2078"
       ],
       "refCount": 1,
       "line": 95
@@ -3355,7 +3355,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1490"
+        "combat_fsm.py:1966"
       ],
       "refCount": 1,
       "line": 98
@@ -3390,8 +3390,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1481",
-        "combat_fsm.py:1498"
+        "combat_fsm.py:1957",
+        "combat_fsm.py:1974"
       ],
       "refCount": 2,
       "line": 99
@@ -3426,12 +3426,12 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1041",
-        "combat_fsm.py:1497",
-        "diagnose.py:75",
-        "diagnose.py:174"
+        "combat_fsm.py:971",
+        "combat_fsm.py:1508",
+        "combat_fsm.py:1973",
+        "diagnose.py:75"
       ],
-      "refCount": 5,
+      "refCount": 6,
       "line": 100
     },
     {
@@ -3464,7 +3464,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1493"
+        "combat_fsm.py:1969"
       ],
       "refCount": 1,
       "line": 101
@@ -3537,7 +3537,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1064",
+        "combat_fsm.py:1531",
         "controller.py:559",
         "step_executor.py:134"
       ],
@@ -3715,8 +3715,8 @@
         "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:403",
-        "combat_fsm.py:661",
+        "combat_fsm.py:439",
+        "combat_fsm.py:1127",
         "controller.py:27"
       ],
       "refCount": 3,
@@ -3822,8 +3822,8 @@
         "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:594",
-        "combat_fsm.py:624",
+        "combat_fsm.py:1060",
+        "combat_fsm.py:1090",
         "utils.py:15"
       ],
       "refCount": 3,
@@ -3859,8 +3859,8 @@
         "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:596",
-        "combat_fsm.py:625",
+        "combat_fsm.py:1062",
+        "combat_fsm.py:1091",
         "utils.py:15"
       ],
       "refCount": 3,
@@ -3934,8 +3934,8 @@
         "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:575",
-        "combat_fsm.py:626",
+        "combat_fsm.py:1041",
+        "combat_fsm.py:1092",
         "utils.py:15"
       ],
       "refCount": 3,
@@ -4006,7 +4006,7 @@
         "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1075",
+        "combat_fsm.py:1542",
         "controller.py:27",
         "step_executor.py:148"
       ],
@@ -4329,8 +4329,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:834",
-        "combat_fsm.py:1419"
+        "combat_fsm.py:1300",
+        "combat_fsm.py:1889"
       ],
       "refCount": 2,
       "line": 139
@@ -4368,8 +4368,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1435",
-        "combat_fsm.py:1506"
+        "combat_fsm.py:1911",
+        "combat_fsm.py:1982"
       ],
       "refCount": 2,
       "line": 140
@@ -4404,8 +4404,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1346",
-        "combat_fsm.py:1444"
+        "combat_fsm.py:1816",
+        "combat_fsm.py:1920"
       ],
       "refCount": 2,
       "line": 141
@@ -4440,7 +4440,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:655"
+        "combat_fsm.py:1121"
       ],
       "refCount": 1,
       "line": 145
@@ -4475,7 +4475,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:673"
+        "combat_fsm.py:1139"
       ],
       "refCount": 1,
       "line": 146
@@ -4510,7 +4510,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:669"
+        "combat_fsm.py:1135"
       ],
       "refCount": 1,
       "line": 147
@@ -4545,7 +4545,7 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:78"
+        "combat_fsm.py:84"
       ],
       "refCount": 1,
       "line": 148
@@ -4580,9 +4580,9 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:79",
-        "combat_fsm.py:652",
-        "combat_fsm.py:694"
+        "combat_fsm.py:85",
+        "combat_fsm.py:1118",
+        "combat_fsm.py:1160"
       ],
       "refCount": 3,
       "line": 149
@@ -4652,7 +4652,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1929",
+        "main.py:2076",
         "monitor.py:136"
       ],
       "refCount": 2,
@@ -5095,7 +5095,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:931",
+        "main.py:1058",
         "monitor.py:365"
       ],
       "refCount": 2,
@@ -5321,7 +5321,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:969"
+        "main.py:1096"
       ],
       "refCount": 1,
       "line": 179
@@ -6173,7 +6173,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:796"
+        "combat_fsm.py:1262"
       ],
       "refCount": 1,
       "line": 219
@@ -6208,9 +6208,9 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:799",
-        "main.py:896",
-        "main.py:1069"
+        "combat_fsm.py:1265",
+        "main.py:1023",
+        "main.py:1196"
       ],
       "refCount": 3,
       "line": 220
@@ -6245,7 +6245,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:819"
+        "combat_fsm.py:1285"
       ],
       "refCount": 1,
       "line": 221
@@ -6353,8 +6353,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:872",
-        "map_topology.py:697",
+        "combat_fsm.py:1338",
+        "map_topology.py:804",
         "monster_state.py:45",
         "pose_estimator.py:723"
       ],
@@ -6391,7 +6391,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:824"
+        "combat_fsm.py:1290"
       ],
       "refCount": 1,
       "line": 225
@@ -6429,7 +6429,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:826"
+        "combat_fsm.py:1292"
       ],
       "refCount": 1,
       "line": 226
@@ -6467,10 +6467,11 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:827",
-        "combat_fsm.py:891"
+        "combat_fsm.py:1005",
+        "combat_fsm.py:1293",
+        "combat_fsm.py:1358"
       ],
-      "refCount": 2,
+      "refCount": 3,
       "line": 227
     },
     {
@@ -6506,7 +6507,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:725"
+        "combat_fsm.py:1191"
       ],
       "refCount": 1,
       "line": 228
@@ -6544,8 +6545,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:721",
-        "combat_fsm.py:733"
+        "combat_fsm.py:1187",
+        "combat_fsm.py:1199"
       ],
       "refCount": 2,
       "line": 229
@@ -6583,8 +6584,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1051",
-        "combat_fsm.py:1500",
+        "combat_fsm.py:1518",
+        "combat_fsm.py:1976",
         "step_executor.py:119"
       ],
       "refCount": 3,
@@ -6620,7 +6621,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:495",
+        "main.py:521",
         "minimap_tracker.py:361",
         "minimap_tracker.py:512"
       ],
@@ -6666,8 +6667,8 @@
       },
       "refs": [
         "calib_image.py:156",
-        "main.py:496",
-        "map_topology.py:703",
+        "main.py:522",
+        "map_topology.py:810",
         "minimap_tracker.py:93"
       ],
       "refCount": 5,
@@ -6712,7 +6713,7 @@
       },
       "refs": [
         "calib_image.py:156",
-        "main.py:496",
+        "main.py:522",
         "minimap_tracker.py:94"
       ],
       "refCount": 3,
@@ -7236,8 +7237,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:171",
-        "map_topology.py:705",
+        "main.py:174",
+        "map_topology.py:812",
         "minimap_tracker.py:562",
         "pose_estimator.py:598"
       ],
@@ -7277,8 +7278,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:169",
-        "map_topology.py:702",
+        "main.py:172",
+        "map_topology.py:809",
         "minimap_tracker.py:564",
         "pose_estimator.py:599"
       ],
@@ -7498,10 +7499,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1291",
-        "main.py:494",
-        "main.py:1255",
-        "map_topology.py:710"
+        "combat_fsm.py:1761",
+        "main.py:520",
+        "main.py:1383",
+        "map_topology.py:817"
       ],
       "refCount": 6,
       "line": 288
@@ -7539,9 +7540,9 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:752",
-        "combat_fsm.py:781",
-        "main.py:229"
+        "combat_fsm.py:1218",
+        "combat_fsm.py:1247",
+        "main.py:232"
       ],
       "refCount": 3,
       "line": 293
@@ -7579,8 +7580,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:782",
-        "main.py:243",
+        "combat_fsm.py:1248",
+        "main.py:246",
         "pose_bridge.py:77"
       ],
       "refCount": 3,
@@ -7619,8 +7620,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:786",
-        "main.py:244"
+        "combat_fsm.py:1252",
+        "main.py:247"
       ],
       "refCount": 2,
       "line": 295
@@ -7658,8 +7659,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:783",
-        "main.py:246"
+        "combat_fsm.py:1249",
+        "main.py:249"
       ],
       "refCount": 2,
       "line": 296
@@ -7977,9 +7978,9 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:378",
-        "combat_fsm.py:703",
-        "main.py:900"
+        "combat_fsm.py:414",
+        "combat_fsm.py:1169",
+        "main.py:1027"
       ],
       "refCount": 3,
       "line": 314
@@ -8017,7 +8018,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:709"
+        "combat_fsm.py:1175"
       ],
       "refCount": 1,
       "line": 315
@@ -8055,8 +8056,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:369",
-        "main.py:901"
+        "combat_fsm.py:405",
+        "main.py:1028"
       ],
       "refCount": 2,
       "line": 316
@@ -8091,7 +8092,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1547"
+        "combat_fsm.py:2023"
       ],
       "refCount": 1,
       "line": 320
@@ -8129,7 +8130,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "map_topology.py:849"
+        "map_topology.py:961"
       ],
       "refCount": 1,
       "line": 325
@@ -8167,7 +8168,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "map_topology.py:852"
+        "map_topology.py:964"
       ],
       "refCount": 1,
       "line": 326
@@ -8202,7 +8203,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1249"
+        "combat_fsm.py:1719"
       ],
       "refCount": 1,
       "line": 327
@@ -8240,7 +8241,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1263",
+        "combat_fsm.py:1733",
         "dash.py:93"
       ],
       "refCount": 2,
@@ -8279,7 +8280,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1265"
+        "combat_fsm.py:1735"
       ],
       "refCount": 1,
       "line": 329
@@ -8317,7 +8318,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1083",
+        "combat_fsm.py:1550",
         "step_executor.py:178",
         "step_executor.py:214"
       ],
@@ -8357,8 +8358,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:996",
-        "combat_fsm.py:1105"
+        "combat_fsm.py:1463",
+        "combat_fsm.py:1572"
       ],
       "refCount": 2,
       "line": 331
@@ -8396,7 +8397,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "map_topology.py:448"
+        "map_topology.py:552"
       ],
       "refCount": 1,
       "line": 335
@@ -8434,7 +8435,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "map_topology.py:453"
+        "map_topology.py:557"
       ],
       "refCount": 1,
       "line": 336
@@ -8472,9 +8473,9 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "map_topology.py:537",
-        "map_topology.py:555",
-        "map_topology.py:570"
+        "map_topology.py:641",
+        "map_topology.py:659",
+        "map_topology.py:674"
       ],
       "refCount": 3,
       "line": 338
@@ -8509,7 +8510,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "map_topology.py:130",
+        "map_topology.py:133",
         "topology_manager.py:447"
       ],
       "refCount": 2,
@@ -8545,7 +8546,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "map_topology.py:593"
+        "map_topology.py:697"
       ],
       "refCount": 1,
       "line": 340
@@ -8583,8 +8584,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1023",
-        "combat_fsm.py:1119"
+        "combat_fsm.py:1490",
+        "combat_fsm.py:1586"
       ],
       "refCount": 2,
       "line": 344
@@ -8695,7 +8696,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "map_topology.py:690"
+        "map_topology.py:797"
       ],
       "refCount": 1,
       "line": 353
@@ -8959,7 +8960,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1378"
+        "combat_fsm.py:1848"
       ],
       "refCount": 1,
       "line": 362
@@ -8997,8 +8998,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1363",
-        "combat_fsm.py:1369"
+        "combat_fsm.py:1833",
+        "combat_fsm.py:1839"
       ],
       "refCount": 2,
       "line": 363
@@ -9033,7 +9034,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:410"
+        "combat_fsm.py:446"
       ],
       "refCount": 1,
       "line": 366
@@ -9111,8 +9112,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:519",
-        "main.py:1475",
+        "main.py:545",
+        "main.py:1603",
         "override_bridge.py:246",
         "override_bridge.py:252"
       ],
@@ -9156,7 +9157,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:526",
+        "main.py:552",
         "override_bridge.py:210"
       ],
       "refCount": 2,
@@ -9457,10 +9458,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:522",
-        "main.py:1753",
-        "main.py:1763",
-        "main.py:1768"
+        "main.py:548",
+        "main.py:1896",
+        "main.py:1906",
+        "main.py:1911"
       ],
       "refCount": 6,
       "line": 385
@@ -9498,10 +9499,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:523",
-        "main.py:1754",
-        "main.py:1764",
-        "main.py:1765"
+        "main.py:549",
+        "main.py:1897",
+        "main.py:1907",
+        "main.py:1908"
       ],
       "refCount": 7,
       "line": 386
@@ -9536,7 +9537,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1791"
+        "main.py:1934"
       ],
       "refCount": 1,
       "line": 387
@@ -9609,7 +9610,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:2099"
+        "main.py:2253"
       ],
       "refCount": 1,
       "line": 391
@@ -9749,7 +9750,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1432"
+        "combat_fsm.py:1908"
       ],
       "refCount": 1,
       "line": 397
@@ -9784,7 +9785,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1578"
+        "combat_fsm.py:2054"
       ],
       "refCount": 1,
       "line": 398
@@ -9819,7 +9820,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:1604"
+        "combat_fsm.py:2080"
       ],
       "refCount": 1,
       "line": 399
@@ -9854,8 +9855,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "combat_fsm.py:546",
-        "combat_fsm.py:897"
+        "combat_fsm.py:609",
+        "combat_fsm.py:1364"
       ],
       "refCount": 2,
       "line": 402
@@ -9925,7 +9926,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1629",
+        "main.py:1757",
         "monitor.py:162"
       ],
       "refCount": 2,
@@ -9964,7 +9965,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1633"
+        "main.py:1761"
       ],
       "refCount": 1,
       "line": 407
@@ -10003,7 +10004,7 @@
       },
       "refs": [
         "line_switch.py:86",
-        "main.py:531",
+        "main.py:557",
         "preflight.py:390",
         "preflight.py:417"
       ],
@@ -10543,8 +10544,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:409",
-        "main.py:1114"
+        "main.py:417",
+        "main.py:1241"
       ],
       "refCount": 2,
       "line": 420
@@ -10594,8 +10595,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:540",
-        "main.py:1115"
+        "main.py:566",
+        "main.py:1242"
       ],
       "refCount": 2,
       "line": 427
@@ -10631,8 +10632,8 @@
       },
       "refs": [
         "line_switch.py:149",
-        "main.py:579",
-        "main.py:1328",
+        "main.py:605",
+        "main.py:1456",
         "topology_manager.py:305"
       ],
       "refCount": 4,
@@ -10739,8 +10740,8 @@
       },
       "refs": [
         "line_switch.py:152",
-        "main.py:578",
-        "main.py:1329",
+        "main.py:604",
+        "main.py:1457",
         "topology_manager.py:309"
       ],
       "refCount": 4,
@@ -10780,7 +10781,7 @@
       },
       "refs": [
         "custom_config.py:181",
-        "main.py:2149",
+        "main.py:2312",
         "preflight.py:553"
       ],
       "refCount": 3,
@@ -10819,7 +10820,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:2155"
+        "main.py:2318"
       ],
       "refCount": 1,
       "line": 439
@@ -10897,10 +10898,10 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:562",
-        "main.py:563",
-        "main.py:567",
-        "main.py:571"
+        "main.py:588",
+        "main.py:589",
+        "main.py:593",
+        "main.py:597"
       ],
       "refCount": 4,
       "line": 441
@@ -11017,7 +11018,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:601"
+        "main.py:627"
       ],
       "refCount": 1,
       "line": 442
@@ -11134,7 +11135,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:603"
+        "main.py:629"
       ],
       "refCount": 1,
       "line": 443
@@ -11169,8 +11170,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:591",
-        "main.py:2067"
+        "main.py:617",
+        "main.py:2218"
       ],
       "refCount": 2,
       "line": 446
@@ -11205,10 +11206,10 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:575",
-        "main.py:1316",
-        "main.py:1447",
-        "main.py:1511"
+        "main.py:601",
+        "main.py:1444",
+        "main.py:1575",
+        "main.py:1639"
       ],
       "refCount": 4,
       "line": 452
@@ -11325,7 +11326,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:580",
+        "main.py:606",
         "topology_manager.py:622"
       ],
       "refCount": 2,
@@ -11403,7 +11404,7 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:578",
+        "main.py:604",
         "topology_manager.py:307"
       ],
       "refCount": 2,
@@ -11442,7 +11443,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1334",
+        "main.py:1462",
         "topology_manager.py:311"
       ],
       "refCount": 2,
@@ -11481,7 +11482,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:1368"
+        "main.py:1496"
       ],
       "refCount": 1,
       "line": 467
@@ -11699,7 +11700,7 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:500",
+        "main.py:526",
         "player_lost.py:52"
       ],
       "refCount": 2,
@@ -11735,7 +11736,7 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:500",
+        "main.py:526",
         "player_lost.py:54"
       ],
       "refCount": 2,
@@ -11771,7 +11772,7 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:501",
+        "main.py:527",
         "player_lost.py:56"
       ],
       "refCount": 2,
@@ -11807,7 +11808,7 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:502",
+        "main.py:528",
         "player_lost.py:58"
       ],
       "refCount": 2,
@@ -11843,7 +11844,7 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:503",
+        "main.py:529",
         "player_lost.py:61"
       ],
       "refCount": 2,
@@ -11914,7 +11915,7 @@
         "note": "只在启动/初始化阶段通过 cfg.X 读取一次，改后需重启进程。"
       },
       "refs": [
-        "main.py:505",
+        "main.py:531",
         "player_lost.py:65"
       ],
       "refCount": 2,
@@ -11954,8 +11955,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:504",
-        "main.py:850",
+        "main.py:530",
+        "main.py:977",
         "player_lost.py:203"
       ],
       "refCount": 3,
@@ -12207,8 +12208,8 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:496",
-        "main.py:1091"
+        "main.py:522",
+        "main.py:1218"
       ],
       "refCount": 2,
       "line": 498
@@ -12247,8 +12248,8 @@
       },
       "refs": [
         "calib_image.py:165",
-        "main.py:948",
-        "main.py:950"
+        "main.py:1075",
+        "main.py:1077"
       ],
       "refCount": 3,
       "line": 499
@@ -12286,9 +12287,9 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:497",
-        "main.py:943",
-        "main.py:2148"
+        "main.py:523",
+        "main.py:1070",
+        "main.py:2311"
       ],
       "refCount": 3,
       "line": 500
@@ -12326,7 +12327,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "main.py:2063"
+        "main.py:2214"
       ],
       "refCount": 1,
       "line": 501
@@ -13425,7 +13426,7 @@
       },
       "refs": [
         "login_guard.py:56",
-        "main.py:550"
+        "main.py:576"
       ],
       "refCount": 2,
       "line": 540
@@ -13537,7 +13538,7 @@
       },
       "refs": [
         "low_hp_guard.py:90",
-        "main.py:553"
+        "main.py:579"
       ],
       "refCount": 2,
       "line": 549
@@ -13574,7 +13575,7 @@
       "refs": [
         "low_hp_guard.py:57",
         "low_hp_guard.py:114",
-        "main.py:554"
+        "main.py:580"
       ],
       "refCount": 3,
       "line": 550
@@ -13610,7 +13611,7 @@
       },
       "refs": [
         "low_hp_guard.py:101",
-        "main.py:555"
+        "main.py:581"
       ],
       "refCount": 2,
       "line": 551
@@ -13649,7 +13650,7 @@
       },
       "refs": [
         "low_hp_guard.py:107",
-        "main.py:556",
+        "main.py:582",
         "preflight.py:387"
       ],
       "refCount": 3,
