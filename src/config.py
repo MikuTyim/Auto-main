@@ -480,6 +480,14 @@ MAP_SWITCH_COOLDOWN_SEC = 6.0
 # 未命中时识别小地图标题区地图名，并按拓扑索引/map_name/地图库别名兜底切图。
 # 控制台「跟随 OCR」开关可在运行时启停，无需重启进程。
 MAP_OCR_ENABLED = False
+# 小地图原图 masked-NCC 判图（Phase B）：默认关闭；开启后指纹未命中时用
+# map_data/minimaps/<mapId>.png 与当前小地图 ROI 做条带掩模相关匹配。
+MAP_IMAGE_MATCH_ENABLED = False
+MAP_MINIMAPS_DIR = "map_data/minimaps"   # 小地图原图目录（<mapId>.png）
+MAP_IMAGE_MATCH_MIN_SCORE = 0.78         # 命中最低掩模 NCC
+MAP_IMAGE_MATCH_MARGIN = 0.08            # 最佳与次佳最小分差
+MAP_IMAGE_MATCH_TOP_K = 12               # 地形直方图粗筛候选数
+MAP_IMAGE_MATCH_FULL_SEARCH = False      # 未命中时全库粗检（慢，低频用）
 
 # ----- 玩家本体识别/跟踪 -----
 # 自己的角色在画面中的大致位置（0~1 相对坐标）。用来从多个 Player 中选“我”。

@@ -270,7 +270,7 @@ class MapRecognition:
 
     name: str = ""
     score: float = 0.0
-    source: str = "none"        # minimap / ocr / none
+    source: str = "none"        # minimap / image / ocr / none
     candidates: list = field(default_factory=list)   # [(地图名, 分数)] 降序
     reason: str = ""
 
@@ -431,7 +431,8 @@ class MapSwitchWatcher:
 class TopologyManager:
     """按地图名索引 topology 目录，提供加载/重载/轮换与过图识图。"""
 
-    def __init__(self, directory=None, fingerprint_dir=None):
+    def __init__(self, directory=None, fingerprint_dir=None,
+                 maps_dir=None, minimaps_dir=None):
         self.directory = str(directory if directory is not None
                              else cfg.MAP_TOPOLOGY_DIR)
         self.index = {}            # 地图名 -> 文件路径
@@ -443,6 +444,13 @@ class TopologyManager:
         self.fingerprints = {}     # 地图名 -> 指纹 dict
         self.fp_errors = []
         self._ocr_aliases = None   # 归一化 OCR 文本 -> 拓扑索引键（懒构建）
+        # Phase B：小地图原图 masked-NCC 判图（默认关，懒加载索引）
+        self.maps_dir = str(maps_dir) if maps_dir is not None else ""
+        self.minimaps_dir = (str(minimaps_dir) if minimaps_dir is not None
+                             else "")
+        self._image_index = None
+        self._image_index_ready = False
+        self.image_errors = []
         self.scan()
 
     # ── 索引 ────────────────────────────────────────────────────────
@@ -677,13 +685,130 @@ class TopologyManager:
                     return name
         return ""
 
+    # ── 小地图原图判图（Phase B：masked-NCC，默认关）────────────────
+    def _maps_dir(self):
+        if self.maps_dir:
+            return self.maps_dir
+        return os.path.join(os.path.dirname(os.path.abspath(self.directory)),
+                            "maps")
+
+    def _image_index_or_none(self):
+        """懒加载 MapFingerprintIndex；失败只记 image_errors，不影响主流程。"""
+        if self._image_index_ready:
+            return self._image_index
+        self._image_index_ready = True
+        try:
+            from .map_fingerprint import (
+                MapFingerprintIndex, default_minimaps_dir,
+            )
+            minimaps_dir = self.minimaps_dir or default_minimaps_dir()
+            index = MapFingerprintIndex(
+                maps_dir=self._maps_dir(), minimaps_dir=minimaps_dir)
+            if not index.entries:
+                detail = "；".join(index.load_errors[:2]) or "没有可用小地图原图"
+                self.image_errors.append(f"小地图图像索引为空：{detail}")
+                self._image_index = None
+            else:
+                self._image_index = index
+        except Exception as e:                                   # noqa: BLE001
+            self.image_errors.append(f"小地图图像索引初始化失败: {e}")
+            self._image_index = None
+        return self._image_index
+
+    def _resolve_map_name_by_id(self, map_id):
+        """把图像判图命中的 mapId 解析成拓扑索引键；解析不到返回 ""。"""
+        try:
+            key = str(int(map_id))
+        except (TypeError, ValueError):
+            return ""
+        if key in self.index:
+            return key
+        # 拓扑 JSON 内可能写了 map_id / mapId 字段
+        for name, path in self.index.items():
+            try:
+                with open(path, "r", encoding="utf-8") as fh:
+                    obj = json.load(fh)
+            except Exception:                                    # noqa: BLE001
+                continue
+            if not isinstance(obj, dict):
+                continue
+            for field in ("map_id", "mapId"):
+                value = obj.get(field)
+                if value is not None and str(value).strip() == key:
+                    return name
+        # 兜底：地图库 maps/<mapId>.json 的 mapName → OCR 别名解析
+        maps_dir = self._maps_dir()
+        if maps_dir:
+            map_path = os.path.join(maps_dir, key + ".json")
+            if os.path.isfile(map_path):
+                try:
+                    with open(map_path, "r", encoding="utf-8") as fh:
+                        record = json.load(fh)
+                    map_name = (record.get("mapName") or record.get("map_name")
+                                if isinstance(record, dict) else "")
+                    if isinstance(map_name, str) and map_name.strip():
+                        matched = self.resolve_ocr_text(map_name)
+                        if matched:
+                            return matched
+                except Exception:                                # noqa: BLE001
+                    pass
+        return ""
+
+    def _recognize_by_image(self, frame, roi):
+        """小地图原图 masked-NCC 判图；返回 (MapRecognition|None, 失败原因)。"""
+        index = self._image_index_or_none()
+        if index is None or not index.entries:
+            return None, (self.image_errors[-1] if self.image_errors else "")
+        shape = getattr(frame, "shape", None)
+        if shape is None:
+            return None, "当前帧不可用，无法取小地图 ROI"
+        rect = minimap_roi_points(shape, roi)
+        if rect is None:
+            return None, "小地图 ROI 不可用，无法做图像判图"
+        x1, y1, x2, y2 = rect
+        probe = frame[y1:y2, x1:x2]
+        if probe is None or getattr(probe, "size", 0) == 0:
+            return None, "小地图 ROI 为空，无法做图像判图"
+        if probe.ndim == 2:
+            try:
+                import cv2
+                probe = cv2.cvtColor(probe, cv2.COLOR_GRAY2BGR)
+            except Exception:                                    # noqa: BLE001
+                pass
+        current_id = None
+        if str(self.current).isdigit():
+            current_id = int(self.current)
+        result = index.identify(
+            probe,
+            current_map_id=current_id,
+            top_k=int(getattr(cfg, "MAP_IMAGE_MATCH_TOP_K", 12)),
+            min_score=float(getattr(cfg, "MAP_IMAGE_MATCH_MIN_SCORE", 0.78)),
+            margin=float(getattr(cfg, "MAP_IMAGE_MATCH_MARGIN", 0.08)),
+            full_search=bool(getattr(cfg, "MAP_IMAGE_MATCH_FULL_SEARCH",
+                                     False)))
+        if result.map_id is None:
+            return None, result.reason
+        name = self._resolve_map_name_by_id(result.map_id)
+        if not name:
+            return None, (f"图像判图命中 map_id={result.map_id}，"
+                          f"但拓扑目录里没有对应拓扑")
+        name_candidates = []
+        for hit in result.candidates:
+            resolved = self._resolve_map_name_by_id(hit.map_id)
+            if resolved:
+                name_candidates.append((resolved, float(hit.score)))
+        return MapRecognition(
+            name=name, score=float(result.score), source="image",
+            candidates=name_candidates, reason=result.reason), ""
+
     def recognize(self, frame, ocr=None, roi=None, size=None,
                   ocr_enabled=None):
-        """对当前帧认地图：先小地图指纹，未命中且有 OCR 回调时再走 OCR。
+        """对当前帧认地图：小地图指纹 → 小地图原图 masked-NCC → OCR 兜底。
 
         只返回拓扑索引里存在的名字（否则 load() 也用不了）；未命中时把
         候选与分数留在结果的 candidates 里，供日志/HUD/diagnose 打印。
         ocr_enabled=None 时沿用 cfg.MAP_OCR_ENABLED；主循环传入运行时开关。
+        MAP_IMAGE_MATCH_ENABLED=True 时，指纹未命中会补一次原图 masked-NCC 判图。
         """
         names = set(self.index)
         if not names:
@@ -730,6 +855,13 @@ class TopologyManager:
             else:
                 best_reason = (f"候选打平 {best_score:.2f} vs {second:.2f}"
                                f"（需差 {float(cfg.MAP_FP_MARGIN):.2f}）")
+
+        if bool(getattr(cfg, "MAP_IMAGE_MATCH_ENABLED", False)):
+            image_hit, image_reason = self._recognize_by_image(frame, roi)
+            if image_hit is not None:
+                return image_hit
+            if image_reason:
+                best_reason = f"{best_reason}；{image_reason}".strip("；")
 
         ocr_on = bool(cfg.MAP_OCR_ENABLED if ocr_enabled is None
                       else ocr_enabled)
