@@ -384,6 +384,8 @@ def test_http():
               all(x in text for x in ("/api/topology/validate",
                                       "/api/topology/save",
                                       "/api/topology/route")))
+        check("编辑器含返回配置面板与控制台入口",
+              'href="/config"' in text and 'href="/console"' in text)
 
         status, raw, _ = http_request(port, "GET", "/")
         text = raw.decode("utf-8", errors="replace")

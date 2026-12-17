@@ -64,7 +64,8 @@ a{color:var(--red2)}
 .brand p{margin:0;font-size:10px;letter-spacing:1.5px;color:rgba(255,255,255,.78);font-family:var(--mono);white-space:nowrap}
 .titleMeta{display:flex;gap:6px;flex:1;flex-wrap:wrap}
 .titleChip{font-size:10.5px;padding:3px 8px;border:1.5px solid rgba(255,255,255,.55);border-radius:999px;background:rgba(0,0,0,.12);white-space:nowrap}
-.actions{display:flex;gap:8px;flex:0 0 auto}
+.actions{display:flex;gap:8px;flex:0 0 auto;align-items:center}
+.topbar a{color:#fff;font-weight:700;text-decoration:none;border-bottom:2px solid rgba(255,255,255,.5);white-space:nowrap}
 .btn{
   border:2px solid var(--ink);background:var(--card);color:var(--ink);
   border-radius:7px;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:600;
@@ -453,6 +454,8 @@ input::placeholder{color:#a3937d}
         <span class="titleChip" id="runChip">控制后端未连接</span>
       </div>
       <div class="actions">
+        <a href="/console">返回控制台</a>
+        <a href="/editor">拓扑编辑器</a>
         <button class="btn" id="btnHelp">使用说明</button>
         <button class="btn primary" id="btnExport">导出改动</button>
       </div>

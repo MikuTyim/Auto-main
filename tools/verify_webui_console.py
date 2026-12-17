@@ -687,6 +687,8 @@ def test_http():
         text = raw.decode("utf-8", errors="replace")
         check("GET /config 仍是配置面板", status == 200 and "AUTO-MAIN" in text,
               status)
+        check("配置面板含返回控制台与拓扑编辑器入口",
+              'href="/console"' in text and 'href="/editor"' in text)
         status, raw, _ = http_request(port, "GET", "/webui/../src/config.py")
         check("路径穿越仍被拒", status == 404, status)
     finally:

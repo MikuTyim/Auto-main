@@ -351,6 +351,9 @@ def main() -> int:
         html = HTML_PATH.read_text(encoding="utf-8")
         external = re.findall(r'(?:src|href)\s*=\s*["\']https?://', html, re.I)
         c.check("面板 HTML 无外链引用", not external, external[:3], "[]")
+        c.check("面板 HTML 含返回控制台与拓扑编辑器入口",
+                'href="/console"' in html and 'href="/editor"' in html,
+                "缺少 /console 或 /editor 导航", "存在")
         c.check(f"面板 HTML 内嵌 {EXPECTED_FIELDS} 个字段的 schema",
                 f'"fieldCount":{EXPECTED_FIELDS}' in html,
                 f"未找到 fieldCount:{EXPECTED_FIELDS}", "存在")
