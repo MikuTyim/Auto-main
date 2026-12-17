@@ -85,12 +85,12 @@ from .config import (
 )
 from .controller import GameController
 from .combat_fsm import CombatFSM
-from .detector import FrameDetections, YoloDetector
+from .detector import FrameDetections, YoloDetector, reuse_detections
 from .hp_bar_detector import MonsterHPBarDetector, monster_hp_roi
 from .keyboard_backend import precheck_input
 from .custom_config import apply_custom_config, report_text
 from .diagnose import (
-    build_diagnose_lines, minimap_log_text, player_detect_text,
+    build_diagnose_lines, frame_age_text, minimap_log_text, player_detect_text,
 )
 from .line_switch import ChannelAction
 from .login_guard import LoginGuard
@@ -100,12 +100,17 @@ from .monitor import AnomalyMonitor, CrowdGuard, other_player_list
 from .monster_state import MonsterTracker
 from .override_bridge import OverrideBridge, build_source
 from .player_lost import PlayerLostTracker
+from .pose_bridge import PoseBridge
+from .pose_estimator import PoseEstimator, PoseObservation
 from .run_logging import (
     elapsed_ms as event_elapsed, event as log_event, heartbeat,
     mark as event_mark, setup_logging, shutdown_logging,
 )
 from .topology_manager import MapRecognition, MapSwitchWatcher, TopologyManager
 from .topology_recorder import TopologyRecorder
+from .telemetry import TelemetryWriter, build_payload
+from .ui_command import (COMMAND_POLL_PERIOD_SEC, CommandPoller,
+                         CommandRouter, apply_route)
 from .ui_detector import UIDetector, UIVisualizer
 from .utils import is_on_same_platform
 from .window_manager import (
@@ -130,11 +135,155 @@ def _setup_logging():
     return setup_logging(LOG_DIR, LOG_LEVEL)
 
 
+class _TopologyPoseView:
+    """拓扑 → 姿态估计吸附用的只读视图（duck-typing 协议）。
+
+    为什么要有这一层：
+      · pose_estimator 不能 import map_topology（topology_manager 已经反向
+        import minimap_tracker，再倒过来会成环），它只认 platforms()/ladders()
+        两个只读方法；
+      · 换图时 FSM 会整体替换 topology 对象，这里不缓存，每次调用都重新向
+        provider 取，吸附永远跟着当前地图走，不会把上一张图的坐标吸进来；
+      · 任何字段缺失/异常一律当空表返回，吸附自动退化，绝不把主循环打崩。
+    """
+
+    # 拓扑里竖直通道的两种边类型都按绳梯处理（rope 暂无键位，但坐标可用）。
+    _LADDER_ACTIONS = ("ladder", "rope")
+
+    def __init__(self, provider):
+        self._provider = provider
+
+    def _topology(self):
+        try:
+            topo = self._provider() if callable(self._provider) else self._provider
+        except Exception:                                        # noqa: BLE001
+            return None
+        return topo
+
+    @staticmethod
+    def _band_center(y_band):
+        """层 key → 小地图 ROI 像素中心线。
+
+        与 pose_estimator._apply_snap 的平台换算同一口径：小于
+        MINIMAP_LAYER_KEY_OFFSET 的值按“已经是像素”处理（屏幕带号的老拓扑），
+        否则按层带换算。两处口径必须一致，否则吸附会吸到相邻层。
+        """
+        band = float(y_band)
+        offset = int(getattr(cfg, "MINIMAP_LAYER_KEY_OFFSET", 1000))
+        if band >= offset:
+            step = max(0.01, float(getattr(cfg, "MINIMAP_LAYER_BAND_PX", 3.0)))
+            return (band - offset + 0.5) * step
+        return band
+
+    def platforms(self):
+        """[(platform_id, y_band, x_min, x_max), ...]；坏节点直接跳过。"""
+        topo = self._topology()
+        out = []
+        for node in getattr(topo, "platforms", ()) or ():
+            try:
+                out.append((int(node.platform_id), int(node.y_band),
+                            float(node.x_min), float(node.x_max)))
+            except Exception:                                    # noqa: BLE001
+                continue
+        return out
+
+    def ladders(self):
+        """[(ladder_id, x, y_top, y_bot), ...]，坐标已换算成 ROI 像素。
+
+        梯子的纵向范围取两端平台的层中心线：拓扑只存层 key，吸附需要像素，
+        所以在这里一次性换算；双向边描述同一把梯子，按 (两端平台, x) 去重。
+        """
+        topo = self._topology()
+        nodes = {}
+        for node in getattr(topo, "platforms", ()) or ():
+            try:
+                nodes[int(node.platform_id)] = node
+            except Exception:                                    # noqa: BLE001
+                continue
+        out, seen = [], set()
+        for edge in getattr(topo, "edges", ()) or ():
+            action = str(getattr(edge, "action", "") or "").lower()
+            if action not in self._LADDER_ACTIONS:
+                continue
+            try:
+                from_id = int(edge.from_id)
+                to_id = int(edge.to_id)
+                start = nodes[from_id]
+                end = nodes[to_id]
+                x = float(edge.x)
+                if x <= 0.0:
+                    # 拓扑缺 x 时默认 0：那不是一把真实梯子，宁可不上报，
+                    # 否则贴左墙走位会被吸到 x=0。
+                    continue
+                y1 = self._band_center(start.y_band)
+                y2 = self._band_center(end.y_band)
+            except Exception:                                    # noqa: BLE001
+                continue
+            key = (min(from_id, to_id), max(from_id, to_id), round(x, 3))
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append((len(out) + 1, x, min(y1, y2), max(y1, y2)))
+        return out
+
+
+def _pose_enabled():
+    """姿态估计总开关：默认 False。关闭时主循环不构造/不订阅/不喂观测。"""
+    return bool(getattr(cfg, "POSE_ESTIMATOR_ENABLED", False))
+
+
+def _build_pose_estimator(topology_provider):
+    """按配置构造 PoseEstimator；只有总开关打开时才会被调用。
+
+    q/gate/coast 沿用 pose_estimator 模块默认：POSE_FILTER_* 是“喂给 FSM 的
+    位置 (x,y)”那条链路的调参，与这里取层的估计器互不重叠（见 config.py）。
+    这里只映射四个已落地的开关：
+    SNAP→snap、IMPULSE→impulse_gain(开=1.0/关=0)、VISION→vision。
+    """
+    return PoseEstimator(
+        topology=_TopologyPoseView(topology_provider),
+        enabled=True,
+        snap=bool(getattr(cfg, "POSE_SNAP_ENABLED", False)),
+        impulse_gain=(1.0 if bool(getattr(cfg, "POSE_IMPULSE_ENABLED", False))
+                      else 0.0),
+        vision=bool(getattr(cfg, "POSE_VISION_ENABLED", False)),
+    )
+
+
+def _pose_observation(snapshot, now):
+    """把 LayerResolver.snapshot() 压成一帧姿态观测（x/y 为小地图 ROI 像素）。
+
+    只有“本帧真实检出”（valid+fresh+有点）才给位置；节流帧/丢失沿用帧一律
+    x=y=None，让估计器只做 predict——否则同一个 5 帧中位点会被当成新观测
+    反复喂进去，滤波会过度自信。frame 用来兜底校验点是否落在当前画面内。
+    """
+    snap = snapshot or {}
+    point = snap.get("point")
+    x = y = None
+    if bool(snap.get("valid")) and bool(snap.get("fresh")) and point is not None:
+        try:
+            px, py = float(point[0]), float(point[1])
+        except (TypeError, ValueError, IndexError):
+            px = py = None
+        if px is not None:
+            frame = snap.get("frame")
+            inside = True
+            try:
+                if frame:
+                    inside = 0 <= px < int(frame[0]) and 0 <= py < int(frame[1])
+            except (TypeError, ValueError, IndexError):
+                inside = True       # frame 不可解析时不因此丢掉真实观测
+            if inside:
+                x, y = px, py
+    return PoseObservation(t=float(now), x=x, y=y, source="minimap",
+                           kind="detect" if x is not None else "hold")
+
+
 class AutoMapleStory:
     """自动冒险岛主类。"""
 
     def __init__(self, dry_run=False, record_path="", diagnose=False,
-                 skip_preflight=False):
+                 skip_preflight=False, enable_telemetry=True):
         self.window_hwnd = None
         self.detector = None
         self.diag_mode = bool(diagnose)
@@ -186,6 +335,8 @@ class AutoMapleStory:
         self.last_inference_ms = 0.0
         self.last_status_log = 0.0
         self._last_infer_error_log = 0.0
+        # 最近一帧的「采集→检测→决策」年龄文本（固定格式，日志/诊断共用）
+        self.frame_age_text = frame_age_text(FrameDetections())
 
         self.player_pos = None
         self.player_detection = None
@@ -218,9 +369,37 @@ class AutoMapleStory:
 
         # 第四阶段：小地图主角标记 → 平台层基准；标定/调试状态
         self.layer = LayerResolver()
+        # 姿态估计：把 5 帧中位数点换成“每帧预测”的 x/y；关闭时桥直接透传中位数。
+        # topology 必须走 _TopologyPoseView：裸 MapTopology 没有 ladders()，
+        # POSE_SNAP_ENABLED 打开时梯子吸附会静默失效。视图每次调用都重新向
+        # FSM 取当前拓扑，换图后不用再手工替换 estimator.topology。
+        self.pose = PoseBridge(
+            topology=_TopologyPoseView(
+                lambda: getattr(self.fsm, "topology", None)),
+            clock=time.perf_counter)
         self.layer_band = None
         self.layer_band_source = "screen"
         self.minimap_state = {}
+        # 状态估计接线（第一步，默认关）：关闭时 pose_est=None，不构造、不订阅输入、
+        # 不喂观测，取层仍走 self.layer.band —— 与接线前逐字段等价。
+        # 与上面的 PoseBridge 分工互不重叠：PoseBridge 改的是喂给 FSM 的位置，
+        # 这里只负责 band()（见 config.py 两段开关的注释）。
+        self.pose_est = None
+        if _pose_enabled():
+            try:
+                self.pose_est = _build_pose_estimator(
+                    lambda: getattr(self.fsm, "topology", None))
+            except Exception as e:                               # noqa: BLE001
+                logger.error("🧭 姿态估计器构造失败，回退 LayerResolver：%s", e)
+                self.pose_est = None
+            if self.pose_est is not None:
+                self.fsm.pose = self.pose_est
+                # 只有打开时才订阅短按：关闭态连回调都不挂，输入路径零事件。
+                self.controller.tap_hook = self._on_pose_tap
+                logger.info("🧭 姿态估计已接线：snap=%s impulse=%.1f vision=%s",
+                            self.pose_est.snap, self.pose_est.impulse_gain,
+                            self.pose_est.vision)
+
         # P0-2：本帧选点结果 ok/drop/conf/none（见 _update_player）
         self.player_pick = "none"
         self._last_debug_save = time.perf_counter()
@@ -243,6 +422,24 @@ class AutoMapleStory:
         # 强制小地图分层但不可信（minimap_required）时的告警限频与抬键标记
         self._last_minimap_gap_warn = 0.0
         self._minimap_gap_released = False
+        # 第二步·控制台数据面：4Hz 遥测 + ≤5Hz 命令轮询。
+        # --no-telemetry 时两个对象都不创建，主循环与输出行为保持不变。
+        self._minimap_cost_ms = 0.0
+        self._ui_paused = False
+        self.ui_route = {"enabled": False, "waypoints": [], "index": 0}
+        self.last_cmd_ack = {"seq": None, "ok": None, "error": None}
+        self._last_cmd_poll = None   # 命令轮询节流：≤5Hz，不跟着帧率空转
+        self.telemetry = TelemetryWriter() if enable_telemetry else None
+        # 命令轮询与遥测解耦：--no-telemetry 只关写盘，暂停/急停仍应可用。
+        self.command_poller = CommandPoller()
+        self.command_router = CommandRouter(
+            fsm=self.fsm,
+            pause=self._ui_pause,
+            resume=self._ui_resume,
+            stop=self._emergency_release,
+            switch_map=self._ui_switch_map,
+            set_route=self._ui_set_route,
+            logger=logger)
 
         # 第八阶段：掉线守护 + 低血兜底（默认关闭；关闭时主循环整块跳过）
         self.login_guard = LoginGuard()
@@ -253,6 +450,20 @@ class AutoMapleStory:
         self._fps_t0 = time.perf_counter()
         self._fps_frames = 0
         self.fps = 0.0
+
+    def _on_pose_tap(self, event):
+        """输入层短按事件 → 估计器冲量先验的唯一消费点。
+
+        关闭态不会挂这个回调（controller.tap_hook=None），所以这里被调用就
+        说明估计器已启用；事件只影响速度先验，不参与任何按键决策，回调异常
+        也绝不能打断主循环。
+        """
+        if self.pose_est is None:
+            return
+        try:
+            self.pose_est.apply_input([dict(event)])
+        except Exception as e:                                   # noqa: BLE001
+            logger.debug("姿态冲量登记失败（忽略本次 tap）：%s", e)
 
     # ── 初始化 ──────────────────────────────────────────────────────
     def init(self):
@@ -532,6 +743,107 @@ class AutoMapleStory:
         self._emergency_release()
         raise SystemExit(1)
 
+    # ── 第二步·webui 命令与遥测 ─────────────────────────────────────
+    def _ui_pause(self, _args):
+        """UI 暂停：抬键 + 冻结 FSM；与异常暂停同样走现有按键链路。"""
+        wall = time.time()
+        self._ui_paused = True
+        self.fsm.suspend(wall, "webui 暂停")
+        ok = self.controller.release_all()
+        if ok:
+            logger.warning("⏸ webui 暂停：已抬键，等待页面「恢复运行」")
+            return True, None
+        logger.error("❌ webui 暂停：抬键失败，请手动确认方向键")
+        return False, "抬键失败，请手动确认角色没有继续移动/按着下键"
+
+    def _ui_resume(self, _args):
+        """UI 恢复：清暂停标记，按接管结束路径复位瞬态后重新巡逻。"""
+        self._ui_paused = False
+        self.fsm.exit_override(time.time())
+        logger.info("▶ webui 恢复运行")
+        return True, None
+
+    def _ui_switch_map(self, args):
+        """UI 切图：只切已索引的拓扑名，走与 F5/F6 相同的热切入口。"""
+        name = str((args or {}).get("name") or "").strip()
+        topo = self.topology_manager.load(name)
+        if topo is None:
+            detail = "；".join(list(self.topology_manager.errors)[-3:])
+            return False, detail or f"拓扑目录里没有 {name!r}"
+        self._apply_topology(topo, f"webui 切换地图 {name}", source="webui")
+        return True, None
+
+    def _ui_set_route(self, args):
+        """路线命令：交给 ui_command.apply_route 分发（set_route 缺失时回退 apply_command）。
+
+        合入后的 CombatFSM 只有 apply_command 入口；旧实现找不到 setter 就只把
+        航点记在内存，回执成功但没落盘 sidecar。这里把 FSM 的 ok/error 带回 ack。
+        """
+        waypoints = list((args or {}).get("waypoints") or ())
+        index = int((args or {}).get("index", 0) or 0)
+        enabled = bool((args or {}).get("enabled", True))
+        self.ui_route = {"enabled": enabled, "waypoints": waypoints,
+                         "index": index}
+        ok, error = apply_route(self.fsm, waypoints, index=index,
+                                enabled=enabled)
+        if ok is None:
+            return True, None    # 两个入口都没有：只保留主循环状态
+        return ok, error
+
+    def _poll_ui_command(self, wall):
+        """主循环 ≤5Hz 轮询命令文件；任何异常都只记日志，不打断抓帧。"""
+        if self.command_poller is None or self.command_router is None:
+            return
+        # ≤5Hz：主循环帧率通常在 30-60Hz，不节流会每帧读一次命令文件。
+        if (self._last_cmd_poll is not None
+                and wall - self._last_cmd_poll < COMMAND_POLL_PERIOD_SEC):
+            return
+        self._last_cmd_poll = wall
+        try:
+            command = self.command_poller.poll(wall)
+            if command is None:
+                return
+            ack = self.command_router.apply(command, wall)
+            self.last_cmd_ack = {"seq": ack.get("seq"), "ok": ack.get("ok"),
+                                 "error": ack.get("error")}
+            # 命令回执立即落盘一次，页面下一次 4Hz 轮询就能看到，不必等
+            # 常规节流窗口（250ms）过去。
+            self._publish_telemetry(wall, force=True)
+            if ack.get("ok"):
+                logger.info("🕹️ webui 命令 %s seq=%s 已执行",
+                            command["cmd"], command["seq"])
+            else:
+                logger.warning("🕹️ webui 命令 %s seq=%s 失败: %s",
+                               command["cmd"], command["seq"],
+                               ack.get("error"))
+        except Exception as e:                                   # noqa: BLE001
+            logger.warning("webui 命令轮询异常（本轮跳过）: %s", e)
+
+    def _publish_telemetry(self, wall, force=False):
+        """组装并写一帧遥测；4Hz 节流在 TelemetryWriter 内，这里只取值。"""
+        if self.telemetry is None:
+            return
+        try:
+            payload = build_payload(
+                running=self.running,
+                fsm=self.fsm,
+                topology=getattr(self.fsm, "topology", None),
+                minimap=self.minimap_state,
+                minimap_cost_ms=self._minimap_cost_ms,
+                player=self.player_detection,
+                layer_band=self.layer_band,
+                layer_source=self.layer_band_source,
+                map_name=self.topology_manager.current,
+                route=self.ui_route,
+                paused=(self._ui_paused or self.anomaly.paused
+                        or bool(self.crowd_guard.pause_requested)
+                        or self._crowd_escalated),
+                cmd_ack=self.last_cmd_ack,
+                ts=wall)
+            self.telemetry.write(payload, force=force)
+        except Exception as e:                                   # noqa: BLE001
+            logger.debug("遥测组装失败（本轮跳过）: %s", e)
+
     # ── 启动自检 / 事件埋点 ─────────────────────────────────────────
     def _log_preflight(self, report, phase):
         """逐条打印自检结果，并写一条 preflight 事件（FAIL/WARN/OK 都要留痕）。"""
@@ -588,19 +900,28 @@ class AutoMapleStory:
                 err=action.last_error or None, msg=action.action_text)
 
     # ── 玩家/目标状态 ───────────────────────────────────────────────
-    def _update_player(self, img, dets, now):
-        """玩家选点 + 丢失状态机（0.45s 沿用 / 2s 内低阈值局部重试 / 超时 lost）。"""
+    def _update_player(self, img, dets, now, capture_ts=None):
+        """玩家选点 + 丢失状态机（0.45s 沿用 / 2s 内低阈值局部重试 / 超时 lost）。
+
+        沿用帧（dets.same_frame）不算新观测：obs_ts 用该检测真实的采集时刻，
+        否则推理节流期间每帧都会把 last_seen 刷新成“刚刚”，玩家丢了也判不出来。
+        """
+        obs_ts = getattr(dets, "capture_wall", 0.0) or now
+        frame_ts = capture_ts if capture_ts is not None else dets.capture_ts
         player, pick = self.player_lost.update(
             dets, now,
             retry_detect=lambda roi, conf: self._detect_player_retry(
-                img, roi, conf))
+                img, roi, conf,
+                capture_ts=frame_ts,
+                frame_id=getattr(dets, "frame_id", 0)),
+            obs_ts=obs_ts)
         self.player_pick = pick
         self.player_lost_since = self.player_lost.lost_since
         self.last_player_seen = self.player_lost.last_seen or 0.0
         if player is not None:
             self.player_detection = player
             self.player_pos = player.center
-            if pick == "ok":
+            if pick in ("ok", "same"):
                 self.ignored_players = max(0, len(dets.players) - 1)
             return player
         self.player_detection = None
@@ -608,14 +929,40 @@ class AutoMapleStory:
         self.ignored_players = 0
         return None
 
-    def _detect_player_retry(self, img, roi, conf):
+    def _apply_pose_estimator(self, capture_ts):
+        """用 PoseEstimator 的 x/y 替换 5 帧中位数点，返回新的 minimap_state。
+
+        只改 point/valid 两个字段：FSM 仍然只拿到 (x,y)+valid，接口不变；
+        band() 仍走 LayerResolver，层 key 只由真实检出产生，预测值不参与换层。
+        detected_point 保留原始中位数，供标定/诊断对照。
+        """
+        mm = self.minimap_state or {}
+        point, valid = self.pose.update(
+            capture_ts,
+            median=mm.get("point"),
+            raw=mm.get("raw"),
+            fresh=bool(mm.get("fresh")),
+            lost=(self.player_lost.state == "lost"),
+        )
+        state = dict(mm)
+        state["detected_point"] = mm.get("point")
+        state["point"] = point
+        state["valid"] = bool(valid)
+        state["pose"] = self.pose.snapshot()
+        return state
+
+    def _detect_player_retry(self, img, roi, conf, capture_ts=None, frame_id=0):
         """丢失窗口内的局部重试：ROI 推理 + 低阈值（由 tracker 负责节流）。"""
         try:
             return self.detector.detect(img, roi=roi, conf=conf,
-                                        player_conf=conf)
+                                        player_conf=conf,
+                                        capture_ts=capture_ts,
+                                        frame_id=frame_id)
         except Exception as e:                                   # noqa: BLE001
             logger.warning("👤 玩家局部重试失败: %s", e)
             return FrameDetections(width=img.shape[1], height=img.shape[0],
+                                   capture_ts=float(capture_ts or 0.0),
+                                   frame_id=int(frame_id or 0),
                                    error=f"{type(e).__name__}: {e}")
 
     def _on_player_lost(self, now):
@@ -706,7 +1053,7 @@ class AutoMapleStory:
         logger.info(
             "[标定] 帧差=%s(阈值%.2f) HP=%.3f/MP=%.3f(%s) | "
             "小地图=%s %s 层=%s(%s) %s | "
-            "路人=%s 状态=%s 平台怪=%d 显血怪=%d | 本帧目标=%d",
+            "路人=%s 状态=%s 平台怪=%d 显血怪=%d | 本帧目标=%d | %s",
             "n/a" if diff is None else f"{diff:.2f}",
             float(cfg.SCREEN_DIFF_THRESHOLD),
             self.hp_percent, self.mp_percent,
@@ -716,7 +1063,8 @@ class AutoMapleStory:
             self.layer_band, self.layer_band_source,
             minimap_log_text(minimap),
             self.crowd_guard.status_text(), self.fsm.state,
-            self.fsm.platform_alive, hb, len(self.monster_targets))
+            self.fsm.platform_alive, hb, len(self.monster_targets),
+            self.frame_age_text)
 
     def _save_debug_frame(self, annotated, now):
         interval = float(cfg.DEBUG_SAVE_INTERVAL_SEC)
@@ -985,8 +1333,17 @@ class AutoMapleStory:
         只调 fsm.reset_after_map_change 会留下旧的小地图检测态/层 key，
         换图后前 0.25s 仍按上一张图的层去选拓扑节点（P1）。
         """
-        return self.fsm.reset_after_map_change(
+        result = self.fsm.reset_after_map_change(
             wall, topology, resolver=getattr(self, "layer", None))
+        pose = getattr(self, "pose", None)
+        if pose is not None:
+            # estimator.topology 是 _TopologyPoseView（provider 形式），换图后
+            # 它自己就会取到新拓扑；这里只清速度重新收敛，不再裸赋值 MapTopology
+            # （裸对象没有 ladders()，会把梯子吸附悄悄关掉）。
+            pose.reset("map_change")
+        # self.pose_est（取层用）由 fsm.reset_after_map_change 统一 reset，
+        # 它的拓扑视图也跟着 fsm.topology 走，这里不再重复复位。
+        return result
 
     def _apply_topology(self, topo, message, source="manual", score=None):
         """热切拓扑的唯一入口：三个调用点必须共用这一套签名。
@@ -1302,7 +1659,9 @@ class AutoMapleStory:
                 override=override_info,
                 record=record_info,
                 extra=extra,
-                map_switch=map_switch):
+                map_switch=map_switch,
+                frame=self.last_frame_dets,
+                decision_ts=time.perf_counter()):
             logger.info(line)
 
     def _draw_debug_overlay(self, annotated, dets, player):
@@ -1497,14 +1856,31 @@ class AutoMapleStory:
 
         self.running = True
         logger.info("🔄 进入主循环...")
+        # 先写一帧 standby，页面在模型预热/等第一帧时也能看到“已启动”。
+        self._publish_telemetry(time.time(), force=True)
         if self.recorder is not None:
             self._start_record_inputs()
         try:
             while self.running:
                 loop_t0 = time.perf_counter()
+                # 开帧：本帧各子系统的按键先入队，收帧时按固定顺序统一下发
+                self.controller.begin_input_frame(self.frame_count)
                 try:
                     # 0) 外部高优接管：进入即抬键冻结，期间不发任何挂机按键
                     wall = time.time()
+                    # 命令轮询与遥测都在帧首：暂停/急停最多延迟一个轮询周期，
+                    # 页面也能在 override/截图失败分支 continue 时继续刷新。
+                    self._poll_ui_command(wall)
+                    if not self.running:
+                        # 急停已经抬键并置 running=False：本帧不能再抓图/发键。
+                        break
+                    self._publish_telemetry(wall)
+                    if self._ui_paused:
+                        # 暂停期间不抓图、不推理、不补药、不发键；只保留命令轮询，
+                        # 这样 resume 一到就能立刻恢复，又不会在暂停中误按任何键。
+                        self.fsm.suspend(wall, "webui 暂停")
+                        time.sleep(0.05)
+                        continue
                     ov = self.override.update(wall)
                     if ov["just_entered"]:
                         if self.channel_action.active:
@@ -1563,7 +1939,8 @@ class AutoMapleStory:
                         time.sleep(0.05)
                         continue
                     now = time.perf_counter()
-                    img = self.capturer.capture(rect)
+                    # 采集时刻在抓帧之前取：后续检测/决策/滤波都用它，不用处理时刻
+                    img, frame_meta = self.capturer.capture_frame(rect, ts=now)
                     if img is None:
                         self.error_count += 1
                         self.error_total += 1
@@ -1583,6 +1960,8 @@ class AutoMapleStory:
                         time.sleep(0.02)
                         continue
 
+                    # 本帧统一用采集墙钟：玩家丢失/怪物轨迹/异常计时都从这一刻起算
+                    wall = frame_meta.captured_wall
                     # 用户点过预览窗/系统抢焦点时，先把游戏拉回前台再发按键
                     ensure_foreground(self.window_hwnd)
                     # 0.5) 掉线/回登录界面守护（第八阶段）：默认关闭时整块跳过，
@@ -1624,7 +2003,10 @@ class AutoMapleStory:
                     # 1) 按间隔推理；跳帧时复用最近一次结果（修复旧版 None bug）
                     did_infer = False
                     if (now - self.last_inference_time) >= float(INFERENCE_INTERVAL):
-                        dets = self.detector.detect(img)
+                        dets = self.detector.detect(
+                            img, capture_ts=frame_meta.captured_at,
+                            frame_id=frame_meta.frame_id,
+                            capture_wall=frame_meta.captured_wall)
                         self.last_frame_dets = dets
                         self.last_inference_time = now
                         self.last_inference_ms = dets.inference_ms
@@ -1633,17 +2015,39 @@ class AutoMapleStory:
                             self._last_infer_error_log = now
                             logger.warning("YOLO 推理异常（限频 2s）: %s", dets.error)
                     else:
-                        dets = self.last_frame_dets
+                        # 同一帧被重复使用：复制并标 same_frame，帧号/采集时刻保持原值
+                        dets = reuse_detections(self.last_frame_dets)
                     self.last_inference_ms = dets.inference_ms
 
-                    wall = time.time()
-                    player = self._update_player(img, dets, wall)
+                    player = self._update_player(img, dets, wall,
+                                                 capture_ts=now)
 
                     # 2) 小地图黄点 → 当前层 key（优先 my，失效自动回退屏幕带号）
+                    # 计时段只包住检测本身，耗时写进遥测；tracker 自己不记耗时。
+                    mm_t0 = time.perf_counter()
                     self.minimap_state = self.layer.update(img, wall)
+                    self._minimap_cost_ms = max(
+                        0.0, (time.perf_counter() - mm_t0) * 1000.0)
+                    # 喂给取层估计器的必须是“本帧真实检出”的快照：PoseBridge
+                    # 会把 point/valid 换成滤波后的预测值，coast 期间 valid 仍为
+                    # True，直接拿它当观测会把预测再喂一遍，越滤越自信。
+                    minimap_raw = self.minimap_state
+                    if self.pose.enabled:
+                        # 姿态估计：用每帧预测的 x/y 替换 5 帧中位数；
+                        # 时间基准是本次抓帧开始的单调时钟 now，不用帧序号。
+                        self.minimap_state = self._apply_pose_estimator(now)
                     feet_y = (player.bottom_center[1]
                               if player is not None else None)
-                    self.layer_band, self.layer_band_source = self.layer.band(feet_y)
+                    if self.pose_est is not None:
+                        # 状态估计开：先把本帧真实检出喂进去，再让 FSM 统一取层。
+                        # 关（默认）：一个字段都不碰，仍走原 LayerResolver.band。
+                        self.pose_est.correct(
+                            _pose_observation(minimap_raw, wall))
+                        self.layer_band, self.layer_band_source = \
+                            self.fsm.band(feet_y)
+                    else:
+                        self.layer_band, self.layer_band_source = \
+                            self.layer.band(feet_y)
                     if self.recorder is not None:
                         self._record_step(player)
 
@@ -1653,7 +2057,8 @@ class AutoMapleStory:
                             img, dets.monsters)
                     self.monster_targets = self.monster_tracker.update(
                         dets.monsters, player, dets.width, wall,
-                        self._hp_samples)
+                        None if dets.same_frame else self._hp_samples,
+                        obs_ts=getattr(dets, "capture_wall", 0.0) or wall)
 
                     # 4) 异常监控：HP/MP 连续无效、同画面过久、截图/推理失败
                     events = self.anomaly.update(
@@ -1702,6 +2107,10 @@ class AutoMapleStory:
                     elif self.player_lost.state == "lost":
                         # 玩家丢失是一等状态：优先于异常/路人保护，恢复后自动回到 combat
                         action = self._player_lost_step(wall)
+                    elif self._ui_paused:
+                        # webui 暂停是持续状态：每帧重新 suspend，防止下一帧
+                        # 又被 FSM 的巡逻分支接管（只在收到 resume 后解除）。
+                        action = self.fsm.suspend(wall, "webui 暂停")
                     elif (self.anomaly.paused or self.crowd_guard.pause_requested
                             or self._crowd_escalated):
                         action = self._pause_step(
@@ -1734,6 +2143,15 @@ class AutoMapleStory:
                     target, dist = self.target_detection, self.target_dist
                     self._log_blacklist()
                     self.action_text = action
+
+                    # 收帧：本帧各子系统的按键按“方向键 → 跳跃/技能 → 其他”统一下发，
+                    # 同一出口、带 seq，短按对不会被别的键插进来。
+                    self.controller.flush_input()
+                    decision_ts = time.perf_counter()
+                    self.frame_age_text = frame_age_text(dets, decision_ts)
+                    # 逐帧年龄（DEBUG 级才落盘；[状态]/[标定]/[诊断] 行始终带它）
+                    logger.debug("⌨️ 帧%d %s", frame_meta.frame_id,
+                                 self.frame_age_text)
 
                     # 7) 可视化
                     annotated = self.draw_visualization(
@@ -1778,7 +2196,7 @@ class AutoMapleStory:
                         heartbeat("[状态] fps=%.1f 推理=%.1fms 帧=%d 玩家=%s "
                                   "%s 目标=%s 路人=%d 状态=%s 丢失=%s "
                                   "周边怪=%d 平台怪=%d "
-                                  "保护=%s 异常=%s 操作=%s",
+                                  "保护=%s 异常=%s 操作=%s | %s | %s",
                                   self.fps, self.last_inference_ms,
                                   self.frame_count, pl,
                                   player_detect_text(dets, self.player_pick),
@@ -1789,7 +2207,8 @@ class AutoMapleStory:
                                   self.fsm.platform_alive,
                                   self.crowd_guard.status_text(),
                                   "paused" if self.anomaly.paused else "ok",
-                                  action)
+                                  action, self.frame_age_text,
+                                  self.controller.arbiter.stats_text())
                     self._save_debug_frame(annotated, now)
                     if (now - self._last_calib_log) >= float(
                             cfg.CALIB_LOG_INTERVAL_SEC):
@@ -1827,6 +2246,9 @@ class AutoMapleStory:
             logger.info("收到 Ctrl+C")
         finally:
             released = self.controller.release_all()
+            # 退出最后一帧固定写 estop：页面不会一直停在“运行中”。
+            self.running = False
+            self._publish_telemetry(time.time(), force=True)
             self._stop_record_inputs()
             if self.recorder is not None and cfg.RECORD_SAVE_ON_EXIT \
                     and not self._record_exported:
@@ -1875,7 +2297,16 @@ def main(argv=None):
 
 
 def _main(argv=None):
-    args = build_arg_parser().parse_args(argv)
+    parser = build_arg_parser()
+    # 第二步的数据面开关：路径/频率固定，不新增配置键，只能命令行关闭。
+    parser.add_argument("--no-telemetry", action="store_true",
+                        help="关闭 logs/telemetry.json 遥测写入（webui 将回 503）")
+    parser.add_argument("--trace-nav", default="", metavar="PATH",
+                        help="启用导航轨迹录制（等价 NAV_TRACE_PATH=<PATH>）")
+    args = parser.parse_args(argv)
+    if args.trace_nav:
+        # nav_trace 首次调用时才读环境变量，这里设置即可，不需要改它的接口。
+        os.environ["NAV_TRACE_PATH"] = os.path.abspath(args.trace_nav)
     if args.debug_save is not None:
         cfg.DEBUG_SAVE_INTERVAL_SEC = max(0.0, float(args.debug_save))
     custom_path = args.custom_config or cfg.CUSTOM_CONFIG_PATH
@@ -1932,7 +2363,8 @@ def _main(argv=None):
     app = AutoMapleStory(dry_run=args.dry_run,
                          record_path=args.record_topology,
                          diagnose=args.diagnose,
-                         skip_preflight=bool(args.skip_preflight))
+                         skip_preflight=bool(args.skip_preflight),
+                         enable_telemetry=not bool(args.no_telemetry))
     if args.no_window:
         app.show_window = False
     return 0 if app.run() else 3

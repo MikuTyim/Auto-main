@@ -19,14 +19,16 @@ from __future__ import annotations
 
 import logging
 import math
+import os
 import random
 import time
 from dataclasses import dataclass
 
 from . import config as cfg
+from . import nav_trace
 from .controller import humanize_pm
 from .dash import DashSkill
-from .map_topology import load_topology
+from .map_topology import NavStateFile, load_topology, normalize_route
 from .monster_state import count_platform_alive, platform_band
 from .motion_control import MotionControl
 from .step_executor import StepExecutor
@@ -34,6 +36,11 @@ from .stuck_watchdog import StuckWatchdog
 from .utils import select_nearest_monster
 
 logger = logging.getLogger("auto-maple.fsm")
+
+# 控制台命令白名单：stop 不在这里——停机必须走 security 停机链路（main），
+# 控制台接口只负责“暂停/恢复/切图/禁用边/清惩罚/航点”，绝不新造退出路径。
+COMMAND_NAMES = ("pause", "resume", "switch_map", "set_disabled",
+                 "clear_penalties", "set_route")
 
 
 def _center(obj):
@@ -237,16 +244,39 @@ class CombatFSM:
         self._step_executor = StepExecutor(self._motion, clock=self.clock)
         self.last_receipt = None      # 最近一次步骤回执（成功/失败，事件日志用）
         self._failopen_warned = set()  # 出边全禁用 fail-open 告警去重（层+平台）
+        # 轨迹录制（src/nav_trace）：没设 NAV_TRACE_PATH 时下面三个字段只占位，
+        # 不会取值、不会写盘，主循环行为与输出完全不变。
+        self._trace_step_key = None
+        self._trace_climbing = False
+        self._trace_last_band = None
 
         # 状态估计消费点：默认不注入（None），band() 仍走 LayerResolver。
         self.pose = pose              # PoseEstimator | None
         self._resolver = resolver     # LayerResolver | None（None 时按需创建）
+
+        # ── 第二步：控制台只读快照 / 命令入口 ────────────────────────
+        # 全部默认“不生效”：不暂停、不认识停机源、不设航点，主循环行为与
+        # 接入控制台之前逐帧等价。控制台通过 snapshot_state()/apply_command()
+        # 这两条路径读写本对象，不改 main/UI，也不新造退出路径。
+        self._command_paused = False  # 控制台暂停（与 suspend 的冻结语义复用）
+        self._estop_source = None     # 只读停机状态来源（security/main 注入）
+        self._ticking = False         # update() 是否被主循环调用过（快照 running）
+        self._pose = None             # 最近一帧玩家姿态（快照 pose；无玩家为 None）
+        self._path_done = 0           # 当前路径已走完的段数（快照 path.index）
+        # 巡逻航点：map 不在这里，切图时由 _sync_route_from_sidecar 重读
+        self.route = {"enabled": False, "waypoints": [], "index": 0}
+        # 可选注入：主循环/控制台持有的 TopologyManager；注入后 switch_map 复用
+        # 它的索引与当前图，未注入时按 cfg.MAP_TOPOLOGY_DIR 临时扫描。
+        self.topology_manager = None
+        self._map_name = ""           # 最近一次显式切图的地图名（快照 map.id）
+        self._sync_route_from_sidecar()
 
     # ── 对外主入口 ──────────────────────────────────────────────────
     def update(self, player, monsters, ladders=(), now=None, frame_width=0,
                allow_switch=True, layer_band=None, layer_source="screen",
                minimap_point=None, minimap_valid=False, stuck_enabled=True):
         now = self.clock() if now is None else float(now)
+        self._ticking = True
         monsters = list(monsters or ())
         # ladders 仍按原签名接收（main 直接透传 frame.ladders），但第二步起不参与
         # 任何决策：换层只认拓扑 ladder 边的 x。模型没有梯子类时这里恒为空，
@@ -254,6 +284,7 @@ class CombatFSM:
         ladders = list(ladders or ())
         self.layer_band = None if layer_band is None else int(layer_band)
         self.layer_source = str(layer_source or "screen")
+        self._trace_frame(now, player)
         self.blacklist.purge(now)
         self._prune_platform_avoid(now)
         self.nearby_count = self._count_nearby(player, monsters)
@@ -268,6 +299,16 @@ class CombatFSM:
             self._micro_until = 0.0
             if self.state == "stuck_escape":
                 self.controller.set_direction(None)
+
+        # 控制台暂停：复用 _self_pause_until 的“只抬键、不推进任何决策”语义。
+        # 必须放在看门狗之前——暂停期间不判卡死、不进反向脱困，也不补 Buff/
+        # 拾取，否则一个暂停指令会变成一串按键动作。
+        if self._command_paused:
+            self.controller.release_all()
+            self.target = None
+            self.target_dist = None
+            self.state = "paused"
+            return self._say("控制台暂停中（已抬键，等待 resume）")
 
         # 连续脱困失败后的安全暂停：只抬键，不推进任何战斗/巡逻
         if now < self._self_pause_until:
@@ -288,12 +329,14 @@ class CombatFSM:
             self.state = "no_player"
             self.target = None
             self.target_dist = None
+            self._pose = None         # 快照里不能给控制台一个过期的坐标
             return self._say("未检测到玩家（已释放方向键）")
 
         # 平台统计与踩稳判定每帧都算：换台触发依赖它们
         self.platform_alive = count_platform_alive(monsters, player, frame_width)
         self.steady = self._update_steady(now, player)
         self._update_bounds(player)
+        self._capture_pose(player)
 
         # 看门狗：小地图几乎无位移 / 爬梯连续失败 → 抬键 + 轻量脱困 + 重算路径。
         # 有目标且在停止半径内（或刚出过手）时，小地图黄点不动是“站桩输出”的
@@ -433,6 +476,33 @@ class CombatFSM:
         self.dash.reset()             # 不让上次没补完的二段跳在恢复瞬间发出来
         return self._say(reason)
 
+    def resume(self, now=None, reason="恢复挂机"):
+        """suspend() 的逆操作：清瞬态计时后从“无怪待机”重新开始。
+
+        清理项与 exit_override 完全同口径（看门狗/路径/锁定/前摇/脱困），
+        但状态落回 idle 而不是 override——控制台恢复不是外部接管，不能把
+        接管态写进 state，否则 HUD 与后续判断都会以为还在人工接管。
+        """
+        now = self.clock() if now is None else float(now)
+        self._clear_path_cache("恢复挂机")
+        self._reset_lock()
+        self._reset_patrol()
+        self._full_since = None
+        self._landing_until = float("-inf")
+        self._buff_plan = None
+        self._pickup_plan = None
+        self._micro_until = 0.0
+        self._self_pause_until = float("-inf")
+        self._ladder_fail_count = 0
+        self._ladder_settle_until = float("-inf")
+        self.watchdog.reset()
+        self.controller.reset_transients(now)
+        self._idle_since = now
+        self.state = "idle"
+        self.target = None
+        self.target_dist = None
+        return self._say(reason)
+
     # ── 外部高优接管（第六阶段）──────────────────────────────────────
     def enter_override(self, now=None, reason="外部高优接管"):
         """进入接管：立刻抬键、清路径、冻结所有挂机决策。
@@ -542,7 +612,410 @@ class CombatFSM:
         self.state = "idle"
         self.target = None
         self.target_dist = None
+        # 快照用的航点进度：换图后旧索引毫无意义，必须归零。
+        # 拓扑真的换了才从新图的 sidecar 重读航点；同图换线只回退进度，
+        # 不能把控制台刚用 set_route 设好（但未落盘）的航点悄悄清掉。
+        self.route["index"] = 0
+        if topology is not None:
+            self._map_name = ""
+            self._sync_route_from_sidecar()
         return self._say("换图完成，已重置寻路与状态")
+
+    # ── 控制台接口（第二步：只读快照 + 命令入口）──────────────────────
+    def bind_estop_source(self, source):
+        """注入只读停机状态来源（security 停机链路 / 主循环 running 标志）。
+
+        只读：本方法只保存引用，snapshot_state() 取值时调用一次，不按键、
+        不抛异常；取值失败按“未停机”处理（宁可显示 running，也不能因为
+        读停机源出错把整个挂机状态误报成 estop）。
+        """
+        self._estop_source = source
+        return self
+
+    def _estop_active(self):
+        """当前是否处于停机态；支持 callable / dict / 带状态属性的对象 / bool。"""
+        source = self._estop_source
+        if source is None:
+            return False
+        try:
+            value = source() if callable(source) else source
+        except Exception as e:                                   # noqa: BLE001
+            logger.warning("停机状态来源取值失败（按未停机处理）: %s", e)
+            return False
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, dict):
+            for key in ("estop", "stopped", "stop"):
+                if key in value:
+                    return bool(value[key])
+            return False
+        for name in ("estop", "stopped", "is_stopped", "halted"):
+            if hasattr(value, name):
+                try:
+                    return bool(getattr(value, name))
+                except Exception:                                # noqa: BLE001
+                    return False
+        # 认不出的类型一律不算停机：只有显式停机信号才能盖过 running
+        return False
+
+    def _capture_pose(self, player):
+        """记录本帧玩家姿态（快照 pose 用）；取不到中心/脚底就置 None。"""
+        center = _center(player)
+        feet = _feet(player)
+        if center is None or feet is None:
+            self._pose = None
+            return
+        band = self.layer_band
+        if band is None:
+            band = platform_band(feet[1])
+        self._pose = {"x": float(center[0]), "y": float(feet[1]),
+                      "band": None if band is None else int(band),
+                      "source": str(self.layer_source or "screen")}
+
+    def _runtime_state(self):
+        """控制台状态字：estop > paused > running > standby。
+
+        standby 只表示“现在没在动作”：主循环还没调用过 update（引擎没跑起来）
+        或本帧没看到玩家；paused 是被显式暂停（控制台 suspend / 主循环异常
+        暂停），两者对控制台的含义完全不同，不能合并。
+        """
+        if self._estop_active():
+            return "estop"
+        if self._command_paused or self.state == "paused":
+            return "paused"
+        if self._ticking and self.state != "no_player":
+            return "running"
+        return "standby"
+
+    def _map_identity(self):
+        """快照 map：id = 拓扑索引键（文件名 stem），name = JSON 里的 map_name。"""
+        topology = self.topology
+        mid = str(self._map_name or "").strip()
+        if not mid:
+            manager = self.topology_manager
+            if manager is not None:
+                mid = str(getattr(manager, "current", "") or "").strip()
+        if not mid:
+            source = str(getattr(topology, "source", "") or "")
+            if source.lower().endswith(".json"):
+                mid = os.path.splitext(os.path.basename(source))[0]
+        name = str(getattr(topology, "map_name", "") or "").strip() or None
+        return {"id": mid or None, "name": name}
+
+    @staticmethod
+    def _snapshot_step(step):
+        """快照里的路径段：key 里的 tuple 转 list，控制台可直接 JSON 序列化。"""
+        data = dict(step)
+        key = data.get("key")
+        if isinstance(key, tuple):
+            data["key"] = list(key)
+        return data
+
+    def snapshot_state(self):
+        """只读快照（控制台按契约消费）：不按键、不改状态、不写盘。
+
+        字段形状即对外契约，新增字段只能往后加，不能改既有键的类型：
+        state / map / path / route / edge_state / pose。
+        """
+        topology = self.topology
+        return {
+            "state": self._runtime_state(),
+            "map": self._map_identity(),
+            "path": {
+                "goal": None if self._path_goal is None
+                        else int(self._path_goal),
+                "steps": [self._snapshot_step(step) for step in self._path],
+                "index": int(self._path_done),
+            },
+            "route": {
+                "enabled": bool(self.route.get("enabled")),
+                "waypoints": [[wp[0], wp[1]]
+                              for wp in self.route.get("waypoints") or ()],
+                "index": int(self.route.get("index", 0)),
+            },
+            "edge_state": {
+                "penalties": [
+                    {"key": [key[0], int(key[1]), int(key[2]), int(key[3])],
+                     "count": int(count)}
+                    for key, count in sorted(
+                        topology.edge_penalties.items())],
+                "disabled": [[action, int(from_id), int(to_id)]
+                             for action, from_id, to_id
+                             in sorted(topology.disabled_edges)],
+            },
+            "pose": None if self._pose is None else dict(self._pose),
+        }
+
+    def apply_command(self, cmd, args=None):
+        """控制台命令入口，返回 {"ok": bool, "error": str|None}。
+
+        支持 pause / resume / switch_map / set_disabled / clear_penalties /
+        set_route；stop 故意不在这里（停机必须由 main 走 security 链路）。
+        ok=False 时 error 写清原因；其中“内存已生效但未持久化”的情况改动
+        依然立即生效，与 MapTopology.disable_edge 的既有口径保持一致。
+        同一命令重复执行是幂等的：不会重复挂暂停、不会把航点进度打回 0。
+        """
+        handler = {
+            "pause": self._cmd_pause,
+            "resume": self._cmd_resume,
+            "switch_map": self._cmd_switch_map,
+            "set_disabled": self._cmd_set_disabled,
+            "clear_penalties": self._cmd_clear_penalties,
+            "set_route": self._cmd_set_route,
+        }.get(str(cmd or "").strip().lower())
+        if handler is None:
+            return {"ok": False,
+                    "error": f"未知命令 {cmd!r}"
+                             f"（支持 {'/'.join(COMMAND_NAMES)}）"}
+        try:
+            return handler(dict(args or {}))
+        except Exception as e:                                   # noqa: BLE001
+            logger.warning("🎛️ 控制台命令 %s 执行失败: %s", cmd, e)
+            return {"ok": False, "error": f"{cmd} 执行失败: {e}"}
+
+    def _cmd_pause(self, args):
+        """暂停：复用 suspend（抬键 + 冻结计时），update() 里另有只读门禁。"""
+        if not self._command_paused:
+            self._command_paused = True
+            self.suspend(self.clock(), "控制台暂停")
+            logger.info("🎛️ 控制台暂停：已抬键并冻结决策")
+        return {"ok": True, "error": None}
+
+    def _cmd_resume(self, args):
+        """恢复：只解除“控制台暂停”，不越权解除主循环的异常/路人暂停。"""
+        if self._command_paused:
+            self._command_paused = False
+            self.resume(self.clock(), "控制台恢复")
+            logger.info("🎛️ 控制台恢复：已清除暂停并重新计时")
+        return {"ok": True, "error": None}
+
+    def _load_topology_for_switch(self, name):
+        """按地图名取拓扑：优先注入的 TopologyManager，其次按配置目录临时扫描。"""
+        manager = self.topology_manager
+        if manager is None:
+            try:
+                from .topology_manager import TopologyManager
+                manager = TopologyManager()
+            except Exception as e:                               # noqa: BLE001
+                return None, f"拓扑管理器不可用: {e}"
+        topo = manager.load(name)
+        if topo is None:
+            errors = list(getattr(manager, "errors", ()) or ())
+            reason = errors[-1] if errors else "未知原因"
+            return None, f"{name} 加载失败：{reason}"
+        return topo, ""
+
+    def _cmd_switch_map(self, args):
+        """切图：复用现有切图/热重载入口 reset_after_map_change。
+
+        切图后必须清惩罚、清航点进度、重置 pose/band：旧图的边惩罚/航点索引/
+        层 key 套到新图只会把好路让开或按错的层走位。
+        """
+        name = str(args.get("name") or "").strip()
+        if not name:
+            return {"ok": False, "error": "switch_map 需要 name"}
+        topo, error = self._load_topology_for_switch(name)
+        if topo is None:
+            return {"ok": False, "error": error}
+        old = self.topology
+        self.controller.release_all()
+        self.reset_after_map_change(self.clock(), topology=topo)
+        # 旧实例的惩罚表也要清：控制台/诊断可能还握着它的引用做对比
+        if old is not topo:
+            try:
+                old.clear_edge_penalties()
+            except Exception as e:                               # noqa: BLE001
+                logger.warning("切图清空旧拓扑惩罚失败（继续）: %s", e)
+        self._map_name = name
+        self.layer_band = None
+        self.layer_source = "screen"
+        self._pose = None
+        logger.info("🎛️ 控制台切图 → %s：已清惩罚/航点进度并复位姿态与层", name)
+        return {"ok": True, "error": None}
+
+    def _cmd_set_disabled(self, args):
+        """热更新禁用边：改内存集合后下一次 plan() 立即绕开该边。"""
+        action = str(args.get("action") or "").strip().lower()
+        if not action:
+            return {"ok": False, "error": "set_disabled 需要 action"}
+        try:
+            from_id = int(args.get("from"))
+            to_id = int(args.get("to"))
+        except Exception:                                        # noqa: BLE001
+            return {"ok": False, "error": "set_disabled 需要整数 from/to"}
+        disabled = bool(args.get("disabled", True))
+        if disabled:
+            ok, detail = self.topology.disable_edge(action, from_id, to_id)
+        else:
+            ok, detail = self.topology.enable_edge(action, from_id, to_id)
+        logger.info("🎛️ 控制台%s边 %s %s->%s：%s",
+                    "禁用" if disabled else "恢复", action, from_id, to_id,
+                    detail)
+        return {"ok": bool(ok), "error": None if ok else detail}
+
+    def _cmd_clear_penalties(self, args):
+        """清空失败惩罚表（换图/人工纠偏用）；惩罚本来就只在内存里。"""
+        count = self.topology.clear_edge_penalties()
+        logger.info("🎛️ 控制台清空失败惩罚：%d 条", count)
+        return {"ok": True, "error": None}
+
+    def _cmd_set_route(self, args):
+        """设置巡逻航点：写内存 + 落盘 sidecar（maps.<map>.route）。"""
+        if "waypoints" not in args and "enabled" not in args:
+            return {"ok": False, "error": "set_route 需要 enabled 或 waypoints"}
+        errors = []
+        if "waypoints" in args:
+            route = normalize_route({"enabled": True,
+                                     "waypoints": args.get("waypoints")},
+                                    errors)
+            if errors:
+                return {"ok": False, "error": "; ".join(errors[:3])}
+            waypoints = route["waypoints"]
+        else:
+            waypoints = list(self.route.get("waypoints") or ())
+        if "enabled" in args:
+            enabled = bool(args.get("enabled"))
+        else:
+            enabled = bool(self.route.get("enabled"))
+        if waypoints != self.route.get("waypoints"):
+            # 航点集合变了，旧进度对应的已经是另一个点，必须回零
+            self.route["index"] = 0
+        self.route["enabled"] = enabled
+        self.route["waypoints"] = waypoints
+        ok, detail = self._persist_route()
+        logger.info("🎛️ 控制台航点：enabled=%s 共 %d 个点%s",
+                    enabled, len(waypoints), "" if ok else f"（{detail}）")
+        return {"ok": bool(ok), "error": None if ok else detail}
+
+    def _route_nav_file(self):
+        """当前拓扑的 sidecar 读写口；拓扑不是磁盘 JSON 时返回 None。
+
+        已绑定（NAV_STATE_ENABLED=True 时 attach_nav_state 过）就直接复用，
+        否则按拓扑文件路径现建一个——航点是控制台显式设置的运行态数据，
+        不该被“禁用边持久化”的总开关连坐禁掉。
+        """
+        store = getattr(self.topology, "_nav_file", None)
+        if store is not None:
+            return store
+        source = str(getattr(self.topology, "source", "") or "")
+        if not source.lower().endswith(".json") or not os.path.isfile(source):
+            return None
+        try:
+            return NavStateFile(source)
+        except Exception as e:                                   # noqa: BLE001
+            logger.warning("航点 sidecar 初始化失败: %s", e)
+            return None
+
+    def _persist_route(self):
+        """把内存航点写回 sidecar；没有可写路径时只报原因，内存照常生效。"""
+        store = self._route_nav_file()
+        if store is None:
+            return False, ("当前拓扑没有 nav_state.json 路径（内联拓扑或文件不存在），"
+                           "航点只在内存生效")
+        return store.write_route(self.route.get("enabled"),
+                                 self.route.get("waypoints") or ())
+
+    def _sync_route_from_sidecar(self):
+        """换图/启动时把 sidecar 里的 maps.<map>.route 读进内存。
+
+        没有文件、没有 route 块、文件损坏一律降级为“关闭航点 + 空表”，
+        并把原因记进拓扑的 state_errors（只告警，不影响主循环）。
+        """
+        errors = []
+        store = self._route_nav_file()
+        raw = {}
+        if store is not None:
+            try:
+                raw = store.read_route()
+            except Exception as e:                               # noqa: BLE001
+                errors.append(f"读取航点失败: {e}")
+            errors.extend(getattr(store, "last_errors", ()) or ())
+        route = normalize_route(raw, errors)
+        self.route = {"enabled": route["enabled"],
+                      "waypoints": route["waypoints"], "index": 0}
+        if errors:
+            try:
+                self.topology.state_errors.extend(errors)
+            except Exception:                                    # noqa: BLE001
+                pass
+            logger.warning("🧭 航点 sidecar 读取有问题（已按空表处理）: %s",
+                           "; ".join(errors[:3]))
+        return self.route
+
+    # ── 航点巡逻（无拓扑目标时的确定性走位）──────────────────────────
+    def _route_step(self, now, player, frame_width):
+        """按航点巡逻；返回空串表示“这次不走航点”，交给原巡逻/爬梯逻辑。"""
+        waypoints = self.route.get("waypoints") or ()
+        if not self.route.get("enabled") or not waypoints:
+            return ""
+        if self._switch_until > 0.0:
+            # 航点换层/换台进行中：走位由拓扑路径决定，别和航点方向抢键
+            return ""
+        index = int(self.route.get("index", 0)) % len(waypoints)
+        target_x, band = waypoints[index]
+        # 航点标了另一层：先复用换台路径过去；走不过去才退回同层走 x
+        if (band is not None and self.layer_band is not None
+                and int(band) != int(self.layer_band)
+                and self._start_route_switch(now, player, int(band))):
+            return self._switch_step(now, player, (), frame_width)
+
+        center = _center(player)
+        if center is None:
+            return ""
+        px = center[0]
+        target = float(target_x)
+        if self.x_bounds is not None:
+            # 航点写在平台边界外时按安全区间夹住：宁可提前算到达，也不走掉平台
+            left, right = self.x_bounds
+            target = min(max(target, left), right)
+        if abs(target - px) <= float(cfg.LADDER_APPROACH_TOLERANCE):
+            self.route["index"] = (index + 1) % len(waypoints)
+            self.controller.set_direction(None)
+            self.state = "route"
+            return (f"巡逻航点 {index + 1}/{len(waypoints)} 到达"
+                    f" x={target:.0f}，前往下一个")
+        self._patrol_dir = "right" if target > px else "left"
+        self.controller.set_direction(self._patrol_dir)
+        self.state = "route"
+        # 航点走位不加位移技：航点是确定性坐标，赶路技的二段跳会把落点打偏，
+        # 也会让“到达/回传 index”的判定跟着按键节拍漂移。
+        return (f"巡逻航点 {index + 1}/{len(waypoints)}：向{self._patrol_dir}"
+                f"走 x={target:.0f}（差 {abs(target - px):.0f}px）")
+
+    def _start_route_switch(self, now, player, band):
+        """航点在别的层：按拓扑规划过去并复用换台执行器；不可达返回 False。"""
+        if not self.topology.active:
+            return False
+        feet = _feet(player)
+        center = _center(player)
+        px = center[0] if center is not None else None
+        node = self.topology.node_for(
+            self.layer_band, feet[1] if feet is not None else None, x=px)
+        if node is None:
+            return False
+        candidates = [n for n in self.topology.platforms
+                      if n.y_band == int(band)
+                      and n.platform_id != node.platform_id]
+        if px is not None:
+            candidates.sort(key=lambda n: abs(n.center_x - float(px)))
+        for goal in candidates:
+            steps = self.topology.plan(node.platform_id, goal.platform_id)
+            if not steps:
+                continue
+            self._switch_until = now + float(cfg.PLATFORM_SWITCH_TIMEOUT)
+            self._switch_from_feet_y = feet[1] if feet is not None else None
+            self._switch_from_layer = self.layer_band
+            self._switch_from_layer_source = self.layer_source
+            self._clear_path_cache("巡逻航点换层")
+            self._path = steps
+            self._path_goal = goal.platform_id
+            self._step_until = 0.0
+            self._grabbed_step = False
+            self._await_until = 0.0
+            self._reset_lock()
+            self.state = "switch"
+            return True
+        return False
 
     @property
     def busy_climbing(self):
@@ -870,6 +1343,8 @@ class CombatFSM:
             self._ladder_settle_until = float("-inf")
             if self._path:
                 arrived = self._path.pop(0)
+                self._path_done += 1      # 快照 path.index：已走完的段数
+                self._trace_step_phase(now, arrived, "ok")
                 # 回执闭环：这一段真的换层成功 → 惩罚减 1（最低 0）。
                 self._apply_receipt(
                     self._step_executor.note_arrived(arrived, now))
@@ -882,6 +1357,7 @@ class CombatFSM:
                 self._switch_from_feet_y = feet[1] if feet is not None else None
                 self._switch_until = now + float(cfg.PLATFORM_SWITCH_TIMEOUT)
                 return True
+            self._trace_landed(now)
             self._reset_path()          # 到达目标层：正常完成，不计“清空重算”
             # 爬梯换层后先站稳一下再接怪，避免刚上梯就贴脸开打
             self._landing_until = now + humanize_pm(
@@ -895,9 +1371,11 @@ class CombatFSM:
             self._ladder_fail_count += 1
             if self._path:
                 # 回执闭环：整段换台超时 → 当前这一段记一次失败惩罚。
+                self._trace_step_phase(now, self._path[0], "timeout")
                 self._apply_receipt(
                     self._step_executor.note_failed(
                         self._path[0], now, "switch_timeout"))
+            self._trace_close_climb(now)
             self._clear_path_cache("换台超时", kind="timeout")
             self._switch_until = 0.0
             self._switch_from_feet_y = None
@@ -1002,11 +1480,21 @@ class CombatFSM:
         两条分支的按键语义、动作文本与计时字段完全一致（verify_nav_planning
         用同一脚本分别跑两条路径做 A/B 逐帧对比）。
         """
+        # 轨迹钩子：只在录制开启时读按键时间戳/下跳状态，关闭时零额外调用。
+        tracing = nav_trace.enabled()
+        before_jump = (getattr(self.controller, "last_jump_time", None)
+                       if tracing else None)
+        before_down = (bool(self.controller.down_jump_active())
+                       if tracing else None)
+        self._trace_step_start(now, step)
         if bool(getattr(cfg, "NAV_STEP_EXECUTOR_ENABLED", False)):
             pc = _center(player)
-            return self._step_executor.execute(
+            action = self._step_executor.execute(
                 now, step, None if pc is None else pc[0], self)
-        return self._execute_step_legacy(now, player, step)
+        else:
+            action = self._execute_step_legacy(now, player, step)
+        self._trace_after_execute(now, step, before_jump, before_down)
+        return action
 
     def _execute_step_legacy(self, now, player, step):
         """执行一段路径：走到指定 x 后抓梯/下跳/起跳（改造前的唯一路径）。"""
@@ -1074,9 +1562,11 @@ class CombatFSM:
         self._ladder_fail_count += 1
         if self._path:
             # 回执闭环：这一段没走到 → 记一次失败惩罚（把下一次规划让开）。
+            self._trace_step_phase(now, self._path[0], "timeout")
             self._apply_receipt(
                 self._step_executor.note_failed(
                     self._path[0], now, "step_timeout"))
+        self._trace_close_climb(now)
         self._clear_path_cache("换台路径受阻", kind="blocked")
         if goal is not None:
             self._blocked_goals[goal] = now + float(cfg.TOPOLOGY_STEP_RETRY_SEC)
@@ -1113,6 +1603,93 @@ class CombatFSM:
                     step.get("key"), value)
         return value
 
+    # ── 轨迹录制钩子（src/nav_trace；默认关闭时全部 no-op）─────────────
+    @staticmethod
+    def _step_key(step):
+        """与 step_executor._enter_step 同口径：优先 key，缺失时按字段拼。"""
+        key = step.get("key")
+        if key is None:
+            key = (step.get("action"), step.get("from"),
+                   step.get("to"), step.get("x"))
+        return key
+
+    def _trace_frame(self, now, player):
+        """每帧一条 obs；同时补发巡逻爬梯的 climb_end（没有换台路径时）。"""
+        if not nav_trace.enabled():
+            return
+        band = self.layer_band
+        if (self._trace_climbing and band is not None
+                and self._trace_last_band is not None
+                and int(band) != int(self._trace_last_band)):
+            nav_trace.event(now, "climb_end")
+            self._trace_climbing = False
+            # 换台路径由 _switch_active 的完成分支发 landed；纯巡逻爬梯只能在
+            # 这里补，否则轨迹里会永远停在 climb_start。
+            if self._switch_until <= 0.0:
+                nav_trace.event(now, "landed")
+        self._trace_last_band = band
+
+        center = _center(player)
+        feet = _feet(player)
+        x = None if center is None else center[0]
+        y = None if feet is None else feet[1]
+        valid = x is not None and y is not None
+        nav_trace.observe(now, x, y, band, self.layer_source, valid=valid)
+
+    def _trace_step_start(self, now, step):
+        if not nav_trace.enabled():
+            return
+        key = self._step_key(step)
+        if key == self._trace_step_key:
+            return
+        self._trace_step_key = key
+        nav_trace.step(now, step.get("action"), step.get("to"), key, "start")
+
+    def _trace_step_phase(self, now, step, phase):
+        if not nav_trace.enabled():
+            return
+        nav_trace.step(now, step.get("action"), step.get("to"),
+                       self._step_key(step), phase)
+        if phase in ("ok", "timeout"):
+            # 这一段已经收尾：清掉去重 key，同一对平台重试时要能再发一条
+            # start，否则轨迹里只剩孤立回执，回放会漏段、proposal 少算失败。
+            self._trace_step_key = None
+
+    def _trace_after_execute(self, now, step, before_jump, before_down):
+        """按键原语真的发出后再记事件：抓梯/起跳/下跳都以控制器状态为准。"""
+        if not nav_trace.enabled():
+            return
+        if (str(step.get("action") or "") == "ladder"
+                and self._grabbed_step and not self._trace_climbing):
+            self._trace_climb_start(now)
+        after_jump = getattr(self.controller, "last_jump_time", None)
+        jumped = (before_jump is not None and after_jump is not None
+                  and after_jump != before_jump)
+        started_down = False
+        if before_down is not None:
+            started_down = (not before_down
+                            and bool(self.controller.down_jump_active()))
+        if jumped or started_down:
+            nav_trace.event(now, "jump_off")
+
+    def _trace_climb_start(self, now):
+        if not nav_trace.enabled() or self._trace_climbing:
+            return
+        self._trace_climbing = True
+        nav_trace.event(now, "climb_start")
+
+    def _trace_close_climb(self, now):
+        if not nav_trace.enabled() or not self._trace_climbing:
+            return
+        self._trace_climbing = False
+        nav_trace.event(now, "climb_end")
+
+    def _trace_landed(self, now):
+        if not nav_trace.enabled():
+            return
+        self._trace_close_climb(now)
+        nav_trace.event(now, "landed")
+
     def _switch_fallback(self, now, player, ladders, frame_width):
         """没有拓扑/不可达时的降级：只在本层来回巡逻，不按画面梯子框猜位置。
 
@@ -1129,6 +1706,9 @@ class CombatFSM:
         self._step_until = 0.0
         self._grabbed_step = False
         self._await_until = 0.0
+        # 快照 path.index 只对“当前这条路径”有意义：重算/清空都要回零，
+        # 否则旧路径的进度会挂到新路径上，控制台看到 3/2 这种数字。
+        self._path_done = 0
         executor = getattr(self, "_step_executor", None)
         if executor is not None:
             executor.reset()
@@ -1311,6 +1891,12 @@ class CombatFSM:
             self.state = "idle"
             return f"待机（视野无怪 {idle:.1f}s）"
 
+        # 控制台航点优先于随机巡逻/随机爬梯：设了航点就按航点走，
+        # 否则“巡逻”和“航点”会互相拉扯，来回折返。
+        route_action = self._route_step(now, player, frame_width)
+        if route_action:
+            return route_action
+
         ladder_action = self._ladder_step(now, player, ladders)
         if ladder_action:
             return ladder_action
@@ -1390,6 +1976,7 @@ class CombatFSM:
                 cfg.PLATFORM_LADDER_SETTLE_SEC)
             self._ladder_target = None
             controller.press_ladder()
+            self._trace_climb_start(now)
             return "抓梯尝试换层"
         self._patrol_dir = "right" if lx > px else "left"
         self._patrol_until = now + float(cfg.PATROL_SWITCH_SEC[0])

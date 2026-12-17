@@ -16,7 +16,11 @@
   · 第一步闭环：choose_goal 按 score 依次试可达候选、全部出边被禁用时
     fail-open 告警并回退巡逻、步骤回执（失败加价/成功减 1/最低 0）、
     换图清空惩罚、步骤执行器新旧路径 A/B 逐帧等价、走廊开关关闭零差异、
-    POSE_* 全关时 band() 与 LayerResolver 逐字段等价。
+    POSE_* 全关时 band() 与 LayerResolver 逐字段等价；
+  · 第二步控制台接口：snapshot_state() 的字段形状与 standby/running/paused/
+    estop 口径、命令幂等、暂停期间只抬键不脱困、switch_map 清惩罚/航点进度/
+    pose/band、route 航点读写 sidecar 与巡逻回传 index、禁用边热更立即影响
+    plan()、clear_penalties 清表。
 
 跑法：python -m tools.verify_nav_planning
 退出码：0=全部通过；1=有失败。
@@ -814,6 +818,466 @@ def test_pose_band_equivalence():
             setattr(cfg, name, value)
 
 
+# ── 第二步：控制台只读快照 / 命令入口 / 航点 ─────────────────────────
+def _snapshot_keys():
+    return {"state", "map", "path", "route", "edge_state", "pose"}
+
+
+def _write_nav_state(directory, payload):
+    """直接手写 sidecar（模拟上一轮运行留下的导航状态）。"""
+    path = os.path.join(str(directory), DEFAULT_NAV_STATE_FILENAME)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, ensure_ascii=False)
+    return path
+
+
+def _read_json(path):
+    with open(path, "r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def _two_step_topology():
+    """1(层0) → 2(层1) → 3(层2)，用于验证快照 path.index 逐段前进。"""
+    return parse_topology({"platforms": [
+        {"platform_id": 1, "y_band": 0, "x_min": 0, "x_max": 1300},
+        {"platform_id": 2, "y_band": 1, "x_min": 0, "x_max": 1300},
+        {"platform_id": 3, "y_band": 2, "x_min": 0, "x_max": 1300},
+    ], "edges": [
+        {"from": 1, "to": 2, "type": "ladder", "x": 500},
+        {"from": 2, "to": 3, "type": "ladder", "x": 500},
+    ]}, "two")
+
+
+def test_console_snapshot(directory):
+    print("\n【15】snapshot_state：契约形状 / standby→running / pose / path.index")
+    fsm, _ctrl, _clock = _make_fsm()
+    snap = fsm.snapshot_state()
+    check("顶层键与契约逐字一致", set(snap) == _snapshot_keys(), sorted(snap))
+    check("没跑过主循环 → standby", snap["state"] == "standby", snap["state"])
+    check("map 为 {id:None,name:None}",
+          snap["map"] == {"id": None, "name": None}, snap["map"])
+    check("path 空表形状",
+          snap["path"] == {"goal": None, "steps": [], "index": 0}, snap["path"])
+    check("route 关闭/空表/index 0",
+          snap["route"] == {"enabled": False, "waypoints": [], "index": 0},
+          snap["route"])
+    check("edge_state 两个空列表",
+          snap["edge_state"] == {"penalties": [], "disabled": []},
+          snap["edge_state"])
+    check("无玩家时 pose 为 None", snap["pose"] is None)
+    check("快照可 JSON 序列化", json.dumps(snap, ensure_ascii=False) is not None)
+
+    fsm.update(_player(600), [], now=0.0, frame_width=1366)
+    snap = fsm.snapshot_state()
+    check("跑过一帧且有玩家 → running", snap["state"] == "running",
+          snap["state"])
+    check("pose 四字段齐全",
+          set(snap["pose"]) == {"x", "y", "band", "source"},
+          sorted(snap["pose"]))
+    check("pose 数值来自本帧玩家",
+          abs(snap["pose"]["x"] - 600.0) < 1e-9
+          and abs(snap["pose"]["y"] - 400.0) < 1e-9, snap["pose"])
+    fsm.update(None, [], now=0.2, frame_width=1366)
+    snap = fsm.snapshot_state()
+    check("看不到玩家 → standby 且 pose 归 None",
+          snap["state"] == "standby" and snap["pose"] is None,
+          (snap["state"], snap["pose"]))
+
+    # 地图标识：id 取拓扑文件名（索引键），name 取 JSON 里的 map_name
+    path = _write_map(directory, "alpha", {
+        "map_name": "甲图", "platforms": _platforms(),
+        "edges": [{"from": 1, "to": 2, "type": "ladder", "x": 640}],
+    })
+    fsm.topology = load_topology(path=path)
+    snap = fsm.snapshot_state()
+    check("map.id = 拓扑文件名 stem", snap["map"]["id"] == "alpha", snap["map"])
+    check("map.name = JSON map_name", snap["map"]["name"] == "甲图", snap["map"])
+
+    # path：两段路径走完第一段后 index=1、剩余 1 段
+    topo = _two_step_topology()
+    fsm2, ctrl2, _clock2 = _make_fsm(topo)
+    fsm2._switch_until = 10.0
+    fsm2._switch_from_layer = 0
+    fsm2._switch_from_feet_y = 400.0
+    fsm2.layer_band = 0
+    fsm2.layer_source = "screen"
+    fsm2._path = topo.plan(1, 3)
+    fsm2._path_goal = 3
+    snap = fsm2.snapshot_state()
+    check("path 记录目标与剩余段数",
+          snap["path"]["goal"] == 3 and len(snap["path"]["steps"]) == 2,
+          snap["path"])
+    check("step.key 转成 list（控制台可直接序列化）",
+          isinstance(snap["path"]["steps"][0]["key"], list),
+          snap["path"]["steps"])
+    fsm2.layer_band = 1
+    ctrl2.events.clear()
+    fsm2._switch_active(0.5, _player(500, 600))
+    snap = fsm2.snapshot_state()
+    check("走完一段后 index=1 且只剩 1 段",
+          snap["path"]["index"] == 1 and len(snap["path"]["steps"]) == 1,
+          snap["path"])
+
+
+def test_console_pause_resume(directory):
+    print("\n【16】pause / resume：复用 suspend、命令幂等、暂停期不脱困、estop 只读")
+    fsm, ctrl, clock = _make_fsm(_switch_topology())
+    fsm.update(_player(600), [], now=0.0, frame_width=1366)
+    result = fsm.apply_command("pause", {})
+    check("pause 返回 {ok:True,error:None}",
+          result == {"ok": True, "error": None}, result)
+    check("快照立刻变 paused", fsm.snapshot_state()["state"] == "paused")
+    check("内部状态与快照一致（suspend 的 paused）", fsm.state == "paused",
+          fsm.state)
+    check("重复 pause 幂等",
+          fsm.apply_command("pause", {})["ok"] is True
+          and fsm.snapshot_state()["state"] == "paused")
+
+    ctrl.events.clear()
+    texts = []
+    for index in range(12):
+        now = 1.0 + index * 0.5
+        clock.set(now)
+        texts.append(fsm.update(_player(600), [], now=now, frame_width=1366,
+                                minimap_point=(20, 20), minimap_valid=True))
+    check("暂停期间只发抬键事件（无方向/抓梯/跳跃）",
+          all(event[0] == "dir" and event[1] is None for event in ctrl.events),
+          ctrl.events)
+    check("暂停期间不被看门狗改成脱困/安全暂停",
+          fsm.state == "paused"
+          and fsm.snapshot_state()["state"] == "paused", fsm.state)
+    check("动作文本写明暂停中", all("暂停" in text for text in texts), texts[-1])
+
+    result = fsm.apply_command("resume", {})
+    check("resume 返回 {ok:True,error:None}",
+          result == {"ok": True, "error": None}, result)
+    check("恢复后快照回到 running",
+          fsm.snapshot_state()["state"] == "running",
+          fsm.snapshot_state()["state"])
+    check("恢复后内部状态回 idle（不是 override）", fsm.state == "idle",
+          fsm.state)
+    clock.set(10.0)
+    text = fsm.update(_player(600), [], now=10.0, frame_width=1366)
+    check("恢复后能正常决策（不再抬键暂停）", "暂停" not in text, text)
+    check("重复 resume 幂等", fsm.apply_command("resume", {})["ok"] is True)
+
+    # estop：只读，来自注入的停机状态源，且优先级最高
+    fsm.bind_estop_source(lambda: {"stopped": True})
+    check("停机源生效 → estop", fsm.snapshot_state()["state"] == "estop",
+          fsm.snapshot_state()["state"])
+    fsm.apply_command("pause", {})
+    check("estop 优先于 paused", fsm.snapshot_state()["state"] == "estop")
+    fsm.bind_estop_source(lambda: False)
+    check("停机解除后回到 paused", fsm.snapshot_state()["state"] == "paused",
+          fsm.snapshot_state()["state"])
+    fsm.apply_command("resume", {})
+    check("停机源不可读时按未停机处理",
+          fsm.bind_estop_source(None) is fsm
+          and fsm.snapshot_state()["state"] == "running",
+          fsm.snapshot_state()["state"])
+    check("stop 不在命令接口里（必须走 security 停机链路）",
+          fsm.apply_command("stop", {})["ok"] is False
+          and "未知命令" in fsm.apply_command("stop", {})["error"],
+          fsm.apply_command("stop", {}))
+
+
+def test_console_switch_map(directory):
+    print("\n【17】switch_map：复用切图入口，清惩罚/航点进度/pose/band")
+    old_enabled = cfg.NAV_STATE_ENABLED
+    cfg.NAV_STATE_ENABLED = True
+    try:
+        _write_map(directory, "alpha_map", {
+            "map_name": "甲图", "platforms": _platforms(),
+            "edges": [{"from": 1, "to": 2, "type": "ladder", "x": 640}],
+        })
+        _write_map(directory, "beta_map", {
+            "map_name": "乙图", "platforms": _platforms(),
+            "edges": [{"from": 1, "to": 2, "type": "ladder", "x": 700}],
+        })
+        _write_nav_state(directory, {"version": 1, "maps": {
+            "beta_map": {"route": {"enabled": True,
+                                   "waypoints": [[300, None], [900, 1004]]}},
+        }})
+        manager = TopologyManager(directory=directory)
+        fsm, _ctrl, _clock = _make_fsm()
+        fsm.topology_manager = manager
+        alpha = manager.load("alpha_map")
+        check("准备：拓扑管理器索引到两张图",
+              {"alpha_map", "beta_map"}.issubset(set(manager.names)),
+              manager.names)
+        check("准备：能载入起始图", alpha is not None and manager.current == "alpha_map",
+              manager.current)
+        fsm.topology = alpha
+        alpha.penalize_step({"action": "ladder", "from": 1, "to": 2, "x": 640})
+        fsm.route = {"enabled": True, "waypoints": [[100.0, None]], "index": 1}
+        fsm.layer_band = 1004
+        fsm.layer_source = "minimap"
+        fsm._pose = {"x": 1.0, "y": 2.0, "band": 1004, "source": "minimap"}
+        fsm._path = alpha.plan(1, 2)
+        fsm._path_goal = 2
+        fsm._path_done = 1
+
+        result = fsm.apply_command("switch_map", {"name": "beta_map"})
+        check("switch_map 成功返回 ok", result == {"ok": True, "error": None},
+              result)
+        check("管理器当前图切到新图", manager.current == "beta_map",
+              manager.current)
+        check("FSM 拓扑换成新图",
+              str(fsm.topology.source).endswith("beta_map.json"),
+              fsm.topology.source)
+        check("旧拓扑惩罚被清空", alpha.edge_penalties == {},
+              alpha.edge_penalties)
+        check("新拓扑惩罚为空", fsm.topology.edge_penalties == {},
+              fsm.topology.edge_penalties)
+        snap = fsm.snapshot_state()
+        check("快照 map 指向新图",
+              snap["map"] == {"id": "beta_map", "name": "乙图"}, snap["map"])
+        check("路径清空且 index 归零",
+              snap["path"] == {"goal": None, "steps": [], "index": 0},
+              snap["path"])
+        check("route 从新图 sidecar 重读且 index=0",
+              snap["route"]["enabled"] is True and snap["route"]["index"] == 0
+              and snap["route"]["waypoints"] == [[300.0, None], [900.0, 1004]],
+              snap["route"])
+        check("pose/band 被复位",
+              snap["pose"] is None and fsm.layer_band is None
+              and fsm.layer_source == "screen",
+              (snap["pose"], fsm.layer_band, fsm.layer_source))
+
+        bad = fsm.apply_command("switch_map", {"name": "not_exists"})
+        check("未知地图 → ok=False 且说明原因",
+              bad["ok"] is False and bad["error"], bad)
+        missing = fsm.apply_command("switch_map", {})
+        check("缺 name → ok=False",
+              missing["ok"] is False and "name" in missing["error"], missing)
+    finally:
+        cfg.NAV_STATE_ENABLED = old_enabled
+
+
+def test_route_patrol(directory):
+    print("\n【18】route 巡逻：sidecar 读取 / 航点走位 / index 回传 / 换层复用换台")
+    old_enabled = cfg.NAV_STATE_ENABLED
+    # 航点不依赖“禁用边持久化”总开关：总开关关着也要能读写 route
+    cfg.NAV_STATE_ENABLED = False
+    try:
+        map_path = _write_map(directory, "route_map", {
+            "map_name": "巡逻图", "platforms": [
+                {"platform_id": 1, "y_band": 0, "x_min": 0, "x_max": 1300},
+                {"platform_id": 2, "y_band": 1, "x_min": 0, "x_max": 1300},
+            ], "edges": [{"from": 1, "to": 2, "type": "ladder", "x": 640}],
+        })
+        _write_nav_state(directory, {"version": 1, "maps": {
+            "route_map": {"route": {"enabled": True,
+                                    "waypoints": [[300, 0], [900, 0]]}},
+        }})
+        fsm, ctrl, clock = _make_fsm()
+        fsm.topology = load_topology(path=map_path)
+        fsm._sync_route_from_sidecar()
+        check("sidecar 航点读进内存",
+              fsm.route["enabled"] is True
+              and fsm.route["waypoints"] == [[300.0, 0], [900.0, 0]],
+              fsm.route)
+        check("快照 route.index 从 0 开始",
+              fsm.snapshot_state()["route"]["index"] == 0)
+
+        fsm.update(_player(600), [], now=0.0, frame_width=1366, layer_band=0)
+        clock.set(2.0)
+        text = fsm.update(_player(100), [], now=2.0, frame_width=1366,
+                          layer_band=0)
+        check("无怪且航点开启 → 朝第一个航点走",
+              "航点 1/2" in text and "x=300" in text and ctrl.held_dir == "right",
+              (text, ctrl.held_dir))
+        check("走航点时按住方向键", ctrl.held_dir == "right", ctrl.held_dir)
+
+        clock.set(2.2)
+        text = fsm.update(_player(300), [], now=2.2, frame_width=1366,
+                          layer_band=0)
+        check("到达航点 → 抬键并提示下一个",
+              "到达" in text and ctrl.held_dir is None, (text, ctrl.held_dir))
+        check("快照 route.index 前进到 1",
+              fsm.snapshot_state()["route"]["index"] == 1,
+              fsm.snapshot_state()["route"])
+
+        clock.set(2.4)
+        text = fsm.update(_player(750), [], now=2.4, frame_width=1366,
+                          layer_band=0)
+        check("第二个航点继续走向右",
+              "航点 2/2" in text and "x=900" in text and ctrl.held_dir == "right",
+              (text, ctrl.held_dir))
+
+        clock.set(2.6)
+        text = fsm.update(_player(900), [], now=2.6, frame_width=1366,
+                          layer_band=0)
+        check("最后一个航点到达后 index 回环到 0",
+              "到达" in text and fsm.snapshot_state()["route"]["index"] == 0,
+              (text, fsm.snapshot_state()["route"]))
+
+        # 航点标在别的层：复用换台路径，而不是一直往墙上走
+        fsm.route = {"enabled": True, "waypoints": [[640.0, 1]], "index": 0}
+        clock.set(3.0)
+        text = fsm.update(_player(600), [], now=3.0, frame_width=1366,
+                          layer_band=0)
+        check("跨层航点启动换台路径",
+              "换台" in text and fsm.snapshot_state()["path"]["goal"] == 2,
+              (text, fsm.snapshot_state()["path"]))
+        # 收尾：把换台现场清掉，避免影响下面的关闭验证
+        fsm._switch_until = 0.0
+        fsm._reset_path()
+
+        result = fsm.apply_command("set_route", {"enabled": False})
+        check("set_route 可关闭航点并落盘", result["ok"] is True, result)
+        clock.set(4.0)
+        text = fsm.update(_player(100), [], now=4.0, frame_width=1366,
+                          layer_band=0)
+        check("关闭后不再出现航点动作", "航点" not in text, text)
+    finally:
+        cfg.NAV_STATE_ENABLED = old_enabled
+
+
+def test_console_disabled_hot(directory):
+    print("\n【19】set_disabled / clear_penalties：内存热更立即影响规划")
+    old_enabled = cfg.NAV_STATE_ENABLED
+    cfg.NAV_STATE_ENABLED = True
+    try:
+        map_path = _write_map(directory, "edge_map", {
+            "map_name": "禁边图", "platforms": _platforms(),
+            "edges": [
+                {"from": 1, "to": 2, "type": "ladder", "x": 640},
+                {"from": 1, "to": 2, "type": "jump", "x": 700},
+            ],
+        })
+        fsm, _ctrl, _clock = _make_fsm()
+        fsm.topology = load_topology(path=map_path)
+        check("准备：两条边都能规划",
+              len(fsm.topology.plan(1, 2)) == 1, fsm.topology.plan(1, 2))
+
+        result = fsm.apply_command("set_disabled", {
+            "action": "ladder", "from": 1, "to": 2, "disabled": True})
+        check("禁用成功并已持久化",
+              result == {"ok": True, "error": None}, result)
+        check("下一次 plan() 立即改走 jump",
+              [step["action"] for step in fsm.topology.plan(1, 2)] == ["jump"],
+              fsm.topology.plan(1, 2))
+        snap = fsm.snapshot_state()
+        check("快照 disabled 回传 [action,from,to]",
+              snap["edge_state"]["disabled"] == [["ladder", 1, 2]],
+              snap["edge_state"])
+        payload = _read_json(nav_state_path(map_path))
+        check("禁用边写入 sidecar",
+              payload["maps"]["edge_map"]["disabled_edges"]
+              == [{"action": "ladder", "from": 1, "to": 2}], payload)
+        check("重复禁用幂等",
+              fsm.apply_command("set_disabled", {
+                  "action": "ladder", "from": 1, "to": 2,
+                  "disabled": True})["ok"] is True)
+
+        result = fsm.apply_command("set_disabled", {
+            "action": "ladder", "from": 1, "to": 2, "disabled": False})
+        check("恢复后 ladder 重新进规划",
+              result["ok"] is True
+              and any(step["action"] == "ladder"
+                      for step in fsm.topology.plan(1, 2)),
+              fsm.topology.plan(1, 2))
+        check("快照 disabled 变空",
+              fsm.snapshot_state()["edge_state"]["disabled"] == [],
+              fsm.snapshot_state()["edge_state"])
+
+        fsm.topology.penalize_step(fsm.topology.plan(1, 2)[0])
+        penalties = fsm.snapshot_state()["edge_state"]["penalties"]
+        check("快照 penalties 形状为 {key:[a,from,to,x],count}",
+              len(penalties) == 1 and len(penalties[0]["key"]) == 4
+              and penalties[0]["count"] == 1, penalties)
+        result = fsm.apply_command("clear_penalties", {})
+        check("clear_penalties 清空惩罚表",
+              result == {"ok": True, "error": None}
+              and fsm.snapshot_state()["edge_state"]["penalties"] == [], result)
+
+        bad = fsm.apply_command("set_disabled", {"action": "ladder"})
+        check("缺 from/to → ok=False", bad["ok"] is False and bad["error"], bad)
+        check("未知命令 → ok=False",
+              fsm.apply_command("nope", {})["ok"] is False)
+    finally:
+        cfg.NAV_STATE_ENABLED = old_enabled
+
+    old_enabled = cfg.NAV_STATE_ENABLED
+    cfg.NAV_STATE_ENABLED = False
+    try:
+        inline = _switch_topology()
+        fsm2, _ctrl2, _clock2 = _make_fsm(inline)
+        result = fsm2.apply_command("set_disabled", {
+            "action": "ladder", "from": 1, "to": 2, "disabled": True})
+        check("内联拓扑：内存立即生效但明确报未持久化",
+              result["ok"] is False and "未持久化" in result["error"]
+              and inline.plan(1, 2) == [], result)
+    finally:
+        cfg.NAV_STATE_ENABLED = old_enabled
+
+
+def test_console_set_route(directory):
+    print("\n【20】set_route：原子写 sidecar / 保留禁用边 / 命令幂等")
+    old_enabled = cfg.NAV_STATE_ENABLED
+    cfg.NAV_STATE_ENABLED = True
+    try:
+        map_path = _write_map(directory, "route_write", {
+            "map_name": "航点图", "platforms": _platforms(),
+            "edges": [{"from": 1, "to": 2, "type": "ladder", "x": 640}],
+        })
+        NavStateFile(map_path).write({("ladder", 1, 2)})   # 先有禁用边
+        fsm, _ctrl, _clock = _make_fsm()
+        fsm.topology = load_topology(path=map_path)
+        check("准备：禁用边已绑定",
+              fsm.topology.disabled_edges == {("ladder", 1, 2)},
+              fsm.topology.disabled_edges)
+
+        result = fsm.apply_command("set_route", {
+            "enabled": True, "waypoints": [[100, None], [200, 1004]]})
+        check("set_route 成功",
+              result == {"ok": True, "error": None}, result)
+        block = _read_json(nav_state_path(map_path))["maps"]["route_write"]
+        check("route 落盘形状正确",
+              block["route"] == {"enabled": True,
+                                 "waypoints": [[100.0, None], [200.0, 1004]]},
+              block)
+        check("写航点不会清掉禁用边",
+              block["disabled_edges"] == [{"action": "ladder", "from": 1,
+                                           "to": 2}], block)
+        check("快照 route 与落盘一致",
+              fsm.snapshot_state()["route"]["waypoints"]
+              == [[100.0, None], [200.0, 1004]],
+              fsm.snapshot_state()["route"])
+
+        fsm.route["index"] = 1
+        result = fsm.apply_command("set_route", {
+            "enabled": True, "waypoints": [[100, None], [200, 1004]]})
+        check("同参数重复设置幂等（进度不被重置）",
+              result["ok"] is True
+              and fsm.snapshot_state()["route"]["index"] == 1,
+              fsm.snapshot_state()["route"])
+
+        result = fsm.apply_command("set_route", {"waypoints": [[400, None]]})
+        check("改航点后 index 归零",
+              result["ok"] is True
+              and fsm.snapshot_state()["route"]["index"] == 0,
+              fsm.snapshot_state()["route"])
+        check("只传 waypoints 时保留原 enabled",
+              fsm.snapshot_state()["route"]["enabled"] is True)
+
+        bad = fsm.apply_command("set_route", {"waypoints": [[1, 2], "x"]})
+        check("坏航点 → ok=False 且说明原因",
+              bad["ok"] is False and bad["error"], bad)
+        empty = fsm.apply_command("set_route", {})
+        check("缺参数 → ok=False", empty["ok"] is False, empty)
+
+        inline_fsm, _c, _cl = _make_fsm(_switch_topology())
+        result = inline_fsm.apply_command("set_route", {
+            "enabled": True, "waypoints": [[300, None]]})
+        check("内联拓扑无法落盘但内存生效",
+              result["ok"] is False and "nav_state.json" in result["error"]
+              and inline_fsm.route["enabled"] is True, result)
+    finally:
+        cfg.NAV_STATE_ENABLED = old_enabled
+
+
 def main():
     print("=" * 60)
     print("规划层自检（第一步：可执行边 / 惩罚 / 禁用边 / Dijkstra / 闭环）")
@@ -833,6 +1297,12 @@ def main():
         test_executor_ab_equivalence()
         test_corridor_switch()
         test_pose_band_equivalence()
+        test_console_snapshot(directory)
+        test_console_pause_resume(directory)
+        test_console_switch_map(directory)
+        test_route_patrol(directory)
+        test_console_disabled_hot(directory)
+        test_console_set_route(directory)
     finally:
         shutil.rmtree(directory, ignore_errors=True)
     print("-" * 60)

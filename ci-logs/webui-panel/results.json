@@ -1,0 +1,245 @@
+{
+  "html": "/workspace/Auto-main-w5hopzpq/webui/config_panel.html",
+  "total": 39,
+  "passed": 39,
+  "failed": 0,
+  "duration_sec": 7.505,
+  "fatal": null,
+  "checks": [
+    {
+      "name": "渲染 295 个字段卡片",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "36 个分组与导航",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "目录计数与图例文案同步",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "6 个只读字段带锁标记",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "所有字段都有中文名",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "36 个分组都有属性色卡",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "应用窗口三件套齐全",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "标题栏精灵球为内联 SVG",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "无外部图片/脚本/CDN 引用",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "离线加载不发起任何非 file:// 请求",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "状态栏初始汇总正确",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "首屏状态栏在视口内",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "改值后标记已修改",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "同时显示默认值与当前值",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "状态栏实时更新已改动",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "导出 YAML 含改动",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "滚动内容时状态栏仍可见",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "单项重置恢复默认",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "重置后导出不含该键",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "精灵球开关可修改并导出",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "双数值区间导出数组",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "四元区域可修改并导出",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "Buff 列表可新增并导出",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "复杂值 Diff 可读",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "Buff 行可删除",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "越界值显示校验错误",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "状态栏显示错误数且导出不可用",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "校验失败时禁用导出按钮",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "修正后恢复可导出",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "搜索「梯子」命中字段",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "可编辑筛选 267 项",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "只读筛选 6 项",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "启动时读取筛选 208 项",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "需重启筛选 82 项",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "有风险筛选大于 0 项",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "导出弹窗打开且有内容",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "Diff 标签显示逐项差异",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "全部重置清空改动与状态栏",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    },
+    {
+      "name": "刷新后恢复本地草稿",
+      "ok": true,
+      "actual": "",
+      "expected": ""
+    }
+  ],
+  "screenshots": []
+}
