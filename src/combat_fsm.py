@@ -999,7 +999,8 @@ class CombatFSM:
         if px is not None:
             candidates.sort(key=lambda n: abs(n.center_x - float(px)))
         for goal in candidates:
-            steps = self.topology.plan(node.platform_id, goal.platform_id)
+            steps = self.topology.plan(node.platform_id, goal.platform_id,
+                                       start_x=px)
             if not steps:
                 continue
             self._switch_until = now + float(cfg.PLATFORM_SWITCH_TIMEOUT)
@@ -1421,14 +1422,16 @@ class CombatFSM:
         goal = self.topology.choose_goal(
             node.platform_id, self._avoid_until, now, self._blocked_goals,
             planner=lambda cand: bool(
-                self.topology.plan(node.platform_id, cand.platform_id)))
+                self.topology.plan(node.platform_id, cand.platform_id,
+                                   start_x=px)))
         if goal is None:
             # 不是“没有候选”，就是“所有候选都 plan 不出来”。若本节点所有
             # 可执行出边都被人工禁用，属于配置把路全堵死：必须明确告警并
             # fail-open 回退巡逻，不能静默地每帧白算一遍。
             self._warn_failopen(node)
             return False
-        steps = self.topology.plan(node.platform_id, goal.platform_id)
+        steps = self.topology.plan(node.platform_id, goal.platform_id,
+                                   start_x=px)
         if not steps:
             return False
         self._path = steps

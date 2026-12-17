@@ -106,6 +106,8 @@ NAV_STATE_VERSION = 1
 DEFAULT_NAV_STATE_FILENAME = "nav_state.json"
 # sidecar 首次 poll 的哨兵：与“文件不存在（None）”区分，保证 attach 后立刻读一次。
 _UNPOLLED = object()
+# 位置感知寻路里平台内 X 的合并精度（像素）：避免浮点噪声把状态数放大。
+_X_PRECISION = 2
 
 
 def edge_instance_key(action, from_id, to_id, walk_x):
@@ -553,6 +555,42 @@ class MapTopology:
             penalty = int(self.edge_penalties.get(edge.instance_key(), 0))
         return 1.0 + float(penalty)
 
+    def _action_time(self, action):
+        """单段动作的固定时间代价（秒）；未列动作兜底 1.0（不应命中可执行边）。"""
+        if action == "ladder":
+            return float(getattr(cfg, "NAV_LADDER_COST_SEC", 1.5))
+        if action == "drop":
+            return float(getattr(cfg, "NAV_DROP_COST_SEC", 0.45))
+        if action == "jump":
+            return float(getattr(cfg, "NAV_JUMP_COST_SEC", 0.6))
+        return 1.0
+
+    def edge_time_cost(self, edge):
+        """真实时间代价（秒）= 动作本身 + 失败惩罚折算秒数（位置感知时用）。
+
+        惩罚沿用 2^n-1 阶梯（0/1/3/7…），乘 NAV_EDGE_PENALTY_SECONDS 换算成秒；
+        关闭 NAV_EDGE_PENALTY_ENABLED 时惩罚项为 0。走位距离不在这里算——它
+        依赖“从当前落点 X 到触发点 X”的距离，由 _plan_position_aware 逐状态累加。
+        """
+        base = self._action_time(edge.action)
+        penalty = 0.0
+        if bool(getattr(cfg, "NAV_EDGE_PENALTY_ENABLED", False)):
+            penalty = float(self.edge_penalties.get(edge.instance_key(), 0)) \
+                * float(getattr(cfg, "NAV_EDGE_PENALTY_SECONDS", 1.0))
+        return base + penalty
+
+    def _clamp_x(self, pid, x):
+        """把 X 夹进目标平台的 x 区间；平台不存在时原样返回。"""
+        node = self.get(pid)
+        if node is None:
+            return float(x)
+        return min(node.x_max, max(node.x_min, float(x)))
+
+    @staticmethod
+    def _pos_key(pid, x):
+        """位置感知状态键：(平台, X)，X 按 _X_PRECISION 合并，避免状态数放大。"""
+        return (int(pid), round(float(x), _X_PRECISION))
+
     def _penalty_cap(self, cap=None):
         raw = getattr(cfg, "NAV_EDGE_PENALTY_CAP", 7) if cap is None else cap
         try:
@@ -712,13 +750,18 @@ class MapTopology:
         self.state_errors.extend(store.last_errors)
 
     # ── 规划 ────────────────────────────────────────────────────────
-    def plan(self, start_id, goal_id, policy=None, heuristic=0):
+    def plan(self, start_id, goal_id, policy=None, heuristic=0,
+             start_x=None, goal_x=None):
         """Dijkstra 最短路径；返回 as_step() 列表，不可达返回 [].
 
         policy / heuristic 是给后续策略层留的形参，当前不参与计算（heuristic
-        恒按 0 处理），调用方签名保持不变。边代价 = 1 + 失败惩罚，且只走
-        executable 边、跳过 disabled 边——禁用整条通路时返回 []，让上层按
-        “不可达”走保底逻辑，而不是硬闯。
+        恒按 0 处理），调用方签名保持不变。只走 executable 边、跳过 disabled
+        边——禁用整条通路时返回 []，让上层按“不可达”走保底逻辑，而不是硬闯。
+
+        NAV_POSITION_AWARE_ENABLED=False 时走平台级 Dijkstra，边代价 =
+        1 + 失败惩罚（与改造前逐字段一致）；True 时走位置感知 Dijkstra：
+        状态含平台内落点 X，代价 = 走位秒 + 动作秒 + 惩罚秒。start_x / goal_x
+        是角色/目标的平台内 X（不传则退化为平台中点，保持旧口径）。
         """
         self._pump_nav_state()
         if not self.active or start_id is None or goal_id is None:
@@ -726,7 +769,12 @@ class MapTopology:
         start, goal = int(start_id), int(goal_id)
         if start == goal:
             return []
+        if bool(getattr(cfg, "NAV_POSITION_AWARE_ENABLED", False)):
+            return self._plan_position_aware(start, goal, start_x, goal_x)
+        return self._plan_legacy(start, goal)
 
+    def _plan_legacy(self, start, goal):
+        """平台级 Dijkstra：边代价 = 1 + 失败惩罚（位置感知关闭时的旧行为）。"""
         dist = {start: 0.0}
         prev = {}
         done = set()
@@ -756,6 +804,61 @@ class MapTopology:
             return []
         return _steps_from(prev, goal)
 
+    def _plan_position_aware(self, start, goal, start_x, goal_x):
+        """位置感知 Dijkstra：状态 = (平台, 落点 X)，代价 = 真实秒。
+
+        同一平台上有多个落点时，走位距离不同，必须把 X 带进状态——否则会把
+        “从哪个位置走向下一段触发点”的距离漏算，低估整条路线的代价。落点 X
+        由 edge.walk_x 夹到目标平台得到；goal_x 不传时到达目标平台任意 X 都算
+        到（换台场景），传了才把“落地后走到目标 X”的距离计入总代价。
+        """
+        start_node = self.get(start)
+        goal_node = self.get(goal)
+        if start_node is None or goal_node is None:
+            return []
+        walk_speed = max(1.0, float(getattr(cfg, "NAV_WALK_SPEED_PX", 180.0)))
+        sx = (self._clamp_x(start, start_x)
+              if start_x is not None else start_node.center_x)
+        gx = self._clamp_x(goal, goal_x) if goal_x is not None else None
+
+        start_key = self._pos_key(start, sx)
+        dist = {start_key: 0.0}
+        prev = {}
+        done = set()
+        heap = [(0.0, 0, start, sx)]
+        seq = 1
+        best_goal = None            # (总代价, 目标状态键)
+        while heap:
+            cost, _order, pid, x = heapq.heappop(heap)
+            key = self._pos_key(pid, x)
+            if key in done:
+                continue
+            done.add(key)
+            if pid == goal:
+                approach = 0.0 if gx is None else abs(x - gx) / walk_speed
+                total = cost + approach
+                if best_goal is None or total < best_goal[0]:
+                    best_goal = (total, key)
+                continue
+            for edge in self.neighbors(pid):
+                if not edge.executable or self.edge_disabled(edge):
+                    continue
+                walk = abs(float(edge.walk_x) - float(x)) / walk_speed
+                new_cost = cost + walk + self.edge_time_cost(edge)
+                landing = self._clamp_x(edge.to_id, edge.walk_x)
+                nkey = self._pos_key(edge.to_id, landing)
+                if nkey in done:
+                    continue
+                old_cost = dist.get(nkey)
+                if old_cost is None or new_cost < old_cost - 1e-9:
+                    dist[nkey] = new_cost
+                    prev[nkey] = (key, edge)
+                    heapq.heappush(heap, (new_cost, seq, edge.to_id, landing))
+                    seq += 1
+        if best_goal is None:
+            return []
+        return _pos_steps_from(prev, start_key, best_goal[1])
+
     def as_dict(self):
         """画布/审计数据：平台 + 全部边（含非 executable，带标记），可回灌解析。"""
         data = {"platforms": [
@@ -781,6 +884,23 @@ def _steps_from(prev, goal):
         parent, edge = item
         steps.append(edge.as_step())
         cursor = parent
+    steps.reverse()
+    return steps
+
+
+def _pos_steps_from(prev, start_key, goal_key):
+    """位置感知寻路的前驱反推：prev 键是 (平台, X)，逐条收集边并倒序。"""
+    steps = []
+    cursor = goal_key
+    guard = 0
+    while cursor is not None and cursor != start_key and guard < 10000:
+        item = prev.get(cursor)
+        if item is None:
+            break
+        parent_key, edge = item
+        steps.append(edge.as_step())
+        cursor = parent_key
+        guard += 1
     steps.reverse()
     return steps
 

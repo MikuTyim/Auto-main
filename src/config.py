@@ -347,6 +347,16 @@ NAV_STEP_EXECUTOR_ENABLED = False
 # 走位行为与改造前逐字段一致；打开后偏出走廊会纠正方向，长时间无位移会小跳脱困。
 NAV_CORRIDOR_ENABLED = False
 NAV_CORRIDOR_MARGIN_PX = 60     # 走廊左右放宽（像素）；超出即视为偏移，需真机标定
+# 位置感知寻路 + 真实时间代价（Phase A，默认关）：
+# 打开后 plan() 的状态从“平台节点”升级为“平台 + 平台内落点 X”，代价从
+# “1 + 失败惩罚”升级为“走位秒 + 动作秒 + 惩罚秒”，能避免“爬梯更近却绕去
+# 另一平台下跳”的低估。关闭时与改造前逐字段等价（见 verify_nav_planning）。
+NAV_POSITION_AWARE_ENABLED = False
+NAV_WALK_SPEED_PX = 180.0       # 平台内走位速度（像素/秒）
+NAV_LADDER_COST_SEC = 1.5       # 单段抓梯动作代价（秒）
+NAV_DROP_COST_SEC = 0.45        # 单段下跳动作代价（秒）
+NAV_JUMP_COST_SEC = 0.6         # 单段跳跃动作代价（秒）
+NAV_EDGE_PENALTY_SECONDS = 1.0  # 失败惩罚每级折算的秒数（位置感知时用）
 # 拓扑坐标参考分辨率（窗口客户区宽, 高）。parse_topology 用它校验 y_band 是否
 # 落在当前分层坐标系、edge.x 是否在窗口内；窗口不是 1366×768 时必须先改这里，
 # 否则校验会把“按别的分辨率标定的拓扑”判成不可用（这是刻意的 fail-closed：

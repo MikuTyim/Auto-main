@@ -234,6 +234,23 @@ def test_config_defaults():
           cfg.NAV_CORRIDOR_ENABLED is False, cfg.NAV_CORRIDOR_ENABLED)
     check("NAV_CORRIDOR_MARGIN_PX 默认 60",
           int(cfg.NAV_CORRIDOR_MARGIN_PX) == 60, cfg.NAV_CORRIDOR_MARGIN_PX)
+    check("NAV_POSITION_AWARE_ENABLED 默认关",
+          cfg.NAV_POSITION_AWARE_ENABLED is False,
+          cfg.NAV_POSITION_AWARE_ENABLED)
+    check("NAV_WALK_SPEED_PX 默认 180",
+          int(cfg.NAV_WALK_SPEED_PX) == 180, cfg.NAV_WALK_SPEED_PX)
+    check("NAV_LADDER_COST_SEC 默认 1.5",
+          abs(float(cfg.NAV_LADDER_COST_SEC) - 1.5) < 1e-9,
+          cfg.NAV_LADDER_COST_SEC)
+    check("NAV_DROP_COST_SEC 默认 0.45",
+          abs(float(cfg.NAV_DROP_COST_SEC) - 0.45) < 1e-9,
+          cfg.NAV_DROP_COST_SEC)
+    check("NAV_JUMP_COST_SEC 默认 0.6",
+          abs(float(cfg.NAV_JUMP_COST_SEC) - 0.6) < 1e-9,
+          cfg.NAV_JUMP_COST_SEC)
+    check("NAV_EDGE_PENALTY_SECONDS 默认 1.0",
+          abs(float(cfg.NAV_EDGE_PENALTY_SECONDS) - 1.0) < 1e-9,
+          cfg.NAV_EDGE_PENALTY_SECONDS)
     check("POSE_* 四个开关默认全关",
           all(getattr(cfg, name) is False for name in (
               "POSE_ESTIMATOR_ENABLED", "POSE_SNAP_ENABLED",
@@ -246,8 +263,11 @@ def test_config_defaults():
                  "NAV_EDGE_PENALTY_ENABLED", "NAV_EDGE_PENALTY_CAP",
                  "NAV_STATE_ENABLED", "NAV_STATE_FILENAME",
                  "NAV_STATE_RELOAD_SEC", "NAV_STEP_EXECUTOR_ENABLED",
-                 "NAV_CORRIDOR_ENABLED", "NAV_CORRIDOR_MARGIN_PX")]
-    check("规划层新增键不超过 7 个", len(extra) == 0, extra)
+                 "NAV_CORRIDOR_ENABLED", "NAV_CORRIDOR_MARGIN_PX",
+                 "NAV_POSITION_AWARE_ENABLED", "NAV_WALK_SPEED_PX",
+                 "NAV_LADDER_COST_SEC", "NAV_DROP_COST_SEC",
+                 "NAV_JUMP_COST_SEC", "NAV_EDGE_PENALTY_SECONDS")]
+    check("规划层 NAV_* 键集合与预期一致", len(extra) == 0, extra)
 
 
 def test_executable_whitelist():
@@ -396,6 +416,48 @@ def test_dijkstra_cost():
     ]})
     runs = {tuple(_route(tie, 1, 2)) for _ in range(5)}
     check("同代价时选路稳定可复现", len(runs) == 1, runs)
+
+
+def test_position_aware_cost():
+    print("\n【4b】位置感知寻路 + 真实时间代价（默认关，开启才生效）")
+    topo = parse_topology({"platforms": [
+        {"platform_id": 1, "y_band": 1001, "x_min": 0, "x_max": 1300},
+        {"platform_id": 2, "y_band": 1004, "x_min": 0, "x_max": 1300},
+    ], "edges": [
+        {"from": 1, "to": 2, "type": "ladder", "x": 100},
+        {"from": 1, "to": 2, "type": "ladder", "x": 1100},
+    ]})
+    ladder100 = next(e for e in topo.edges if abs(e.walk_x - 100.0) < 1e-9)
+    check("edge_time_cost：ladder 动作代价按秒（默认 1.5s）",
+          abs(topo.edge_time_cost(ladder100) - 1.5) < 1e-9,
+          topo.edge_time_cost(ladder100))
+
+    old = cfg.NAV_POSITION_AWARE_ENABLED
+    cfg.NAV_POSITION_AWARE_ENABLED = True
+    try:
+        near = topo.plan(1, 2, start_x=1000.0)
+        check("位置感知：玩家在 x=1000 选更近的 x=1100 梯子（少走 800px）",
+              len(near) == 1 and abs(near[0]["x"] - 1100.0) < 1e-9, near)
+        far = topo.plan(1, 2, start_x=50.0)
+        check("位置感知：玩家在 x=50 选更近的 x=100 梯子",
+              len(far) == 1 and abs(far[0]["x"] - 100.0) < 1e-9, far)
+    finally:
+        cfg.NAV_POSITION_AWARE_ENABLED = old
+
+    # 默认关闭时仍走平台级 Dijkstra（选边顺序稳定，不按走位距离）
+    check("开关关闭时回到旧行为（不因 start_x 改变选边）",
+          topo.plan(1, 2, start_x=1000.0) == topo.plan(1, 2, start_x=50.0))
+
+    # 失败惩罚折算进秒：惩罚 1 级 → +NAV_EDGE_PENALTY_SECONDS（默认 1.0）
+    topo.penalize_step(topo.plan(1, 2)[0])
+    old_pen = cfg.NAV_EDGE_PENALTY_ENABLED
+    cfg.NAV_EDGE_PENALTY_ENABLED = True
+    try:
+        penalized = topo.edge_time_cost(ladder100)
+        check("惩罚 1 级折算 1 秒（1.5 + 1.0）",
+              abs(penalized - 2.5) < 1e-9, penalized)
+    finally:
+        cfg.NAV_EDGE_PENALTY_ENABLED = old_pen
 
 
 def test_penalty_ladder():
@@ -1287,6 +1349,7 @@ def main():
         test_executable_whitelist()
         test_plan_filters_non_executable()
         test_dijkstra_cost()
+        test_position_aware_cost()
         test_penalty_ladder()
         test_disabled_edges()
         test_sidecar(directory)
