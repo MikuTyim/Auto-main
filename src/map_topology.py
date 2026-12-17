@@ -372,6 +372,17 @@ class PlatformNode:
     y_band: int
     x_min: float
     x_max: float
+    # ── 阶段 C：原始 foothold 世界坐标（地图库坐标系，Y 向下为正）──────────
+    # raw_lines 是合并进该平台的原始 foothold 线段 (x1, y1, x2, y2) 世界坐标，
+    # 斜坡在这里保留；surface_y_at(world_x) 用线性插值求真实表面高度。
+    # 旧拓扑没有这些字段时全部为空，保持既有行为。
+    raw_lines: tuple = ()
+    world_x_min: float | None = None
+    world_x_max: float | None = None
+    world_y: float | None = None
+    world_y_min: float | None = None
+    world_y_max: float | None = None
+    foothold_ids: tuple = ()
 
     @property
     def center_x(self):
@@ -379,6 +390,65 @@ class PlatformNode:
 
     def contains_x(self, x, margin=0.0):
         return (self.x_min + margin) <= float(x) <= (self.x_max - margin)
+
+    @property
+    def has_surface(self) -> bool:
+        return bool(self.raw_lines) or self.world_y is not None
+
+    def world_bounds(self):
+        """平台的世界坐标 X 范围；没有世界坐标数据时返回 None。"""
+        if self.world_x_min is not None and self.world_x_max is not None:
+            lo, hi = float(self.world_x_min), float(self.world_x_max)
+            return (lo, hi) if lo <= hi else (hi, lo)
+        xs = []
+        for x1, _y1, x2, _y2 in self.raw_lines:
+            xs.extend((float(x1), float(x2)))
+        if not xs:
+            return None
+        return (min(xs), max(xs))
+
+    def clamp_world_x(self, x):
+        bounds = self.world_bounds()
+        if bounds is None:
+            return float(x)
+        return min(bounds[1], max(bounds[0], float(x)))
+
+    def line_points(self):
+        """原始线段列表；无原始数据时退回单条水平线（世界坐标未知则空）。"""
+        if self.raw_lines:
+            return list(self.raw_lines)
+        if self.world_bounds() is not None and self.world_y is not None:
+            lo, hi = self.world_bounds()
+            return [(lo, float(self.world_y), hi, float(self.world_y))]
+        return []
+
+    def surface_y_at(self, world_x):
+        """平台在指定世界 X 处的真实表面高度（斜坡按 raw_lines 插值）。
+
+        在同一 X 命中多条线段时，用平台基准高度 world_y 选出最贴近的一条，
+        避免重叠台阶串到别的斜段；不在任何线段上时退回 world_y（缺失则 0）。
+        """
+        x = float(world_x)
+        candidates = []
+        for x1, y1, x2, y2 in self.raw_lines:
+            x1, y1, x2, y2 = float(x1), float(y1), float(x2), float(y2)
+            dx = x2 - x1
+            if abs(dx) < 1e-9:
+                continue
+            if min(x1, x2) <= x <= max(x1, x2):
+                ratio = (x - x1) / dx
+                candidates.append(y1 + ratio * (y2 - y1))
+        if candidates:
+            anchor = (float(self.world_y) if self.world_y is not None
+                      else candidates[0])
+            return min(candidates, key=lambda value: abs(value - anchor))
+        if self.world_y is not None:
+            return float(self.world_y)
+        return 0.0
+
+    def surface_y_at_clamped(self, world_x):
+        """超出世界平台范围时先夹到端点再求表面高度。"""
+        return self.surface_y_at(self.clamp_world_x(world_x))
 
 
 @dataclass(frozen=True)
@@ -515,6 +585,54 @@ class MapTopology:
     def neighbors(self, platform_id):
         pid = int(platform_id)
         return [e for e in self.edges if e.from_id == pid]
+
+    # ── 阶段 C：原始世界坐标 / 斜坡表面查询 ──────────────────────────
+    def projection_meta(self):
+        conv = self.conversion if isinstance(self.conversion, dict) else {}
+        projection = conv.get("projection")
+        return projection if isinstance(projection, dict) else None
+
+    def world_to_screen_x(self, world_x):
+        """世界 X → 屏幕拓扑 X；缺 conversion.projection 时返回 None。"""
+        projection = self.projection_meta()
+        try:
+            scale = float(projection["x_scale"])
+            offset = float(projection.get("x_offset", 0.0))
+            value = float(world_x) * scale + offset
+        except (KeyError, TypeError, ValueError):
+            return None
+        if not math.isfinite(value) or not math.isfinite(scale) \
+                or abs(scale) < 1e-12:
+            return None
+        return value
+
+    def screen_to_world_x(self, screen_x):
+        """屏幕拓扑 X → 世界 X；缺 conversion.projection 时返回 None。"""
+        projection = self.projection_meta()
+        try:
+            scale = float(projection["x_scale"])
+            offset = float(projection.get("x_offset", 0.0))
+            value = (float(screen_x) - offset) / scale
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            return None
+        if not math.isfinite(value) or not math.isfinite(scale) \
+                or abs(scale) < 1e-12:
+            return None
+        return value
+
+    def surface_y_at(self, platform_id, world_x):
+        """按世界 X 查平台真实表面高度；平台不存在返回 None。"""
+        node = self.get(platform_id)
+        if node is None:
+            return None
+        return node.surface_y_at(world_x)
+
+    def surface_y_at_screen(self, platform_id, screen_x):
+        """按屏幕拓扑 X 查平台真实表面高度；缺投影/平台返回 None。"""
+        world_x = self.screen_to_world_x(screen_x)
+        if world_x is None:
+            return None
+        return self.surface_y_at(platform_id, world_x)
 
     def choose_goal(self, current_id, avoid_until=None, now=0.0, exclude=None,
                     planner=None, score_fn=None):
@@ -870,16 +988,31 @@ class MapTopology:
 
     def as_dict(self):
         """画布/审计数据：平台 + 全部边（含非 executable，带标记），可回灌解析。"""
-        data = {"platforms": [
-            {"platform_id": node.platform_id, "y_band": node.y_band,
-             "x_min": node.x_min, "x_max": node.x_max}
-            for node in self.platforms],
-            "edges": [edge.as_dict() for edge in self.edges]}
+        platforms = []
+        for node in self.platforms:
+            item = {"platform_id": node.platform_id, "y_band": node.y_band,
+                    "x_min": node.x_min, "x_max": node.x_max}
+            if node.raw_lines:
+                item["raw_lines"] = [[float(x1), float(y1),
+                                      float(x2), float(y2)]
+                                     for x1, y1, x2, y2 in node.raw_lines]
+            for key in ("world_x_min", "world_x_max", "world_y",
+                        "world_y_min", "world_y_max"):
+                value = getattr(node, key)
+                if value is not None:
+                    item[key] = float(value)
+            if node.foothold_ids:
+                item["foothold_ids"] = [int(v) for v in node.foothold_ids]
+            platforms.append(item)
+        data = {"platforms": platforms,
+                "edges": [edge.as_dict() for edge in self.edges]}
         if self.sample:
             data["sample"] = True
         # 只有真的填了才写回，空拓扑的 as_dict 保持原有结构（旧调用方直接比字典）
         if self.map_name:
             data["map_name"] = self.map_name
+        if self.conversion:
+            data["conversion"] = dict(self.conversion)
         return data
 
 
@@ -1007,6 +1140,34 @@ def _validate_frame(platforms, edges, errors):
     return fatal
 
 
+def _opt_float(value):
+    """可选数值字段：非法/非有限返回 None（不把旧拓扑判坏）。"""
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return None
+    return result if math.isfinite(result) else None
+
+
+def _parse_raw_lines(raw):
+    """解析平台原始 foothold 线段（世界坐标）；坏线段忽略，不影响主拓扑。"""
+    if not isinstance(raw, (list, tuple)):
+        return ()
+    lines = []
+    for seg in raw:
+        try:
+            if isinstance(seg, dict):
+                values = (seg["x1"], seg["y1"], seg["x2"], seg["y2"])
+            else:
+                values = (seg[0], seg[1], seg[2], seg[3])
+            x1, y1, x2, y2 = (float(v) for v in values)
+        except (KeyError, IndexError, TypeError, ValueError):
+            continue
+        if all(math.isfinite(v) for v in (x1, y1, x2, y2)):
+            lines.append((x1, y1, x2, y2))
+    return tuple(lines)
+
+
 def parse_topology(data, source=""):
     """把 dict 解析成 MapTopology；坏条目丢弃并记 errors，绝不抛异常。
 
@@ -1034,7 +1195,23 @@ def parse_topology(data, source=""):
             errors.append(f"platforms[{index}] platform_id={pid} 重复，已丢弃")
             continue
         seen_ids.add(pid)
-        platforms.append(PlatformNode(pid, band, x_min, x_max))
+        raw_ids = item.get("foothold_ids")
+        foothold_ids = []
+        if isinstance(raw_ids, (list, tuple)):
+            for value in raw_ids:
+                try:
+                    foothold_ids.append(int(value))
+                except (TypeError, ValueError):
+                    continue
+        platforms.append(PlatformNode(
+            pid, band, x_min, x_max,
+            raw_lines=_parse_raw_lines(item.get("raw_lines")),
+            world_x_min=_opt_float(item.get("world_x_min")),
+            world_x_max=_opt_float(item.get("world_x_max")),
+            world_y=_opt_float(item.get("world_y")),
+            world_y_min=_opt_float(item.get("world_y_min")),
+            world_y_max=_opt_float(item.get("world_y_max")),
+            foothold_ids=tuple(sorted(set(foothold_ids)))))
 
     edges = []
     raw_edges = data.get("edges") if isinstance(data, dict) else None
