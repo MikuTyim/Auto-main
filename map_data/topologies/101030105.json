@@ -1,0 +1,184 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "遗迹之墓1",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1007,
+      "x_min": 293.2,
+      "x_max": 508.5
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1007,
+      "x_min": 509.8,
+      "x_max": 528.5
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1008,
+      "x_min": 791.3,
+      "x_max": 885.1
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1009,
+      "x_min": 1025.2,
+      "x_max": 1027.3
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1009,
+      "x_min": 1175.6,
+      "x_max": 1228.0
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1013,
+      "x_min": 494.7,
+      "x_max": 772.0
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1013,
+      "x_min": 885.1,
+      "x_max": 905.1
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1013,
+      "x_min": 1028.6,
+      "x_max": 1132.8
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1014,
+      "x_min": 408.4,
+      "x_max": 543.0
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1014,
+      "x_min": 1082.5,
+      "x_max": 1177.7
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1014,
+      "x_min": 1188.7,
+      "x_max": 1212.2
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1015,
+      "x_min": 436.0,
+      "x_max": 511.9
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1015,
+      "x_min": 1108.0,
+      "x_max": 1185.2
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1016,
+      "x_min": 667.1,
+      "x_max": 761.0
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1017,
+      "x_min": 1181.1,
+      "x_max": 1211.5
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1018,
+      "x_min": 76.6,
+      "x_max": 89.0
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1019,
+      "x_min": 0.0,
+      "x_max": 62.1
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1019,
+      "x_min": 1303.9,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1020,
+      "x_min": 124.2,
+      "x_max": 1241.8
+    }
+  ],
+  "edges": [
+    {
+      "from": 6,
+      "to": 19,
+      "type": "climb_down",
+      "x": 772.0,
+      "exec": false
+    },
+    {
+      "from": 15,
+      "to": 19,
+      "type": "climb_down",
+      "x": 1211.5,
+      "exec": false
+    },
+    {
+      "from": 19,
+      "to": 6,
+      "type": "rope",
+      "x": 774.1,
+      "exec": false
+    },
+    {
+      "from": 19,
+      "to": 15,
+      "type": "rope",
+      "x": 1216.3,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 101030105,
+    "map_name": "遗迹之墓1",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.689899,
+      "x_offset": 651.955,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 148,
+      "horizontal_segments": 52,
+      "world_platforms": 25,
+      "platforms": 19,
+      "edges": 4,
+      "ladder_edges": 0,
+      "rope_edges": 4,
+      "ladder_ropes_total": 8,
+      "skipped_ladders": {
+        "endpoint_too_far": 5,
+        "invalid_vertical_order": 1
+      }
+    }
+  }
+}

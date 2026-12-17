@@ -1,0 +1,151 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "幽深的峡谷Ⅱ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 834.7,
+      "x_max": 921.7
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1007,
+      "x_min": 738.0,
+      "x_max": 751.1
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1010,
+      "x_min": 809.0,
+      "x_max": 850.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1011,
+      "x_min": 503.2,
+      "x_max": 552.5
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1016,
+      "x_min": 451.7,
+      "x_max": 500.4
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1017,
+      "x_min": 1013.3,
+      "x_max": 1050.0
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1017,
+      "x_min": 1082.0,
+      "x_max": 1159.9
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1018,
+      "x_min": 885.7,
+      "x_max": 909.1
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1023,
+      "x_min": 541.0,
+      "x_max": 618.9
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1024,
+      "x_min": 77.3,
+      "x_max": 515.8
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1026,
+      "x_min": 515.8,
+      "x_max": 567.4
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1027,
+      "x_min": 567.4,
+      "x_max": 618.9
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1027,
+      "x_min": 1095.2,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1028,
+      "x_min": 618.9,
+      "x_max": 670.4
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1029,
+      "x_min": 670.4,
+      "x_max": 721.9
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1030,
+      "x_min": 0.0,
+      "x_max": 992.2
+    }
+  ],
+  "edges": [
+    {
+      "from": 7,
+      "to": 13,
+      "type": "climb_down",
+      "x": 1127.3,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 7,
+      "type": "rope",
+      "x": 1127.3,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 106000100,
+    "map_name": "幽深的峡谷Ⅱ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.572506,
+      "x_offset": 476.898,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 155,
+      "horizontal_segments": 64,
+      "world_platforms": 16,
+      "platforms": 16,
+      "edges": 2,
+      "ladder_edges": 0,
+      "rope_edges": 2,
+      "ladder_ropes_total": 4,
+      "skipped_ladders": {
+        "endpoint_too_far": 3
+      }
+    }
+  }
+}

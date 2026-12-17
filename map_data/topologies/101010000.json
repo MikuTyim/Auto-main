@@ -1,0 +1,167 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "魔法密林北郊",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 326.9,
+      "x_max": 365.9
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1003,
+      "x_min": 378.4,
+      "x_max": 418.9
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1006,
+      "x_min": 234.8,
+      "x_max": 277.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1006,
+      "x_min": 290.2,
+      "x_max": 330.8
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1007,
+      "x_min": 719.3,
+      "x_max": 720.1
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1025,
+      "x_min": 0.0,
+      "x_max": 13.3
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1025,
+      "x_min": 1063.3,
+      "x_max": 1088.3
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1029,
+      "x_min": 586.7,
+      "x_max": 629.6
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1029,
+      "x_min": 642.0,
+      "x_max": 682.6
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1034,
+      "x_min": 1159.3,
+      "x_max": 1184.2
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1034,
+      "x_min": 1270.0,
+      "x_max": 1313.0
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1034,
+      "x_min": 1325.4,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1036,
+      "x_min": 307.4,
+      "x_max": 319.1
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1036,
+      "x_min": 380.7,
+      "x_max": 394.7
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1036,
+      "x_min": 502.4,
+      "x_max": 514.1
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1036,
+      "x_min": 575.7,
+      "x_max": 590.6
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1036,
+      "x_min": 696.7,
+      "x_max": 708.4
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1036,
+      "x_min": 770.0,
+      "x_max": 791.8
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1036,
+      "x_min": 922.9,
+      "x_max": 947.9
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1037,
+      "x_min": 106.9,
+      "x_max": 118.6
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1037,
+      "x_min": 180.2,
+      "x_max": 198.9
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 101010000,
+    "map_name": "魔法密林北郊",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.780126,
+      "x_offset": 1338.696,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 337,
+      "horizontal_segments": 21,
+      "world_platforms": 21,
+      "platforms": 21,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 3,
+      "skipped_ladders": {
+        "endpoint_too_far": 2,
+        "no_platform_at_x": 1
+      }
+    }
+  }
+}

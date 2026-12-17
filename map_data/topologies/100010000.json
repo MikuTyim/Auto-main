@@ -1,0 +1,249 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "射手村东部小山",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 480.2,
+      "x_max": 840.0
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1008,
+      "x_min": 68.6,
+      "x_max": 336.9
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1008,
+      "x_min": 983.3,
+      "x_max": 1251.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1010,
+      "x_min": 480.2,
+      "x_max": 840.0
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1012,
+      "x_min": 388.8,
+      "x_max": 474.1
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1012,
+      "x_min": 846.1,
+      "x_max": 931.5
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1013,
+      "x_min": 343.0,
+      "x_max": 428.4
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1013,
+      "x_min": 891.9,
+      "x_max": 977.2
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1014,
+      "x_min": 68.6,
+      "x_max": 382.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1014,
+      "x_min": 937.6,
+      "x_max": 1251.7
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1019,
+      "x_min": 251.6,
+      "x_max": 382.7
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1019,
+      "x_min": 937.6,
+      "x_max": 1023.0
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1020,
+      "x_min": 388.8,
+      "x_max": 474.1
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1020,
+      "x_min": 846.1,
+      "x_max": 931.5
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1020,
+      "x_min": 1029.1,
+      "x_max": 1114.4
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1022,
+      "x_min": 480.2,
+      "x_max": 840.0
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1023,
+      "x_min": 434.5,
+      "x_max": 480.2
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1023,
+      "x_min": 840.0,
+      "x_max": 885.8
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1024,
+      "x_min": 388.8,
+      "x_max": 434.5
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1024,
+      "x_min": 885.8,
+      "x_max": 931.5
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1025,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 4,
+      "type": "ladder",
+      "x": 663.2,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 9,
+      "type": "ladder",
+      "x": 211.4,
+      "exec": true
+    },
+    {
+      "from": 3,
+      "to": 10,
+      "type": "ladder",
+      "x": 1116.0,
+      "exec": true
+    },
+    {
+      "from": 4,
+      "to": 1,
+      "type": "ladder",
+      "x": 663.2,
+      "exec": true
+    },
+    {
+      "from": 9,
+      "to": 2,
+      "type": "ladder",
+      "x": 211.4,
+      "exec": true
+    },
+    {
+      "from": 9,
+      "to": 11,
+      "type": "ladder",
+      "x": 351.7,
+      "exec": true
+    },
+    {
+      "from": 10,
+      "to": 3,
+      "type": "ladder",
+      "x": 1116.0,
+      "exec": true
+    },
+    {
+      "from": 10,
+      "to": 12,
+      "type": "ladder",
+      "x": 967.1,
+      "exec": true
+    },
+    {
+      "from": 11,
+      "to": 9,
+      "type": "ladder",
+      "x": 351.7,
+      "exec": true
+    },
+    {
+      "from": 11,
+      "to": 21,
+      "type": "climb_down",
+      "x": 343.0,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 10,
+      "type": "ladder",
+      "x": 967.1,
+      "exec": true
+    },
+    {
+      "from": 21,
+      "to": 11,
+      "type": "rope",
+      "x": 343.0,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 100010000,
+    "map_name": "射手村东部小山",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.508185,
+      "x_offset": 339.975,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 194,
+      "horizontal_segments": 133,
+      "world_platforms": 21,
+      "platforms": 21,
+      "edges": 12,
+      "ladder_edges": 10,
+      "rope_edges": 2,
+      "ladder_ropes_total": 6,
+      "skipped_ladders": {}
+    }
+  }
+}

@@ -1,0 +1,179 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "黄色庭院Ⅱ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1009,
+      "x_min": 674.0,
+      "x_max": 757.9
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1010,
+      "x_min": 561.7,
+      "x_max": 866.8
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1011,
+      "x_min": 499.2,
+      "x_max": 561.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1011,
+      "x_min": 866.8,
+      "x_max": 929.2
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1017,
+      "x_min": 124.8,
+      "x_max": 554.7
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1017,
+      "x_min": 873.7,
+      "x_max": 991.6
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1019,
+      "x_min": 554.7,
+      "x_max": 617.1
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1024,
+      "x_min": 374.4,
+      "x_max": 492.3
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1024,
+      "x_min": 873.7,
+      "x_max": 1303.6
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1025,
+      "x_min": 811.3,
+      "x_max": 873.7
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1026,
+      "x_min": 748.9,
+      "x_max": 811.3
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1027,
+      "x_min": 686.5,
+      "x_max": 748.9
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1028,
+      "x_min": 104.7,
+      "x_max": 188.6
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1029,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 3,
+      "to": 5,
+      "type": "ladder",
+      "x": 550.6,
+      "exec": true
+    },
+    {
+      "from": 4,
+      "to": 6,
+      "type": "ladder",
+      "x": 901.4,
+      "exec": true
+    },
+    {
+      "from": 5,
+      "to": 3,
+      "type": "ladder",
+      "x": 550.6,
+      "exec": true
+    },
+    {
+      "from": 5,
+      "to": 8,
+      "type": "ladder",
+      "x": 424.4,
+      "exec": true
+    },
+    {
+      "from": 6,
+      "to": 4,
+      "type": "ladder",
+      "x": 901.4,
+      "exec": true
+    },
+    {
+      "from": 6,
+      "to": 9,
+      "type": "ladder",
+      "x": 959.7,
+      "exec": true
+    },
+    {
+      "from": 8,
+      "to": 5,
+      "type": "ladder",
+      "x": 424.4,
+      "exec": true
+    },
+    {
+      "from": 9,
+      "to": 6,
+      "type": "ladder",
+      "x": 959.7,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 200010121,
+    "map_name": "黄色庭院Ⅱ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.693401,
+      "x_offset": 651.797,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 109,
+      "horizontal_segments": 77,
+      "world_platforms": 18,
+      "platforms": 14,
+      "edges": 8,
+      "ladder_edges": 8,
+      "rope_edges": 0,
+      "ladder_ropes_total": 4,
+      "skipped_ladders": {}
+    }
+  }
+}

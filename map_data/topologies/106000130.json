@@ -1,0 +1,165 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "火焰之地Ⅳ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1007,
+      "x_min": 250.5,
+      "x_max": 264.2
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1007,
+      "x_min": 351.0,
+      "x_max": 441.5
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1011,
+      "x_min": 324.2,
+      "x_max": 367.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1018,
+      "x_min": 329.6,
+      "x_max": 380.8
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1018,
+      "x_min": 780.0,
+      "x_max": 830.5
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1019,
+      "x_min": 749.6,
+      "x_max": 830.5
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1021,
+      "x_min": 696.1,
+      "x_max": 777.0
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1024,
+      "x_min": 642.5,
+      "x_max": 777.0
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1026,
+      "x_min": 535.5,
+      "x_max": 642.5
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1026,
+      "x_min": 777.0,
+      "x_max": 830.5
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1027,
+      "x_min": 481.9,
+      "x_max": 535.5
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1027,
+      "x_min": 830.5,
+      "x_max": 884.1
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1028,
+      "x_min": 428.4,
+      "x_max": 481.9
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1028,
+      "x_min": 884.1,
+      "x_max": 937.6
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1029,
+      "x_min": 0.0,
+      "x_max": 428.4
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1029,
+      "x_min": 937.6,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 3,
+      "to": 4,
+      "type": "climb_down",
+      "x": 337.3,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 3,
+      "type": "rope",
+      "x": 337.3,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 8,
+      "type": "climb_down",
+      "x": 756.2,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 7,
+      "type": "rope",
+      "x": 756.2,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 106000130,
+    "map_name": "火焰之地Ⅳ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.594948,
+      "x_offset": -39.861,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 134,
+      "horizontal_segments": 59,
+      "world_platforms": 16,
+      "platforms": 16,
+      "edges": 4,
+      "ladder_edges": 0,
+      "rope_edges": 4,
+      "ladder_ropes_total": 5,
+      "skipped_ladders": {
+        "endpoint_too_far": 3
+      }
+    }
+  }
+}

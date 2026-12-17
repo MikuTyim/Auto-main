@@ -12,6 +12,7 @@
     ``layer_offset + floor(canvas_y / band_px)``，
     其中 ``canvas_y = (world_y + centerY) * canvasHeight / height``；
     画布超高时需用 --minimap-y-scale 标定后再转，否则校验会拒绝落盘；
+    也可加 --fit-minimap-y 按运行时小地图 ROI 可见高度自动收缩（只缩不放）；
   · x：默认把地图横向范围线性铺满 --screen-width（1366）得到屏幕像素 x，
     也可用 --x-scale/--x-offset 指定真机标定后的映射；
   · 梯绳：ladderRopes.isLadder=True → ladder（双向，可执行）；
@@ -162,13 +163,28 @@ def _fail(reason, stats=None, skippable=False):
             "stats": stats or {}, "skippable": bool(skippable)}
 
 
+def _visible_roi_height():
+    """运行时小地图 ROI 扣掉 MINIMAP_ROI_INSET 后的可见高度（1366×768 基准）。"""
+    try:
+        ref_h = float(cfg.MAP_TOPOLOGY_REF_SIZE[1])
+        roi = tuple(float(v) for v in (cfg.MINIMAP_ROI or ()))
+        inset = tuple(float(v) for v in (cfg.MINIMAP_ROI_INSET or ()))
+        roi_h = (roi[3] if len(roi) >= 4 else 0.245) * ref_h
+        top = inset[1] if len(inset) >= 4 else 0.32
+        bottom = inset[3] if len(inset) >= 4 else 0.02
+        return max(1.0, roi_h * max(0.0, 1.0 - top - bottom))
+    except Exception:                                            # noqa: BLE001
+        return max(1.0, 0.245 * 768.0 * 0.66)
+
+
 def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
                      x_scale=0.0, x_offset=0.0, minimap_y_scale=1.0,
                      minimap_y_offset=0.0, band_px=DEFAULT_BAND_PX,
                      layer_offset=DEFAULT_LAYER_OFFSET,
                      ladder_y_tol=DEFAULT_LADDER_Y_TOL,
                      ladder_x_tol=DEFAULT_LADDER_X_TOL,
-                     merge_gap=DEFAULT_MERGE_GAP, calibrated=False):
+                     merge_gap=DEFAULT_MERGE_GAP, calibrated=False,
+                     fit_minimap_y=False):
     """把一份 cn-map-library-v2 地图数据转换为拓扑 dict。
 
     纯函数、不写盘；返回：
@@ -197,6 +213,15 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
     world_platforms, stats = _horizontal_world_platforms(data, merge_gap)
     if not world_platforms:
         return _fail("没有可用的水平 foothold 平台", stats, skippable=True)
+
+    # 画布高度超过运行时小地图可见高度时，按可见高度等比收缩到 ROI：
+    # 只缩不放（正常高度画布保持 1.0），避免 y_band 超出分层坐标系被整图拒载。
+    effective_y_scale = float(minimap_y_scale)
+    if fit_minimap_y and effective_y_scale == 1.0 and minimap_y_offset == 0.0:
+        canvas_h = _num(minimap.get("canvasHeight"), 0.0) or 0.0
+        visible_h = _visible_roi_height()
+        if canvas_h > visible_h:
+            effective_y_scale = visible_h / canvas_h
 
     # 横向投影：默认把 foothold 世界 x 范围线性铺满 screen_width。
     wx_min = min(p["x_min"] for p in world_platforms)
@@ -228,7 +253,7 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
             continue
         band, was_clamped = _world_y_to_band(
             plat["y"], minimap, band_px=band_px, layer_offset=layer_offset,
-            y_scale=minimap_y_scale, y_offset=minimap_y_offset)
+            y_scale=effective_y_scale, y_offset=minimap_y_offset)
         if was_clamped:
             clamped_y += 1
         projected.append({
@@ -392,7 +417,7 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
                 "x_scale": round(scale, 6),
                 "x_offset": round(offset, 3),
                 "screen_width": float(screen_width),
-                "minimap_y_scale": float(minimap_y_scale),
+                "minimap_y_scale": float(effective_y_scale),
                 "minimap_y_offset": float(minimap_y_offset),
                 "band_px": float(band_px),
                 "layer_offset": int(layer_offset),
@@ -501,6 +526,8 @@ def build_arg_parser():
     parser.add_argument("--minimap-y-offset", type=float, default=0.0,
                         metavar="F",
                         help="小地图 canvas_y → ROI y 的偏移（默认 0.0）")
+    parser.add_argument("--fit-minimap-y", action="store_true",
+                        help="画布高过运行时小地图可见 ROI 时自动等比收缩到 ROI 高度")
     parser.add_argument("--band-px", type=float, default=DEFAULT_BAND_PX,
                         metavar="PX",
                         help=f"小地图每层像素（默认 {DEFAULT_BAND_PX:g}）")
@@ -588,6 +615,7 @@ def main(argv=None):
             ladder_x_tol=float(args.ladder_x_tol),
             merge_gap=float(args.merge_gap),
             calibrated=bool(args.calibrated),
+            fit_minimap_y=bool(args.fit_minimap_y),
         )
         stats = result.get("stats") or {}
         if not result["ok"]:

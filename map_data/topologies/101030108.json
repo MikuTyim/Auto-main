@@ -1,0 +1,253 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "遗迹之墓4",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1007,
+      "x_min": 861.8,
+      "x_max": 1015.2
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1008,
+      "x_min": 863.4,
+      "x_max": 1012.7
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1009,
+      "x_min": 634.9,
+      "x_max": 699.9
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1009,
+      "x_min": 701.6,
+      "x_max": 894.6
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1013,
+      "x_min": 864.3,
+      "x_max": 1091.1
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1014,
+      "x_min": 346.6,
+      "x_max": 361.7
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1016,
+      "x_min": 501.7,
+      "x_max": 564.1
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1016,
+      "x_min": 714.2,
+      "x_max": 824.7
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1016,
+      "x_min": 938.5,
+      "x_max": 962.9
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1018,
+      "x_min": 1118.9,
+      "x_max": 1233.6
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1020,
+      "x_min": 478.9,
+      "x_max": 773.2
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1021,
+      "x_min": 134.1,
+      "x_max": 283.3
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1022,
+      "x_min": 116.4,
+      "x_max": 145.0
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1022,
+      "x_min": 262.2,
+      "x_max": 499.2
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1022,
+      "x_min": 500.9,
+      "x_max": 523.6
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1023,
+      "x_min": 640.0,
+      "x_max": 814.5
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1025,
+      "x_min": 431.7,
+      "x_max": 624.8
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1025,
+      "x_min": 950.3,
+      "x_max": 974.8
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1026,
+      "x_min": 355.8,
+      "x_max": 488.2
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1026,
+      "x_min": 687.2,
+      "x_max": 843.2
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1027,
+      "x_min": 394.6,
+      "x_max": 696.5
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1028,
+      "x_min": 301.0,
+      "x_max": 387.9
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1028,
+      "x_min": 1043.1,
+      "x_max": 1157.7
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1029,
+      "x_min": 168.6,
+      "x_max": 368.5
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1030,
+      "x_min": 202.4,
+      "x_max": 295.1
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1033,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 2,
+      "to": 5,
+      "type": "ladder",
+      "x": 979.8,
+      "exec": true
+    },
+    {
+      "from": 5,
+      "to": 2,
+      "type": "ladder",
+      "x": 979.8,
+      "exec": true
+    },
+    {
+      "from": 8,
+      "to": 11,
+      "type": "climb_down",
+      "x": 728.5,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 8,
+      "type": "rope",
+      "x": 728.5,
+      "exec": false
+    },
+    {
+      "from": 23,
+      "to": 26,
+      "type": "climb_down",
+      "x": 1116.4,
+      "exec": false
+    },
+    {
+      "from": 25,
+      "to": 26,
+      "type": "ladder",
+      "x": 232.7,
+      "exec": true
+    },
+    {
+      "from": 26,
+      "to": 23,
+      "type": "rope",
+      "x": 1116.4,
+      "exec": false
+    },
+    {
+      "from": 26,
+      "to": 25,
+      "type": "ladder",
+      "x": 232.7,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 101030108,
+    "map_name": "遗迹之墓4",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.84321,
+      "x_offset": 455.333,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 134,
+      "horizontal_segments": 60,
+      "world_platforms": 29,
+      "platforms": 26,
+      "edges": 8,
+      "ladder_edges": 4,
+      "rope_edges": 4,
+      "ladder_ropes_total": 12,
+      "skipped_ladders": {
+        "endpoint_too_far": 8
+      }
+    }
+  }
+}

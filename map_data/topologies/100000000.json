@@ -1,0 +1,319 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "射手村",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1008,
+      "x_min": 1153.9,
+      "x_max": 1172.6
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1009,
+      "x_min": 1147.0,
+      "x_max": 1151.5
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1010,
+      "x_min": 1207.4,
+      "x_max": 1357.1
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1011,
+      "x_min": 1039.9,
+      "x_max": 1189.6
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1012,
+      "x_min": 1004.4,
+      "x_max": 1037.1
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1013,
+      "x_min": 185.9,
+      "x_max": 234.8
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1013,
+      "x_min": 986.6,
+      "x_max": 1019.4
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1013,
+      "x_min": 1155.5,
+      "x_max": 1188.2
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1014,
+      "x_min": 177.6,
+      "x_max": 185.9
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1014,
+      "x_min": 1155.5,
+      "x_max": 1188.2
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1015,
+      "x_min": 51.4,
+      "x_max": 54.3
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1015,
+      "x_min": 55.5,
+      "x_max": 66.2
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1015,
+      "x_min": 87.7,
+      "x_max": 121.7
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1015,
+      "x_min": 152.7,
+      "x_max": 179.3
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1015,
+      "x_min": 284.4,
+      "x_max": 317.2
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1015,
+      "x_min": 355.5,
+      "x_max": 388.3
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1015,
+      "x_min": 968.8,
+      "x_max": 1001.6
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1015,
+      "x_min": 1119.9,
+      "x_max": 1152.7
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1015,
+      "x_min": 1155.5,
+      "x_max": 1188.2
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1016,
+      "x_min": 179.3,
+      "x_max": 188.8
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1016,
+      "x_min": 320.0,
+      "x_max": 352.8
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1016,
+      "x_min": 773.3,
+      "x_max": 966.0
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1016,
+      "x_min": 1155.5,
+      "x_max": 1188.2
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1017,
+      "x_min": 93.4,
+      "x_max": 115.3
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1017,
+      "x_min": 188.8,
+      "x_max": 198.1
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1017,
+      "x_min": 615.5,
+      "x_max": 681.6
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1017,
+      "x_min": 737.7,
+      "x_max": 770.5
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1017,
+      "x_min": 966.0,
+      "x_max": 983.8
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1018,
+      "x_min": 83.0,
+      "x_max": 122.3
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1018,
+      "x_min": 198.1,
+      "x_max": 207.2
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1018,
+      "x_min": 337.2,
+      "x_max": 359.1
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1018,
+      "x_min": 983.8,
+      "x_max": 1001.6
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1019,
+      "x_min": 0.0,
+      "x_max": 299.4
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1019,
+      "x_min": 326.7,
+      "x_max": 366.0
+    },
+    {
+      "platform_id": 35,
+      "y_band": 1019,
+      "x_min": 662.3,
+      "x_max": 692.5
+    },
+    {
+      "platform_id": 36,
+      "y_band": 1020,
+      "x_min": 299.4,
+      "x_max": 797.2
+    },
+    {
+      "platform_id": 37,
+      "y_band": 1020,
+      "x_min": 1001.6,
+      "x_max": 1019.4
+    },
+    {
+      "platform_id": 38,
+      "y_band": 1021,
+      "x_min": 797.2,
+      "x_max": 832.7
+    },
+    {
+      "platform_id": 39,
+      "y_band": 1021,
+      "x_min": 1019.4,
+      "x_max": 1037.1
+    },
+    {
+      "platform_id": 40,
+      "y_band": 1022,
+      "x_min": 1037.1,
+      "x_max": 1054.9
+    },
+    {
+      "platform_id": 41,
+      "y_band": 1022,
+      "x_min": 1141.2,
+      "x_max": 1148.3
+    },
+    {
+      "platform_id": 42,
+      "y_band": 1023,
+      "x_min": 832.7,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 22,
+      "to": 36,
+      "type": "ladder",
+      "x": 785.3,
+      "exec": true
+    },
+    {
+      "from": 23,
+      "to": 42,
+      "type": "ladder",
+      "x": 1174.8,
+      "exec": true
+    },
+    {
+      "from": 36,
+      "to": 22,
+      "type": "ladder",
+      "x": 785.3,
+      "exec": true
+    },
+    {
+      "from": 42,
+      "to": 23,
+      "type": "ladder",
+      "x": 1174.8,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 100000000,
+    "map_name": "射手村",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.197513,
+      "x_offset": 114.163,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 317,
+      "horizontal_segments": 214,
+      "world_platforms": 49,
+      "platforms": 42,
+      "edges": 4,
+      "ladder_edges": 4,
+      "rope_edges": 0,
+      "ladder_ropes_total": 2,
+      "skipped_ladders": {}
+    }
+  }
+}

@@ -1,0 +1,247 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "结冰的平原Ⅱ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1009,
+      "x_min": 414.2,
+      "x_max": 713.9
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1009,
+      "x_min": 1040.6,
+      "x_max": 1262.0
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1010,
+      "x_min": 1115.9,
+      "x_max": 1150.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1011,
+      "x_min": 1155.0,
+      "x_max": 1189.8
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1012,
+      "x_min": 218.4,
+      "x_max": 518.1
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1012,
+      "x_min": 1194.2,
+      "x_max": 1229.0
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1013,
+      "x_min": 1194.2,
+      "x_max": 1229.0
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1015,
+      "x_min": 609.9,
+      "x_max": 909.7
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1015,
+      "x_min": 1155.0,
+      "x_max": 1189.8
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1016,
+      "x_min": 1037.6,
+      "x_max": 1072.4
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1016,
+      "x_min": 1115.9,
+      "x_max": 1150.7
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1017,
+      "x_min": 1076.7,
+      "x_max": 1111.5
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1019,
+      "x_min": 100.9,
+      "x_max": 479.0
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1021,
+      "x_min": 722.2,
+      "x_max": 917.9
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1023,
+      "x_min": 526.4,
+      "x_max": 683.0
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1023,
+      "x_min": 957.1,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1024,
+      "x_min": 291.5,
+      "x_max": 487.2
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1025,
+      "x_min": 0.0,
+      "x_max": 252.3
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 5,
+      "type": "climb_down",
+      "x": 444.6,
+      "exec": false
+    },
+    {
+      "from": 1,
+      "to": 8,
+      "type": "climb_down",
+      "x": 671.7,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 1,
+      "type": "rope",
+      "x": 444.6,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 13,
+      "type": "climb_down",
+      "x": 249.3,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 1,
+      "type": "rope",
+      "x": 671.7,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 14,
+      "type": "climb_down",
+      "x": 790.5,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 16,
+      "type": "climb_down",
+      "x": 1083.7,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 5,
+      "type": "rope",
+      "x": 249.3,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 17,
+      "type": "climb_down",
+      "x": 443.7,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 18,
+      "type": "climb_down",
+      "x": 151.0,
+      "exec": false
+    },
+    {
+      "from": 14,
+      "to": 8,
+      "type": "rope",
+      "x": 790.5,
+      "exec": false
+    },
+    {
+      "from": 16,
+      "to": 12,
+      "type": "rope",
+      "x": 1083.7,
+      "exec": false
+    },
+    {
+      "from": 17,
+      "to": 13,
+      "type": "rope",
+      "x": 443.7,
+      "exec": false
+    },
+    {
+      "from": 18,
+      "to": 13,
+      "type": "rope",
+      "x": 151.0,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 211040000,
+    "map_name": "结冰的平原Ⅱ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.435032,
+      "x_offset": 448.083,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 170,
+      "horizontal_segments": 72,
+      "world_platforms": 18,
+      "platforms": 18,
+      "edges": 14,
+      "ladder_edges": 0,
+      "rope_edges": 14,
+      "ladder_ropes_total": 11,
+      "skipped_ladders": {
+        "endpoint_too_far": 4
+      }
+    }
+  }
+}

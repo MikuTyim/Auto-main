@@ -1,0 +1,125 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "红螃蟹海滩2",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1007,
+      "x_min": 449.5,
+      "x_max": 467.1
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1011,
+      "x_min": 0.0,
+      "x_max": 805.5
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1011,
+      "x_min": 948.7,
+      "x_max": 966.4
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1012,
+      "x_min": 373.7,
+      "x_max": 525.2
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1016,
+      "x_min": 467.1,
+      "x_max": 1272.6
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1017,
+      "x_min": 822.1,
+      "x_max": 839.7
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1022,
+      "x_min": 327.0,
+      "x_max": 1132.5
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1023,
+      "x_min": 677.8,
+      "x_max": 695.5
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1027,
+      "x_min": 186.8,
+      "x_max": 992.3
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1028,
+      "x_min": 505.5,
+      "x_max": 523.1
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1033,
+      "x_min": 355.0,
+      "x_max": 531.5
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1033,
+      "x_min": 1185.4,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 4,
+      "to": 5,
+      "type": "climb_down",
+      "x": 488.9,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 4,
+      "type": "rope",
+      "x": 488.9,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 110020001,
+    "map_name": "红螃蟹海滩2",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.037994,
+      "x_offset": 262.612,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 290,
+      "horizontal_segments": 52,
+      "world_platforms": 12,
+      "platforms": 12,
+      "edges": 2,
+      "ladder_edges": 0,
+      "rope_edges": 2,
+      "ladder_ropes_total": 1,
+      "skipped_ladders": {}
+    }
+  }
+}

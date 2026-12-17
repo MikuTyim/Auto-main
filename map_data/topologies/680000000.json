@@ -1,0 +1,253 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "婚礼村",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1011,
+      "x_min": 0.0,
+      "x_max": 243.7
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1012,
+      "x_min": 767.7,
+      "x_max": 785.5
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1012,
+      "x_min": 790.5,
+      "x_max": 823.0
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1012,
+      "x_min": 824.2,
+      "x_max": 841.9
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1012,
+      "x_min": 846.2,
+      "x_max": 908.6
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1012,
+      "x_min": 912.8,
+      "x_max": 970.1
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1012,
+      "x_min": 971.4,
+      "x_max": 988.7
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1012,
+      "x_min": 993.3,
+      "x_max": 1025.3
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1012,
+      "x_min": 1027.5,
+      "x_max": 1044.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1013,
+      "x_min": 476.8,
+      "x_max": 478.1
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1013,
+      "x_min": 507.2,
+      "x_max": 518.2
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1016,
+      "x_min": 135.8,
+      "x_max": 357.5
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1017,
+      "x_min": 363.4,
+      "x_max": 433.4
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1019,
+      "x_min": 439.3,
+      "x_max": 623.1
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1019,
+      "x_min": 748.3,
+      "x_max": 828.0
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1019,
+      "x_min": 829.3,
+      "x_max": 907.3
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1019,
+      "x_min": 908.6,
+      "x_max": 987.4
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1019,
+      "x_min": 988.7,
+      "x_max": 1027.9
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1020,
+      "x_min": 629.0,
+      "x_max": 699.0
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1020,
+      "x_min": 728.1,
+      "x_max": 1055.3
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1020,
+      "x_min": 1082.3,
+      "x_max": 1100.4
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1021,
+      "x_min": 715.0,
+      "x_max": 1108.8
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1022,
+      "x_min": 439.3,
+      "x_max": 509.3
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1022,
+      "x_min": 699.4,
+      "x_max": 1164.5
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1023,
+      "x_min": 401.4,
+      "x_max": 471.4
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1023,
+      "x_min": 793.9,
+      "x_max": 873.1
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1024,
+      "x_min": 774.1,
+      "x_max": 859.7
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1024,
+      "x_min": 982.3,
+      "x_max": 1193.1
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1024,
+      "x_min": 1203.3,
+      "x_max": 1224.3
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1025,
+      "x_min": 363.4,
+      "x_max": 433.4
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1025,
+      "x_min": 761.0,
+      "x_max": 838.6
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1025,
+      "x_min": 898.9,
+      "x_max": 906.0
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1026,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 14,
+      "to": 23,
+      "type": "ladder",
+      "x": 482.7,
+      "exec": true
+    },
+    {
+      "from": 23,
+      "to": 14,
+      "type": "ladder",
+      "x": 482.7,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 680000000,
+    "map_name": "婚礼村",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.421605,
+      "x_offset": 645.056,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 249,
+      "horizontal_segments": 130,
+      "world_platforms": 61,
+      "platforms": 33,
+      "edges": 2,
+      "ladder_edges": 2,
+      "rope_edges": 0,
+      "ladder_ropes_total": 2,
+      "skipped_ladders": {
+        "endpoint_too_far": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,325 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "彩虹村西郊平原",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1007,
+      "x_min": 112.9,
+      "x_max": 324.2
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1008,
+      "x_min": 1096.4,
+      "x_max": 1253.1
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1010,
+      "x_min": 85.6,
+      "x_max": 351.5
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1010,
+      "x_min": 632.0,
+      "x_max": 1061.8
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1011,
+      "x_min": 1061.8,
+      "x_max": 1280.4
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1015,
+      "x_min": 85.6,
+      "x_max": 187.6
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1015,
+      "x_min": 602.9,
+      "x_max": 625.3
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1015,
+      "x_min": 645.4,
+      "x_max": 690.9
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1015,
+      "x_min": 696.4,
+      "x_max": 715.2
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1016,
+      "x_min": 194.9,
+      "x_max": 897.9
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1017,
+      "x_min": 1014.5,
+      "x_max": 1335.0
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1021,
+      "x_min": 0.0,
+      "x_max": 242.2
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1021,
+      "x_min": 795.9,
+      "x_max": 1007.2
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1022,
+      "x_min": 242.2,
+      "x_max": 296.9
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1022,
+      "x_min": 386.1,
+      "x_max": 652.0
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1022,
+      "x_min": 741.3,
+      "x_max": 795.9
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1022,
+      "x_min": 1007.2,
+      "x_max": 1061.8
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1023,
+      "x_min": 296.9,
+      "x_max": 351.5
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1023,
+      "x_min": 686.6,
+      "x_max": 741.3
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1023,
+      "x_min": 1061.8,
+      "x_max": 1116.5
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1025,
+      "x_min": 351.5,
+      "x_max": 686.6
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1025,
+      "x_min": 1116.5,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 3,
+      "type": "climb_down",
+      "x": 279.3,
+      "exec": false
+    },
+    {
+      "from": 2,
+      "to": 5,
+      "type": "climb_down",
+      "x": 1124.4,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 1,
+      "type": "rope",
+      "x": 279.3,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 6,
+      "type": "climb_down",
+      "x": 117.8,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 10,
+      "type": "climb_down",
+      "x": 303.6,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 8,
+      "type": "ladder",
+      "x": 686.6,
+      "exec": true
+    },
+    {
+      "from": 5,
+      "to": 2,
+      "type": "rope",
+      "x": 1124.4,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 11,
+      "type": "climb_down",
+      "x": 1217.3,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 3,
+      "type": "rope",
+      "x": 117.8,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 12,
+      "type": "climb_down",
+      "x": 154.8,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 4,
+      "type": "ladder",
+      "x": 686.6,
+      "exec": true
+    },
+    {
+      "from": 10,
+      "to": 3,
+      "type": "rope",
+      "x": 303.6,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 15,
+      "type": "climb_down",
+      "x": 585.9,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 16,
+      "type": "climb_down",
+      "x": 769.8,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 5,
+      "type": "rope",
+      "x": 1217.3,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 22,
+      "type": "ladder",
+      "x": 1146.8,
+      "exec": true
+    },
+    {
+      "from": 12,
+      "to": 6,
+      "type": "rope",
+      "x": 154.8,
+      "exec": false
+    },
+    {
+      "from": 15,
+      "to": 10,
+      "type": "rope",
+      "x": 585.9,
+      "exec": false
+    },
+    {
+      "from": 15,
+      "to": 21,
+      "type": "climb_down",
+      "x": 432.9,
+      "exec": false
+    },
+    {
+      "from": 16,
+      "to": 10,
+      "type": "rope",
+      "x": 769.8,
+      "exec": false
+    },
+    {
+      "from": 21,
+      "to": 15,
+      "type": "rope",
+      "x": 432.9,
+      "exec": false
+    },
+    {
+      "from": 22,
+      "to": 11,
+      "type": "ladder",
+      "x": 1146.8,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 1000000,
+    "map_name": "彩虹村西郊平原",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.607111,
+      "x_offset": -437.12,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 167,
+      "horizontal_segments": 113,
+      "world_platforms": 22,
+      "platforms": 22,
+      "edges": 22,
+      "ladder_edges": 4,
+      "rope_edges": 18,
+      "ladder_ropes_total": 11,
+      "skipped_ladders": {}
+    }
+  }
+}

@@ -1,0 +1,201 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "林中之城",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1011,
+      "x_min": 911.2,
+      "x_max": 996.6
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1012,
+      "x_min": 320.2,
+      "x_max": 356.3
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1012,
+      "x_min": 369.4,
+      "x_max": 898.1
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1013,
+      "x_min": 270.9,
+      "x_max": 307.0
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1015,
+      "x_min": 320.2,
+      "x_max": 356.3
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1016,
+      "x_min": 147.2,
+      "x_max": 259.4
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1016,
+      "x_min": 270.9,
+      "x_max": 307.0
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1017,
+      "x_min": 120.9,
+      "x_max": 146.7
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1018,
+      "x_min": 123.1,
+      "x_max": 169.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1018,
+      "x_min": 224.9,
+      "x_max": 253.4
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1018,
+      "x_min": 837.3,
+      "x_max": 873.5
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1019,
+      "x_min": 738.8,
+      "x_max": 824.2
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1020,
+      "x_min": 394.0,
+      "x_max": 479.4
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1021,
+      "x_min": 0.0,
+      "x_max": 282.4
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1021,
+      "x_min": 344.8,
+      "x_max": 430.2
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1023,
+      "x_min": 282.4,
+      "x_max": 331.6
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1024,
+      "x_min": 331.6,
+      "x_max": 380.9
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1025,
+      "x_min": 380.9,
+      "x_max": 1070.5
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1026,
+      "x_min": 1070.5,
+      "x_max": 1119.7
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1028,
+      "x_min": 1119.7,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 3,
+      "to": 11,
+      "type": "ladder",
+      "x": 852.7,
+      "exec": true
+    },
+    {
+      "from": 3,
+      "to": 13,
+      "type": "ladder",
+      "x": 434.0,
+      "exec": true
+    },
+    {
+      "from": 9,
+      "to": 14,
+      "type": "climb_down",
+      "x": 134.6,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 3,
+      "type": "ladder",
+      "x": 852.7,
+      "exec": true
+    },
+    {
+      "from": 13,
+      "to": 3,
+      "type": "ladder",
+      "x": 434.0,
+      "exec": true
+    },
+    {
+      "from": 14,
+      "to": 9,
+      "type": "rope",
+      "x": 134.6,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 105040300,
+    "map_name": "林中之城",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.547276,
+      "x_offset": 239.707,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 125,
+      "horizontal_segments": 76,
+      "world_platforms": 21,
+      "platforms": 20,
+      "edges": 6,
+      "ladder_edges": 4,
+      "rope_edges": 2,
+      "ladder_ropes_total": 3,
+      "skipped_ladders": {}
+    }
+  }
+}

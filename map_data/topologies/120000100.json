@@ -1,0 +1,112 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "上层走廊",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1007,
+      "x_min": 53.6,
+      "x_max": 63.4
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1007,
+      "x_min": 443.3,
+      "x_max": 453.1
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1007,
+      "x_min": 541.1,
+      "x_max": 550.9
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1007,
+      "x_min": 1028.6,
+      "x_max": 1038.4
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1007,
+      "x_min": 1126.1,
+      "x_max": 1135.9
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1008,
+      "x_min": 2.9,
+      "x_max": 25.0
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1010,
+      "x_min": 26.0,
+      "x_max": 50.1
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1010,
+      "x_min": 490.1,
+      "x_max": 540.2
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1010,
+      "x_min": 990.6,
+      "x_max": 1013.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1010,
+      "x_min": 1115.7,
+      "x_max": 1126.8
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1010,
+      "x_min": 1143.4,
+      "x_max": 1193.1
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1012,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 120000100,
+    "map_name": "上层走廊",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.325006,
+      "x_offset": 130.977,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 71,
+      "horizontal_segments": 40,
+      "world_platforms": 12,
+      "platforms": 12,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 5,
+      "skipped_ladders": {
+        "endpoint_too_far": 5
+      }
+    }
+  }
+}

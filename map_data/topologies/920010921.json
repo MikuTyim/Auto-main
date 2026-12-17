@@ -1,0 +1,152 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "雅典娜禁地<监狱仓库2>",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 0.0,
+      "x_max": 187.1
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1003,
+      "x_min": 1178.9,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1009,
+      "x_min": 187.1,
+      "x_max": 415.4
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1010,
+      "x_min": 492.1,
+      "x_max": 593.2
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1012,
+      "x_min": 643.7,
+      "x_max": 720.4
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1013,
+      "x_min": 761.6,
+      "x_max": 862.6
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1014,
+      "x_min": 791.5,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1019,
+      "x_min": 887.0,
+      "x_max": 999.2
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1020,
+      "x_min": 774.7,
+      "x_max": 875.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1021,
+      "x_min": 658.7,
+      "x_max": 735.4
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1022,
+      "x_min": 523.9,
+      "x_max": 625.0
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1023,
+      "x_min": 378.0,
+      "x_max": 490.3
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1024,
+      "x_min": 525.8,
+      "x_max": 626.9
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1025,
+      "x_min": 656.8,
+      "x_max": 733.5
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1026,
+      "x_min": 776.6,
+      "x_max": 877.6
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1028,
+      "x_min": 894.4,
+      "x_max": 1006.7
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1029,
+      "x_min": 980.5,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1030,
+      "x_min": 187.1,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1037,
+      "x_min": 187.1,
+      "x_max": 1178.9
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 920010921,
+    "map_name": "雅典娜禁地<监狱仓库2>",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.871233,
+      "x_offset": 767.205,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 147,
+      "horizontal_segments": 26,
+      "world_platforms": 19,
+      "platforms": 19,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 0,
+      "skipped_ladders": {}
+    }
+  }
+}

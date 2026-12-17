@@ -1,0 +1,161 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "阳光沙滩",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1007,
+      "x_min": 543.4,
+      "x_max": 843.2
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1012,
+      "x_min": 362.3,
+      "x_max": 662.1
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1013,
+      "x_min": 679.2,
+      "x_max": 752.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1015,
+      "x_min": 769.8,
+      "x_max": 1024.4
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1017,
+      "x_min": 181.1,
+      "x_max": 481.0
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1018,
+      "x_min": 860.4,
+      "x_max": 1114.9
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1022,
+      "x_min": 0.0,
+      "x_max": 299.9
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1022,
+      "x_min": 588.7,
+      "x_max": 707.4
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1022,
+      "x_min": 996.2,
+      "x_max": 1205.5
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1028,
+      "x_min": 70.9,
+      "x_max": 156.5
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1028,
+      "x_min": 473.4,
+      "x_max": 559.0
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1028,
+      "x_min": 876.0,
+      "x_max": 961.5
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1028,
+      "x_min": 1278.5,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 2,
+      "type": "climb_down",
+      "x": 556.5,
+      "exec": false
+    },
+    {
+      "from": 2,
+      "to": 1,
+      "type": "rope",
+      "x": 556.5,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 6,
+      "type": "climb_down",
+      "x": 956.5,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 7,
+      "type": "climb_down",
+      "x": 215.8,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 4,
+      "type": "rope",
+      "x": 956.5,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 5,
+      "type": "rope",
+      "x": 215.8,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 110040000,
+    "map_name": "阳光沙滩",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.503131,
+      "x_offset": 761.237,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 125,
+      "horizontal_segments": 71,
+      "world_platforms": 13,
+      "platforms": 13,
+      "edges": 6,
+      "ladder_edges": 0,
+      "rope_edges": 6,
+      "ladder_ropes_total": 7,
+      "skipped_ladders": {
+        "endpoint_too_far": 4
+      }
+    }
+  }
+}

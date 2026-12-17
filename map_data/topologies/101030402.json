@@ -1,0 +1,129 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "东部岩山Ⅲ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1004,
+      "x_min": 474.0,
+      "x_max": 519.8
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1009,
+      "x_min": 983.7,
+      "x_max": 1022.8
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1013,
+      "x_min": 815.2,
+      "x_max": 869.1
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1016,
+      "x_min": 1098.3,
+      "x_max": 1141.5
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1017,
+      "x_min": 462.5,
+      "x_max": 519.8
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1018,
+      "x_min": 948.0,
+      "x_max": 975.6
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1023,
+      "x_min": 182.0,
+      "x_max": 273.7
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1024,
+      "x_min": 849.5,
+      "x_max": 941.2
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1029,
+      "x_min": 0.0,
+      "x_max": 561.6
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1030,
+      "x_min": 622.3,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 7,
+      "to": 9,
+      "type": "climb_down",
+      "x": 252.2,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 10,
+      "type": "climb_down",
+      "x": 873.1,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 7,
+      "type": "rope",
+      "x": 252.2,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 8,
+      "type": "rope",
+      "x": 873.1,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 101030402,
+    "map_name": "东部岩山Ⅲ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.674235,
+      "x_offset": 76.189,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 119,
+      "horizontal_segments": 37,
+      "world_platforms": 10,
+      "platforms": 10,
+      "edges": 4,
+      "ladder_edges": 0,
+      "rope_edges": 4,
+      "ladder_ropes_total": 7,
+      "skipped_ladders": {
+        "endpoint_too_far": 5
+      }
+    }
+  }
+}

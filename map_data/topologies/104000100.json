@@ -1,0 +1,131 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "明珠港郊外",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1010,
+      "x_min": 2.9,
+      "x_max": 386.6
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1013,
+      "x_min": 442.2,
+      "x_max": 603.5
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1013,
+      "x_min": 1111.6,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1014,
+      "x_min": 1074.5,
+      "x_max": 1111.6
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1015,
+      "x_min": 1000.4,
+      "x_max": 1074.5
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1016,
+      "x_min": 2.9,
+      "x_max": 103.3
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1016,
+      "x_min": 182.8,
+      "x_max": 368.1
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1016,
+      "x_min": 444.6,
+      "x_max": 1000.4
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1017,
+      "x_min": 407.6,
+      "x_max": 444.6
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1018,
+      "x_min": 58.5,
+      "x_max": 108.7
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1019,
+      "x_min": 0.0,
+      "x_max": 217.4
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1019,
+      "x_min": 370.5,
+      "x_max": 407.6
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1020,
+      "x_min": 217.4,
+      "x_max": 370.5
+    }
+  ],
+  "edges": [
+    {
+      "from": 2,
+      "to": 8,
+      "type": "climb_down",
+      "x": 585.0,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 2,
+      "type": "rope",
+      "x": 585.0,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 104000100,
+    "map_name": "明珠港郊外",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.411694,
+      "x_offset": 275.423,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 146,
+      "horizontal_segments": 83,
+      "world_platforms": 14,
+      "platforms": 13,
+      "edges": 2,
+      "ladder_edges": 0,
+      "rope_edges": 2,
+      "ladder_ropes_total": 1,
+      "skipped_ladders": {}
+    }
+  }
+}

@@ -1,0 +1,163 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "战士2转考验场",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 499.0,
+      "x_max": 521.5
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1006,
+      "x_min": 664.4,
+      "x_max": 813.1
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1007,
+      "x_min": 880.7,
+      "x_max": 1013.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1010,
+      "x_min": 620.4,
+      "x_max": 691.8
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1010,
+      "x_min": 764.2,
+      "x_max": 1013.7
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1013,
+      "x_min": 610.6,
+      "x_max": 677.1
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1016,
+      "x_min": 957.0,
+      "x_max": 1019.6
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1017,
+      "x_min": 738.8,
+      "x_max": 778.9
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1021,
+      "x_min": 658.5,
+      "x_max": 741.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1028,
+      "x_min": 756.4,
+      "x_max": 778.9
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1028,
+      "x_min": 921.8,
+      "x_max": 1070.5
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1029,
+      "x_min": 264.2,
+      "x_max": 661.5
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1030,
+      "x_min": 0.0,
+      "x_max": 264.2
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1030,
+      "x_min": 661.5,
+      "x_max": 749.5
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1031,
+      "x_min": 877.7,
+      "x_max": 949.2
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1032,
+      "x_min": 749.5,
+      "x_max": 837.6
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1033,
+      "x_min": 837.6,
+      "x_max": 925.7
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1034,
+      "x_min": 925.7,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 4,
+      "to": 6,
+      "type": "climb_down",
+      "x": 679.1,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 4,
+      "type": "rope",
+      "x": 677.1,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 108000300,
+    "map_name": "战士2转考验场",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.97851,
+      "x_offset": 66.539,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.8684307692307691,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 137,
+      "horizontal_segments": 47,
+      "world_platforms": 18,
+      "platforms": 18,
+      "edges": 2,
+      "ladder_edges": 0,
+      "rope_edges": 2,
+      "ladder_ropes_total": 6,
+      "skipped_ladders": {
+        "endpoint_too_far": 5
+      }
+    }
+  }
+}

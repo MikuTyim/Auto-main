@@ -1,0 +1,209 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "婚礼公园",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1007,
+      "x_min": 494.8,
+      "x_max": 871.2
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1008,
+      "x_min": 439.9,
+      "x_max": 494.8
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1008,
+      "x_min": 871.2,
+      "x_max": 926.1
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1009,
+      "x_min": 412.4,
+      "x_max": 953.6
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1010,
+      "x_min": 247.4,
+      "x_max": 412.4
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1010,
+      "x_min": 953.6,
+      "x_max": 1063.6
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1014,
+      "x_min": 219.9,
+      "x_max": 321.3
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1016,
+      "x_min": 384.9,
+      "x_max": 1146.1
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1017,
+      "x_min": 329.9,
+      "x_max": 384.9
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1018,
+      "x_min": 219.9,
+      "x_max": 329.9
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1020,
+      "x_min": 55.0,
+      "x_max": 156.4
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1021,
+      "x_min": 55.0,
+      "x_max": 156.4
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1022,
+      "x_min": 55.0,
+      "x_max": 156.4
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1023,
+      "x_min": 164.9,
+      "x_max": 1201.1
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1027,
+      "x_min": 82.5,
+      "x_max": 238.9
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1028,
+      "x_min": 27.5,
+      "x_max": 82.5
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1028,
+      "x_min": 238.9,
+      "x_max": 293.8
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1029,
+      "x_min": 0.0,
+      "x_max": 1256.0
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1033,
+      "x_min": 1044.7,
+      "x_max": 1146.1
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1036,
+      "x_min": 0.0,
+      "x_max": 902.9
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1037,
+      "x_min": 957.9,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 8,
+      "to": 14,
+      "type": "ladder",
+      "x": 968.9,
+      "exec": true
+    },
+    {
+      "from": 14,
+      "to": 8,
+      "type": "ladder",
+      "x": 968.9,
+      "exec": true
+    },
+    {
+      "from": 14,
+      "to": 18,
+      "type": "ladder",
+      "x": 728.2,
+      "exec": true
+    },
+    {
+      "from": 18,
+      "to": 14,
+      "type": "ladder",
+      "x": 728.2,
+      "exec": true
+    },
+    {
+      "from": 18,
+      "to": 20,
+      "type": "ladder",
+      "x": 474.7,
+      "exec": true
+    },
+    {
+      "from": 20,
+      "to": 18,
+      "type": "ladder",
+      "x": 474.7,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 680000400,
+    "map_name": "婚礼公园",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.610912,
+      "x_offset": 243.143,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.9198933333333332,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 201,
+      "horizontal_segments": 154,
+      "world_platforms": 21,
+      "platforms": 21,
+      "edges": 6,
+      "ladder_edges": 6,
+      "rope_edges": 0,
+      "ladder_ropes_total": 6,
+      "skipped_ladders": {
+        "endpoint_too_far": 3
+      }
+    }
+  }
+}

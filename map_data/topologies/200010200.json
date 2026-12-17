@@ -1,0 +1,173 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "天空楼梯Ⅰ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1008,
+      "x_min": 0.0,
+      "x_max": 290.6
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1009,
+      "x_min": 356.0,
+      "x_max": 450.5
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1011,
+      "x_min": 813.8,
+      "x_max": 1039.0
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1014,
+      "x_min": 523.1,
+      "x_max": 683.0
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1017,
+      "x_min": 1138.6,
+      "x_max": 1339.1
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1018,
+      "x_min": 261.6,
+      "x_max": 486.8
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1020,
+      "x_min": 617.6,
+      "x_max": 777.5
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1023,
+      "x_min": 944.6,
+      "x_max": 1235.2
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1026,
+      "x_min": 588.5,
+      "x_max": 748.4
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1029,
+      "x_min": 327.0,
+      "x_max": 552.2
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1030,
+      "x_min": 1199.6,
+      "x_max": 1270.8
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1031,
+      "x_min": 1138.6,
+      "x_max": 1339.1
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1032,
+      "x_min": 26.9,
+      "x_max": 227.4
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1032,
+      "x_min": 748.4,
+      "x_max": 973.6
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1037,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 5,
+      "to": 8,
+      "type": "climb_down",
+      "x": 1167.6,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 5,
+      "type": "rope",
+      "x": 1167.6,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 15,
+      "type": "ladder",
+      "x": 1301.3,
+      "exec": true
+    },
+    {
+      "from": 13,
+      "to": 15,
+      "type": "ladder",
+      "x": 177.3,
+      "exec": true
+    },
+    {
+      "from": 15,
+      "to": 12,
+      "type": "ladder",
+      "x": 1301.3,
+      "exec": true
+    },
+    {
+      "from": 15,
+      "to": 13,
+      "type": "ladder",
+      "x": 177.3,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 200010200,
+    "map_name": "天空楼梯Ⅰ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.726596,
+      "x_offset": 617.606,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.8447999999999999,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 141,
+      "horizontal_segments": 87,
+      "world_platforms": 26,
+      "platforms": 15,
+      "edges": 6,
+      "ladder_edges": 4,
+      "rope_edges": 2,
+      "ladder_ropes_total": 8,
+      "skipped_ladders": {
+        "endpoint_too_far": 5
+      }
+    }
+  }
+}

@@ -1,0 +1,183 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "大蘑菇",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1007,
+      "x_min": 271.2,
+      "x_max": 382.1
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1007,
+      "x_min": 508.8,
+      "x_max": 619.6
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1009,
+      "x_min": 0.0,
+      "x_max": 263.3
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1009,
+      "x_min": 390.0,
+      "x_max": 500.9
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1009,
+      "x_min": 627.6,
+      "x_max": 1035.4
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1010,
+      "x_min": 1043.3,
+      "x_max": 1154.2
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1017,
+      "x_min": 93.0,
+      "x_max": 500.9
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1019,
+      "x_min": 500.9,
+      "x_max": 916.6
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1020,
+      "x_min": 916.6,
+      "x_max": 1213.6
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1029,
+      "x_min": 805.7,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1030,
+      "x_min": 330.6,
+      "x_max": 805.7
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1031,
+      "x_min": 0.0,
+      "x_max": 330.6
+    }
+  ],
+  "edges": [
+    {
+      "from": 3,
+      "to": 7,
+      "type": "climb_down",
+      "x": 174.2,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 7,
+      "type": "climb_down",
+      "x": 426.3,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 9,
+      "type": "climb_down",
+      "x": 1127.8,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 3,
+      "type": "rope",
+      "x": 174.2,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 4,
+      "type": "rope",
+      "x": 426.3,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 11,
+      "type": "climb_down",
+      "x": 570.2,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 6,
+      "type": "rope",
+      "x": 1127.8,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 10,
+      "type": "climb_down",
+      "x": 1168.0,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 9,
+      "type": "rope",
+      "x": 1168.0,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 8,
+      "type": "rope",
+      "x": 570.2,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 1000002,
+    "map_name": "大蘑菇",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.659903,
+      "x_offset": 237.565,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 107,
+      "horizontal_segments": 79,
+      "world_platforms": 12,
+      "platforms": 12,
+      "edges": 10,
+      "ladder_edges": 0,
+      "rope_edges": 10,
+      "ladder_ropes_total": 10,
+      "skipped_ladders": {
+        "endpoint_too_far": 5
+      }
+    }
+  }
+}

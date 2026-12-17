@@ -1,0 +1,367 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "猴子森林I",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 348.1,
+      "x_max": 530.6
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1008,
+      "x_min": 139.2,
+      "x_max": 391.4
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1008,
+      "x_min": 487.3,
+      "x_max": 600.2
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1009,
+      "x_min": 556.9,
+      "x_max": 669.9
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1011,
+      "x_min": 696.1,
+      "x_max": 1017.9
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1013,
+      "x_min": 765.8,
+      "x_max": 878.7
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1014,
+      "x_min": 696.1,
+      "x_max": 809.1
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1015,
+      "x_min": 208.8,
+      "x_max": 321.8
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1015,
+      "x_min": 765.8,
+      "x_max": 878.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1016,
+      "x_min": 0.0,
+      "x_max": 530.6
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1016,
+      "x_min": 696.1,
+      "x_max": 809.1
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1018,
+      "x_min": 765.8,
+      "x_max": 878.7
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1019,
+      "x_min": 626.5,
+      "x_max": 739.5
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1019,
+      "x_min": 835.4,
+      "x_max": 948.3
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1020,
+      "x_min": 0.0,
+      "x_max": 530.6
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1020,
+      "x_min": 696.1,
+      "x_max": 809.1
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1020,
+      "x_min": 974.6,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1021,
+      "x_min": 626.5,
+      "x_max": 739.5
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1023,
+      "x_min": 556.9,
+      "x_max": 669.9
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1024,
+      "x_min": 0.0,
+      "x_max": 530.6
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1024,
+      "x_min": 974.6,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1025,
+      "x_min": 696.1,
+      "x_max": 1017.9
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1026,
+      "x_min": 348.1,
+      "x_max": 461.0
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1029,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 10,
+      "type": "climb_down",
+      "x": 433.2,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 1,
+      "type": "rope",
+      "x": 433.2,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 15,
+      "type": "climb_down",
+      "x": 125.3,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 15,
+      "type": "climb_down",
+      "x": 359.7,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 22,
+      "type": "climb_down",
+      "x": 812.2,
+      "exec": false
+    },
+    {
+      "from": 15,
+      "to": 10,
+      "type": "rope",
+      "x": 125.3,
+      "exec": false
+    },
+    {
+      "from": 15,
+      "to": 10,
+      "type": "rope",
+      "x": 359.7,
+      "exec": false
+    },
+    {
+      "from": 15,
+      "to": 20,
+      "type": "climb_down",
+      "x": 201.1,
+      "exec": false
+    },
+    {
+      "from": 15,
+      "to": 20,
+      "type": "climb_down",
+      "x": 432.4,
+      "exec": false
+    },
+    {
+      "from": 17,
+      "to": 21,
+      "type": "climb_down",
+      "x": 1067.4,
+      "exec": false
+    },
+    {
+      "from": 17,
+      "to": 21,
+      "type": "climb_down",
+      "x": 1263.1,
+      "exec": false
+    },
+    {
+      "from": 20,
+      "to": 15,
+      "type": "rope",
+      "x": 201.1,
+      "exec": false
+    },
+    {
+      "from": 20,
+      "to": 15,
+      "type": "rope",
+      "x": 432.4,
+      "exec": false
+    },
+    {
+      "from": 20,
+      "to": 24,
+      "type": "climb_down",
+      "x": 130.7,
+      "exec": false
+    },
+    {
+      "from": 21,
+      "to": 17,
+      "type": "rope",
+      "x": 1067.4,
+      "exec": false
+    },
+    {
+      "from": 21,
+      "to": 17,
+      "type": "rope",
+      "x": 1263.1,
+      "exec": false
+    },
+    {
+      "from": 21,
+      "to": 24,
+      "type": "climb_down",
+      "x": 1146.3,
+      "exec": false
+    },
+    {
+      "from": 22,
+      "to": 12,
+      "type": "rope",
+      "x": 812.2,
+      "exec": false
+    },
+    {
+      "from": 22,
+      "to": 24,
+      "type": "climb_down",
+      "x": 739.5,
+      "exec": false
+    },
+    {
+      "from": 22,
+      "to": 24,
+      "type": "climb_down",
+      "x": 932.8,
+      "exec": false
+    },
+    {
+      "from": 23,
+      "to": 24,
+      "type": "climb_down",
+      "x": 426.2,
+      "exec": false
+    },
+    {
+      "from": 24,
+      "to": 20,
+      "type": "rope",
+      "x": 130.7,
+      "exec": false
+    },
+    {
+      "from": 24,
+      "to": 21,
+      "type": "rope",
+      "x": 1146.3,
+      "exec": false
+    },
+    {
+      "from": 24,
+      "to": 22,
+      "type": "rope",
+      "x": 739.5,
+      "exec": false
+    },
+    {
+      "from": 24,
+      "to": 22,
+      "type": "rope",
+      "x": 932.8,
+      "exec": false
+    },
+    {
+      "from": 24,
+      "to": 23,
+      "type": "rope",
+      "x": 426.2,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 100040101,
+    "map_name": "猴子森林I",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.773499,
+      "x_offset": 300.118,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 209,
+      "horizontal_segments": 142,
+      "world_platforms": 24,
+      "platforms": 24,
+      "edges": 26,
+      "ladder_edges": 0,
+      "rope_edges": 26,
+      "ladder_ropes_total": 14,
+      "skipped_ladders": {
+        "endpoint_too_far": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,204 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "废矿区Ⅲ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1007,
+      "x_min": 0.0,
+      "x_max": 383.0
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1009,
+      "x_min": 1010.7,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1011,
+      "x_min": 786.4,
+      "x_max": 945.1
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1012,
+      "x_min": 364.8,
+      "x_max": 424.5
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1013,
+      "x_min": 289.8,
+      "x_max": 551.9
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1014,
+      "x_min": 131.1,
+      "x_max": 224.3
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1015,
+      "x_min": 683.0,
+      "x_max": 748.5
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1017,
+      "x_min": 814.1,
+      "x_max": 907.3
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1021,
+      "x_min": 0.0,
+      "x_max": 448.5
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1021,
+      "x_min": 945.1,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1023,
+      "x_min": 814.1,
+      "x_max": 879.6
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1024,
+      "x_min": 655.3,
+      "x_max": 748.5
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1027,
+      "x_min": 327.7,
+      "x_max": 448.5
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1027,
+      "x_min": 983.0,
+      "x_max": 1103.9
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1031,
+      "x_min": 420.9,
+      "x_max": 683.0
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1032,
+      "x_min": 0.0,
+      "x_max": 355.3
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1032,
+      "x_min": 849.0,
+      "x_max": 933.5
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1032,
+      "x_min": 940.0,
+      "x_max": 951.7
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1032,
+      "x_min": 959.0,
+      "x_max": 1076.9
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1033,
+      "x_min": 814.1,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 6,
+      "to": 9,
+      "type": "climb_down",
+      "x": 180.6,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 6,
+      "type": "rope",
+      "x": 180.6,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 16,
+      "type": "climb_down",
+      "x": 354.6,
+      "exec": false
+    },
+    {
+      "from": 14,
+      "to": 20,
+      "type": "climb_down",
+      "x": 1087.8,
+      "exec": false
+    },
+    {
+      "from": 16,
+      "to": 13,
+      "type": "rope",
+      "x": 354.6,
+      "exec": false
+    },
+    {
+      "from": 20,
+      "to": 14,
+      "type": "rope",
+      "x": 1087.8,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 211041700,
+    "map_name": "废矿区Ⅲ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.728145,
+      "x_offset": 1076.198,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.9626790697674417,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 125,
+      "horizontal_segments": 82,
+      "world_platforms": 23,
+      "platforms": 20,
+      "edges": 6,
+      "ladder_edges": 0,
+      "rope_edges": 6,
+      "ladder_ropes_total": 8,
+      "skipped_ladders": {
+        "endpoint_too_far": 4,
+        "no_platform_at_x": 1
+      }
+    }
+  }
+}

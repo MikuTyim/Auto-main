@@ -1,0 +1,451 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "废都北方工地",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 930.9,
+      "x_max": 1008.6
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1007,
+      "x_min": 443.4,
+      "x_max": 955.8
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1012,
+      "x_min": 462.2,
+      "x_max": 467.4
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1012,
+      "x_min": 467.8,
+      "x_max": 502.3
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1012,
+      "x_min": 502.8,
+      "x_max": 512.8
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1012,
+      "x_min": 908.2,
+      "x_max": 917.4
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1013,
+      "x_min": 443.8,
+      "x_max": 790.4
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1013,
+      "x_min": 794.7,
+      "x_max": 955.3
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1013,
+      "x_min": 991.6,
+      "x_max": 1002.9
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1014,
+      "x_min": 986.3,
+      "x_max": 997.7
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1015,
+      "x_min": 1050.9,
+      "x_max": 1128.6
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1016,
+      "x_min": 981.5,
+      "x_max": 992.9
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1017,
+      "x_min": 464.8,
+      "x_max": 470.0
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1017,
+      "x_min": 470.5,
+      "x_max": 504.9
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1017,
+      "x_min": 505.4,
+      "x_max": 515.4
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1017,
+      "x_min": 976.3,
+      "x_max": 987.6
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1018,
+      "x_min": 327.8,
+      "x_max": 784.7
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1018,
+      "x_min": 789.1,
+      "x_max": 1061.8
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1023,
+      "x_min": 355.2,
+      "x_max": 358.3
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1023,
+      "x_min": 388.4,
+      "x_max": 392.8
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1023,
+      "x_min": 1010.3,
+      "x_max": 1019.5
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1024,
+      "x_min": 327.3,
+      "x_max": 562.5
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1024,
+      "x_min": 566.9,
+      "x_max": 896.0
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1024,
+      "x_min": 900.3,
+      "x_max": 1061.8
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1024,
+      "x_min": 1246.4,
+      "x_max": 1255.6
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1025,
+      "x_min": 1060.5,
+      "x_max": 1326.7
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1026,
+      "x_min": 0.0,
+      "x_max": 187.7
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1026,
+      "x_min": 1021.2,
+      "x_max": 1060.5
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1027,
+      "x_min": 187.7,
+      "x_max": 226.9
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1027,
+      "x_min": 981.9,
+      "x_max": 1021.2
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1028,
+      "x_min": 929.1,
+      "x_max": 934.4
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1028,
+      "x_min": 934.8,
+      "x_max": 969.3
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1028,
+      "x_min": 969.7,
+      "x_max": 979.8
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1028,
+      "x_min": 1164.4,
+      "x_max": 1167.4
+    },
+    {
+      "platform_id": 35,
+      "y_band": 1028,
+      "x_min": 1197.5,
+      "x_max": 1201.9
+    },
+    {
+      "platform_id": 36,
+      "y_band": 1029,
+      "x_min": 113.5,
+      "x_max": 1346.4
+    },
+    {
+      "platform_id": 37,
+      "y_band": 1031,
+      "x_min": 0.0,
+      "x_max": 93.8
+    },
+    {
+      "platform_id": 38,
+      "y_band": 1032,
+      "x_min": 659.4,
+      "x_max": 678.2
+    },
+    {
+      "platform_id": 39,
+      "y_band": 1032,
+      "x_min": 787.7,
+      "x_max": 790.8
+    },
+    {
+      "platform_id": 40,
+      "y_band": 1033,
+      "x_min": 236.5,
+      "x_max": 245.7
+    },
+    {
+      "platform_id": 41,
+      "y_band": 1033,
+      "x_min": 681.7,
+      "x_max": 738.4
+    },
+    {
+      "platform_id": 42,
+      "y_band": 1033,
+      "x_min": 820.9,
+      "x_max": 825.3
+    },
+    {
+      "platform_id": 43,
+      "y_band": 1034,
+      "x_min": 172.4,
+      "x_max": 250.9
+    },
+    {
+      "platform_id": 44,
+      "y_band": 1034,
+      "x_min": 486.6,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 45,
+      "y_band": 1035,
+      "x_min": 290.2,
+      "x_max": 447.3
+    }
+  ],
+  "edges": [
+    {
+      "from": 2,
+      "to": 4,
+      "type": "climb_down",
+      "x": 472.6,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 2,
+      "type": "rope",
+      "x": 472.6,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 13,
+      "type": "climb_down",
+      "x": 472.2,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 7,
+      "type": "rope",
+      "x": 470.0,
+      "exec": false
+    },
+    {
+      "from": 17,
+      "to": 19,
+      "type": "climb_down",
+      "x": 361.4,
+      "exec": false
+    },
+    {
+      "from": 18,
+      "to": 21,
+      "type": "climb_down",
+      "x": 1011.2,
+      "exec": false
+    },
+    {
+      "from": 19,
+      "to": 17,
+      "type": "rope",
+      "x": 358.3,
+      "exec": false
+    },
+    {
+      "from": 21,
+      "to": 18,
+      "type": "rope",
+      "x": 1011.2,
+      "exec": false
+    },
+    {
+      "from": 26,
+      "to": 36,
+      "type": "climb_down",
+      "x": 1119.4,
+      "exec": false
+    },
+    {
+      "from": 36,
+      "to": 26,
+      "type": "rope",
+      "x": 1119.4,
+      "exec": false
+    },
+    {
+      "from": 36,
+      "to": 38,
+      "type": "climb_down",
+      "x": 666.9,
+      "exec": false
+    },
+    {
+      "from": 36,
+      "to": 43,
+      "type": "climb_down",
+      "x": 187.2,
+      "exec": false
+    },
+    {
+      "from": 36,
+      "to": 44,
+      "type": "climb_down",
+      "x": 1006.0,
+      "exec": false
+    },
+    {
+      "from": 36,
+      "to": 44,
+      "type": "climb_down",
+      "x": 1295.7,
+      "exec": false
+    },
+    {
+      "from": 36,
+      "to": 45,
+      "type": "climb_down",
+      "x": 336.9,
+      "exec": false
+    },
+    {
+      "from": 38,
+      "to": 36,
+      "type": "rope",
+      "x": 666.9,
+      "exec": false
+    },
+    {
+      "from": 43,
+      "to": 36,
+      "type": "rope",
+      "x": 187.2,
+      "exec": false
+    },
+    {
+      "from": 44,
+      "to": 36,
+      "type": "rope",
+      "x": 1006.0,
+      "exec": false
+    },
+    {
+      "from": 44,
+      "to": 36,
+      "type": "rope",
+      "x": 1295.7,
+      "exec": false
+    },
+    {
+      "from": 45,
+      "to": 36,
+      "type": "rope",
+      "x": 336.9,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 102040000,
+    "map_name": "废都北方工地",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.436422,
+      "x_offset": 2430.869,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.9934847999999998,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 341,
+      "horizontal_segments": 144,
+      "world_platforms": 50,
+      "platforms": 45,
+      "edges": 20,
+      "ladder_edges": 0,
+      "rope_edges": 20,
+      "ladder_ropes_total": 11,
+      "skipped_ladders": {
+        "endpoint_too_far": 1
+      }
+    }
+  }
+}

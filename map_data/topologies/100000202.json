@@ -1,0 +1,599 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "宠物公园",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 199.1,
+      "x_max": 203.8
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1003,
+      "x_min": 207.1,
+      "x_max": 227.1
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1003,
+      "x_min": 237.2,
+      "x_max": 241.9
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1004,
+      "x_min": 163.2,
+      "x_max": 288.7
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1006,
+      "x_min": 174.1,
+      "x_max": 191.5
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1007,
+      "x_min": 134.6,
+      "x_max": 150.9
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1007,
+      "x_min": 151.3,
+      "x_max": 168.7
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1008,
+      "x_min": 133.5,
+      "x_max": 149.8
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1009,
+      "x_min": 130.6,
+      "x_max": 190.8
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1009,
+      "x_min": 202.0,
+      "x_max": 210.4
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1011,
+      "x_min": 141.5,
+      "x_max": 149.8
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1011,
+      "x_min": 163.2,
+      "x_max": 223.4
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1013,
+      "x_min": 97.9,
+      "x_max": 158.1
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1014,
+      "x_min": 176.3,
+      "x_max": 179.9
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1014,
+      "x_min": 228.5,
+      "x_max": 256.1
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1014,
+      "x_min": 261.2,
+      "x_max": 288.7
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1014,
+      "x_min": 391.7,
+      "x_max": 419.3
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1014,
+      "x_min": 424.4,
+      "x_max": 451.9
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1014,
+      "x_min": 457.0,
+      "x_max": 484.6
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1015,
+      "x_min": 163.2,
+      "x_max": 190.8
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1015,
+      "x_min": 195.9,
+      "x_max": 223.4
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1015,
+      "x_min": 293.8,
+      "x_max": 321.4
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1015,
+      "x_min": 326.4,
+      "x_max": 354.0
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1015,
+      "x_min": 359.1,
+      "x_max": 386.7
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1018,
+      "x_min": 472.6,
+      "x_max": 490.0
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1018,
+      "x_min": 493.3,
+      "x_max": 509.6
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1018,
+      "x_min": 511.1,
+      "x_max": 528.5
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1018,
+      "x_min": 1130.2,
+      "x_max": 1150.2
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1019,
+      "x_min": 314.5,
+      "x_max": 346.0
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1019,
+      "x_min": 455.9,
+      "x_max": 472.3
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1019,
+      "x_min": 473.0,
+      "x_max": 490.4
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1019,
+      "x_min": 511.1,
+      "x_max": 528.5
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1019,
+      "x_min": 1109.9,
+      "x_max": 1170.1
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1020,
+      "x_min": 303.2,
+      "x_max": 314.5
+    },
+    {
+      "platform_id": 35,
+      "y_band": 1020,
+      "x_min": 346.0,
+      "x_max": 362.0
+    },
+    {
+      "platform_id": 36,
+      "y_band": 1020,
+      "x_min": 457.0,
+      "x_max": 549.9
+    },
+    {
+      "platform_id": 37,
+      "y_band": 1020,
+      "x_min": 1012.0,
+      "x_max": 1104.8
+    },
+    {
+      "platform_id": 38,
+      "y_band": 1021,
+      "x_min": 271.3,
+      "x_max": 277.5
+    },
+    {
+      "platform_id": 39,
+      "y_band": 1021,
+      "x_min": 1146.6,
+      "x_max": 1155.3
+    },
+    {
+      "platform_id": 40,
+      "y_band": 1021,
+      "x_min": 1169.8,
+      "x_max": 1178.5
+    },
+    {
+      "platform_id": 41,
+      "y_band": 1022,
+      "x_min": 65.3,
+      "x_max": 125.5
+    },
+    {
+      "platform_id": 42,
+      "y_band": 1022,
+      "x_min": 228.5,
+      "x_max": 288.7
+    },
+    {
+      "platform_id": 43,
+      "y_band": 1022,
+      "x_min": 1109.9,
+      "x_max": 1202.8
+    },
+    {
+      "platform_id": 44,
+      "y_band": 1023,
+      "x_min": 1207.9,
+      "x_max": 1300.7
+    },
+    {
+      "platform_id": 45,
+      "y_band": 1024,
+      "x_min": 1018.5,
+      "x_max": 1022.1
+    },
+    {
+      "platform_id": 46,
+      "y_band": 1025,
+      "x_min": 979.3,
+      "x_max": 1137.5
+    },
+    {
+      "platform_id": 47,
+      "y_band": 1026,
+      "x_min": 88.1,
+      "x_max": 105.6
+    },
+    {
+      "platform_id": 48,
+      "y_band": 1027,
+      "x_min": 50.1,
+      "x_max": 67.5
+    },
+    {
+      "platform_id": 49,
+      "y_band": 1027,
+      "x_min": 88.1,
+      "x_max": 105.6
+    },
+    {
+      "platform_id": 50,
+      "y_band": 1028,
+      "x_min": 33.7,
+      "x_max": 50.1
+    },
+    {
+      "platform_id": 51,
+      "y_band": 1028,
+      "x_min": 146.9,
+      "x_max": 174.5
+    },
+    {
+      "platform_id": 52,
+      "y_band": 1028,
+      "x_min": 179.5,
+      "x_max": 207.1
+    },
+    {
+      "platform_id": 53,
+      "y_band": 1028,
+      "x_min": 240.1,
+      "x_max": 243.7
+    },
+    {
+      "platform_id": 54,
+      "y_band": 1028,
+      "x_min": 816.1,
+      "x_max": 876.3
+    },
+    {
+      "platform_id": 55,
+      "y_band": 1028,
+      "x_min": 1155.6,
+      "x_max": 1168.0
+    },
+    {
+      "platform_id": 56,
+      "y_band": 1028,
+      "x_min": 1212.2,
+      "x_max": 1224.5
+    },
+    {
+      "platform_id": 57,
+      "y_band": 1029,
+      "x_min": 16.3,
+      "x_max": 141.8
+    },
+    {
+      "platform_id": 58,
+      "y_band": 1029,
+      "x_min": 208.9,
+      "x_max": 212.6
+    },
+    {
+      "platform_id": 59,
+      "y_band": 1029,
+      "x_min": 265.1,
+      "x_max": 268.8
+    },
+    {
+      "platform_id": 60,
+      "y_band": 1029,
+      "x_min": 1126.2,
+      "x_max": 1238.0
+    },
+    {
+      "platform_id": 61,
+      "y_band": 1029,
+      "x_min": 1278.2,
+      "x_max": 1290.6
+    },
+    {
+      "platform_id": 62,
+      "y_band": 1030,
+      "x_min": 179.5,
+      "x_max": 305.0
+    },
+    {
+      "platform_id": 63,
+      "y_band": 1030,
+      "x_min": 1093.6,
+      "x_max": 1126.2
+    },
+    {
+      "platform_id": 64,
+      "y_band": 1030,
+      "x_min": 1270.6,
+      "x_max": 1349.7
+    },
+    {
+      "platform_id": 65,
+      "y_band": 1031,
+      "x_min": 310.1,
+      "x_max": 337.7
+    },
+    {
+      "platform_id": 66,
+      "y_band": 1031,
+      "x_min": 358.7,
+      "x_max": 363.4
+    },
+    {
+      "platform_id": 67,
+      "y_band": 1031,
+      "x_min": 390.6,
+      "x_max": 395.4
+    },
+    {
+      "platform_id": 68,
+      "y_band": 1031,
+      "x_min": 424.0,
+      "x_max": 428.7
+    },
+    {
+      "platform_id": 69,
+      "y_band": 1031,
+      "x_min": 440.7,
+      "x_max": 468.3
+    },
+    {
+      "platform_id": 70,
+      "y_band": 1031,
+      "x_min": 750.8,
+      "x_max": 909.0
+    },
+    {
+      "platform_id": 71,
+      "y_band": 1031,
+      "x_min": 1061.0,
+      "x_max": 1093.6
+    },
+    {
+      "platform_id": 72,
+      "y_band": 1032,
+      "x_min": 342.8,
+      "x_max": 370.3
+    },
+    {
+      "platform_id": 73,
+      "y_band": 1032,
+      "x_min": 375.4,
+      "x_max": 403.0
+    },
+    {
+      "platform_id": 74,
+      "y_band": 1032,
+      "x_min": 408.1,
+      "x_max": 435.6
+    },
+    {
+      "platform_id": 75,
+      "y_band": 1032,
+      "x_min": 473.3,
+      "x_max": 500.9
+    },
+    {
+      "platform_id": 76,
+      "y_band": 1032,
+      "x_min": 718.2,
+      "x_max": 750.8
+    },
+    {
+      "platform_id": 77,
+      "y_band": 1032,
+      "x_min": 909.0,
+      "x_max": 941.6
+    },
+    {
+      "platform_id": 78,
+      "y_band": 1033,
+      "x_min": 506.0,
+      "x_max": 533.6
+    },
+    {
+      "platform_id": 79,
+      "y_band": 1033,
+      "x_min": 652.9,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 80,
+      "y_band": 1034,
+      "x_min": 241.6,
+      "x_max": 249.9
+    },
+    {
+      "platform_id": 81,
+      "y_band": 1034,
+      "x_min": 314.1,
+      "x_max": 366.3
+    },
+    {
+      "platform_id": 82,
+      "y_band": 1034,
+      "x_min": 506.0,
+      "x_max": 533.6
+    },
+    {
+      "platform_id": 83,
+      "y_band": 1034,
+      "x_min": 587.6,
+      "x_max": 652.9
+    },
+    {
+      "platform_id": 84,
+      "y_band": 1035,
+      "x_min": 0.0,
+      "x_max": 587.6
+    }
+  ],
+  "edges": [
+    {
+      "from": 4,
+      "to": 5,
+      "type": "ladder",
+      "x": 186.8,
+      "exec": true
+    },
+    {
+      "from": 5,
+      "to": 4,
+      "type": "ladder",
+      "x": 186.8,
+      "exec": true
+    },
+    {
+      "from": 19,
+      "to": 25,
+      "type": "climb_down",
+      "x": 470.1,
+      "exec": false
+    },
+    {
+      "from": 25,
+      "to": 19,
+      "type": "rope",
+      "x": 472.6,
+      "exec": false
+    },
+    {
+      "from": 41,
+      "to": 47,
+      "type": "climb_down",
+      "x": 95.4,
+      "exec": false
+    },
+    {
+      "from": 47,
+      "to": 41,
+      "type": "rope",
+      "x": 95.4,
+      "exec": false
+    },
+    {
+      "from": 71,
+      "to": 79,
+      "type": "ladder",
+      "x": 1090.7,
+      "exec": true
+    },
+    {
+      "from": 79,
+      "to": 71,
+      "type": "ladder",
+      "x": 1090.7,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 100000202,
+    "map_name": "宠物公园",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.362719,
+      "x_offset": 829.901,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.8170105263157893,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 387,
+      "horizontal_segments": 205,
+      "world_platforms": 101,
+      "platforms": 84,
+      "edges": 8,
+      "ladder_edges": 4,
+      "rope_edges": 4,
+      "ladder_ropes_total": 4,
+      "skipped_ladders": {}
+    }
+  }
+}

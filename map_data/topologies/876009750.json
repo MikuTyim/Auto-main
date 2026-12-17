@@ -1,0 +1,76 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "雅典娜禁地<入口>",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1020,
+      "x_min": 1106.3,
+      "x_max": 1132.3
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1028,
+      "x_min": 733.2,
+      "x_max": 759.2
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1031,
+      "x_min": 153.5,
+      "x_max": 176.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1031,
+      "x_min": 1064.6,
+      "x_max": 1090.5
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1036,
+      "x_min": 658.2,
+      "x_max": 726.5
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1037,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 876009750,
+    "map_name": "雅典娜禁地<入口>",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.564463,
+      "x_offset": 479.793,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.8011974193548386,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 158,
+      "horizontal_segments": 35,
+      "world_platforms": 8,
+      "platforms": 6,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 10,
+      "skipped_ladders": {
+        "endpoint_too_far": 10
+      }
+    }
+  }
+}

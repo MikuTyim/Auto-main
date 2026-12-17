@@ -1,0 +1,345 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "射手村迷宫入口",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1007,
+      "x_min": 848.3,
+      "x_max": 909.2
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1007,
+      "x_min": 913.6,
+      "x_max": 974.5
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1008,
+      "x_min": 619.9,
+      "x_max": 680.8
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1008,
+      "x_min": 685.2,
+      "x_max": 746.1
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1008,
+      "x_min": 750.4,
+      "x_max": 811.3
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1008,
+      "x_min": 815.7,
+      "x_max": 876.6
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1009,
+      "x_min": 391.5,
+      "x_max": 615.6
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1012,
+      "x_min": 619.9,
+      "x_max": 680.8
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1012,
+      "x_min": 946.2,
+      "x_max": 1072.4
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1013,
+      "x_min": 619.9,
+      "x_max": 680.8
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1013,
+      "x_min": 685.2,
+      "x_max": 876.6
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1014,
+      "x_min": 326.3,
+      "x_max": 615.6
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1017,
+      "x_min": 228.4,
+      "x_max": 289.3
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1018,
+      "x_min": 0.0,
+      "x_max": 224.0
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1018,
+      "x_min": 261.0,
+      "x_max": 321.9
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1018,
+      "x_min": 358.9,
+      "x_max": 419.8
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1018,
+      "x_min": 489.4,
+      "x_max": 550.3
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1018,
+      "x_min": 554.7,
+      "x_max": 615.6
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1018,
+      "x_min": 619.9,
+      "x_max": 680.8
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1018,
+      "x_min": 685.2,
+      "x_max": 876.6
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1019,
+      "x_min": 293.6,
+      "x_max": 354.6
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1019,
+      "x_min": 424.2,
+      "x_max": 485.1
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1021,
+      "x_min": 326.3,
+      "x_max": 387.2
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1021,
+      "x_min": 1044.1,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1022,
+      "x_min": 750.4,
+      "x_max": 844.0
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1022,
+      "x_min": 978.8,
+      "x_max": 1044.1
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1023,
+      "x_min": 913.6,
+      "x_max": 978.8
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1026,
+      "x_min": 0.0,
+      "x_max": 326.3
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1027,
+      "x_min": 844.0,
+      "x_max": 913.6
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1028,
+      "x_min": 387.2,
+      "x_max": 750.4
+    }
+  ],
+  "edges": [
+    {
+      "from": 2,
+      "to": 9,
+      "type": "climb_down",
+      "x": 955.6,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 8,
+      "type": "climb_down",
+      "x": 661.6,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 12,
+      "type": "climb_down",
+      "x": 407.8,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 3,
+      "type": "rope",
+      "x": 661.6,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 2,
+      "type": "rope",
+      "x": 955.6,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 24,
+      "type": "climb_down",
+      "x": 1054.6,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 19,
+      "type": "climb_down",
+      "x": 637.3,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 7,
+      "type": "rope",
+      "x": 407.8,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 28,
+      "type": "climb_down",
+      "x": 245.4,
+      "exec": false
+    },
+    {
+      "from": 14,
+      "to": 28,
+      "type": "climb_down",
+      "x": 34.1,
+      "exec": false
+    },
+    {
+      "from": 19,
+      "to": 10,
+      "type": "rope",
+      "x": 637.3,
+      "exec": false
+    },
+    {
+      "from": 19,
+      "to": 30,
+      "type": "climb_down",
+      "x": 666.0,
+      "exec": false
+    },
+    {
+      "from": 20,
+      "to": 29,
+      "type": "climb_down",
+      "x": 856.7,
+      "exec": false
+    },
+    {
+      "from": 24,
+      "to": 9,
+      "type": "rope",
+      "x": 1054.6,
+      "exec": false
+    },
+    {
+      "from": 28,
+      "to": 13,
+      "type": "rope",
+      "x": 245.4,
+      "exec": false
+    },
+    {
+      "from": 28,
+      "to": 14,
+      "type": "rope",
+      "x": 34.1,
+      "exec": false
+    },
+    {
+      "from": 29,
+      "to": 20,
+      "type": "rope",
+      "x": 856.7,
+      "exec": false
+    },
+    {
+      "from": 30,
+      "to": 19,
+      "type": "rope",
+      "x": 666.0,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 106010100,
+    "map_name": "射手村迷宫入口",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.362527,
+      "x_offset": 128.334,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 337,
+      "horizontal_segments": 160,
+      "world_platforms": 30,
+      "platforms": 30,
+      "edges": 18,
+      "ladder_edges": 0,
+      "rope_edges": 18,
+      "ladder_ropes_total": 9,
+      "skipped_ladders": {}
+    }
+  }
+}

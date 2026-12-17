@@ -1,0 +1,269 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "散步路Ⅱ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1004,
+      "x_min": 619.3,
+      "x_max": 746.7
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1005,
+      "x_min": 162.4,
+      "x_max": 248.3
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1007,
+      "x_min": 515.5,
+      "x_max": 642.9
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1008,
+      "x_min": 1159.3,
+      "x_max": 1328.2
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1009,
+      "x_min": 245.5,
+      "x_max": 455.9
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1009,
+      "x_min": 723.1,
+      "x_max": 850.5
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1010,
+      "x_min": 577.8,
+      "x_max": 705.2
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1013,
+      "x_min": 702.4,
+      "x_max": 829.8
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1013,
+      "x_min": 993.1,
+      "x_max": 1203.6
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1014,
+      "x_min": 0.0,
+      "x_max": 286.1
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1014,
+      "x_min": 910.1,
+      "x_max": 995.9
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1015,
+      "x_min": 286.1,
+      "x_max": 599.9
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1016,
+      "x_min": 641.5,
+      "x_max": 826.1
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1018,
+      "x_min": 826.1,
+      "x_max": 1075.3
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1019,
+      "x_min": 1075.3,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 7,
+      "type": "climb_down",
+      "x": 658.1,
+      "exec": false
+    },
+    {
+      "from": 1,
+      "to": 8,
+      "type": "climb_down",
+      "x": 709.8,
+      "exec": false
+    },
+    {
+      "from": 2,
+      "to": 10,
+      "type": "climb_down",
+      "x": 229.4,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 9,
+      "type": "climb_down",
+      "x": 1180.0,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 12,
+      "type": "climb_down",
+      "x": 415.8,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 1,
+      "type": "rope",
+      "x": 658.1,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 13,
+      "type": "climb_down",
+      "x": 683.0,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 1,
+      "type": "rope",
+      "x": 709.8,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 13,
+      "type": "climb_down",
+      "x": 745.8,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 4,
+      "type": "rope",
+      "x": 1180.0,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 14,
+      "type": "climb_down",
+      "x": 1009.7,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 15,
+      "type": "climb_down",
+      "x": 1161.1,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 2,
+      "type": "rope",
+      "x": 229.4,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 14,
+      "type": "climb_down",
+      "x": 930.4,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 5,
+      "type": "rope",
+      "x": 415.8,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 7,
+      "type": "rope",
+      "x": 683.0,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 8,
+      "type": "rope",
+      "x": 745.8,
+      "exec": false
+    },
+    {
+      "from": 14,
+      "to": 9,
+      "type": "rope",
+      "x": 1009.7,
+      "exec": false
+    },
+    {
+      "from": 14,
+      "to": 11,
+      "type": "rope",
+      "x": 930.4,
+      "exec": false
+    },
+    {
+      "from": 15,
+      "to": 9,
+      "type": "rope",
+      "x": 1161.1,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 200060000,
+    "map_name": "散步路Ⅱ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.461486,
+      "x_offset": 683.0,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 219,
+      "horizontal_segments": 94,
+      "world_platforms": 15,
+      "platforms": 15,
+      "edges": 20,
+      "ladder_edges": 0,
+      "rope_edges": 20,
+      "ladder_ropes_total": 10,
+      "skipped_ladders": {}
+    }
+  }
+}

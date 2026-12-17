@@ -1,0 +1,208 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "大木林Ⅰ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 568.7,
+      "x_max": 592.9
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1006,
+      "x_min": 660.0,
+      "x_max": 684.2
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1006,
+      "x_min": 718.9,
+      "x_max": 763.4
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1006,
+      "x_min": 776.3,
+      "x_max": 818.3
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1008,
+      "x_min": 1000.9,
+      "x_max": 1001.7
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1010,
+      "x_min": 613.9,
+      "x_max": 638.2
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1010,
+      "x_min": 702.8,
+      "x_max": 727.0
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1015,
+      "x_min": 660.0,
+      "x_max": 684.2
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1018,
+      "x_min": 617.2,
+      "x_max": 641.4
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1018,
+      "x_min": 701.2,
+      "x_max": 725.4
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1023,
+      "x_min": 659.2,
+      "x_max": 683.4
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1024,
+      "x_min": 988.8,
+      "x_max": 989.6
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1027,
+      "x_min": 610.7,
+      "x_max": 634.9
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1027,
+      "x_min": 689.9,
+      "x_max": 714.1
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1033,
+      "x_min": 536.4,
+      "x_max": 548.5
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1033,
+      "x_min": 612.3,
+      "x_max": 632.5
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1033,
+      "x_min": 729.4,
+      "x_max": 753.7
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1033,
+      "x_min": 881.3,
+      "x_max": 893.4
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1033,
+      "x_min": 957.3,
+      "x_max": 970.2
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1033,
+      "x_min": 1044.5,
+      "x_max": 1068.7
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1033,
+      "x_min": 1085.7,
+      "x_max": 1092.2
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1033,
+      "x_min": 1210.1,
+      "x_max": 1234.3
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1033,
+      "x_min": 1266.6,
+      "x_max": 1311.1
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1033,
+      "x_min": 1324.0,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1034,
+      "x_min": 0.0,
+      "x_max": 10.5
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1034,
+      "x_min": 197.9,
+      "x_max": 210.0
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1034,
+      "x_min": 273.8,
+      "x_max": 296.5
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1034,
+      "x_min": 326.4,
+      "x_max": 350.6
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 101010100,
+    "map_name": "大木林Ⅰ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.807806,
+      "x_offset": 1349.036,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 246,
+      "horizontal_segments": 28,
+      "world_platforms": 28,
+      "platforms": 28,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 3,
+      "skipped_ladders": {
+        "endpoint_too_far": 3
+      }
+    }
+  }
+}

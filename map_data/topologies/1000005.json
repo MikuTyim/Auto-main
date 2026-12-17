@@ -1,0 +1,295 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "草丛打猎场Ⅰ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1009,
+      "x_min": 184.5,
+      "x_max": 534.4
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1009,
+      "x_min": 544.0,
+      "x_max": 678.2
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1009,
+      "x_min": 759.7,
+      "x_max": 1037.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1010,
+      "x_min": 615.9,
+      "x_max": 750.1
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1010,
+      "x_min": 1047.3,
+      "x_max": 1181.5
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1011,
+      "x_min": 544.0,
+      "x_max": 678.2
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1011,
+      "x_min": 1047.3,
+      "x_max": 1181.5
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1012,
+      "x_min": 615.9,
+      "x_max": 750.1
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1012,
+      "x_min": 1047.3,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1014,
+      "x_min": 544.0,
+      "x_max": 678.2
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1015,
+      "x_min": 544.0,
+      "x_max": 678.2
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1016,
+      "x_min": 112.6,
+      "x_max": 462.5
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1016,
+      "x_min": 472.1,
+      "x_max": 606.3
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1016,
+      "x_min": 687.8,
+      "x_max": 822.0
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1016,
+      "x_min": 1191.1,
+      "x_max": 1325.3
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1017,
+      "x_min": 615.9,
+      "x_max": 750.1
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1017,
+      "x_min": 831.6,
+      "x_max": 1181.5
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1020,
+      "x_min": 328.3,
+      "x_max": 462.5
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1020,
+      "x_min": 651.8,
+      "x_max": 857.9
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1021,
+      "x_min": 328.3,
+      "x_max": 462.5
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1022,
+      "x_min": 400.2,
+      "x_max": 534.4
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1024,
+      "x_min": 472.1,
+      "x_max": 893.9
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1025,
+      "x_min": 0.0,
+      "x_max": 472.1
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1025,
+      "x_min": 893.9,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 12,
+      "type": "climb_down",
+      "x": 297.2,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 14,
+      "type": "climb_down",
+      "x": 821.2,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 17,
+      "type": "climb_down",
+      "x": 1152.7,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 1,
+      "type": "rope",
+      "x": 297.2,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 18,
+      "type": "climb_down",
+      "x": 395.4,
+      "exec": false
+    },
+    {
+      "from": 14,
+      "to": 3,
+      "type": "rope",
+      "x": 821.2,
+      "exec": false
+    },
+    {
+      "from": 15,
+      "to": 24,
+      "type": "climb_down",
+      "x": 1263.0,
+      "exec": false
+    },
+    {
+      "from": 16,
+      "to": 19,
+      "type": "climb_down",
+      "x": 709.4,
+      "exec": false
+    },
+    {
+      "from": 17,
+      "to": 9,
+      "type": "rope",
+      "x": 1152.7,
+      "exec": false
+    },
+    {
+      "from": 17,
+      "to": 24,
+      "type": "climb_down",
+      "x": 962.6,
+      "exec": false
+    },
+    {
+      "from": 18,
+      "to": 12,
+      "type": "rope",
+      "x": 395.4,
+      "exec": false
+    },
+    {
+      "from": 19,
+      "to": 16,
+      "type": "rope",
+      "x": 709.4,
+      "exec": false
+    },
+    {
+      "from": 19,
+      "to": 22,
+      "type": "ladder",
+      "x": 688.6,
+      "exec": true
+    },
+    {
+      "from": 22,
+      "to": 19,
+      "type": "ladder",
+      "x": 688.6,
+      "exec": true
+    },
+    {
+      "from": 24,
+      "to": 15,
+      "type": "rope",
+      "x": 1263.0,
+      "exec": false
+    },
+    {
+      "from": 24,
+      "to": 17,
+      "type": "rope",
+      "x": 962.6,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 1000005,
+    "map_name": "草丛打猎场Ⅰ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.79883,
+      "x_offset": 647.053,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 169,
+      "horizontal_segments": 108,
+      "world_platforms": 24,
+      "platforms": 24,
+      "edges": 16,
+      "ladder_edges": 2,
+      "rope_edges": 14,
+      "ladder_ropes_total": 8,
+      "skipped_ladders": {}
+    }
+  }
+}

@@ -1,0 +1,128 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "南部森林训练场Ⅰ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1002,
+      "x_min": 0.0,
+      "x_max": 175.4
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1002,
+      "x_min": 225.6,
+      "x_max": 350.9
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1002,
+      "x_min": 1015.1,
+      "x_max": 1190.6
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1002,
+      "x_min": 1240.7,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1016,
+      "x_min": 659.2,
+      "x_max": 735.6
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1016,
+      "x_min": 1013.8,
+      "x_max": 1015.1
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1020,
+      "x_min": 580.2,
+      "x_max": 604.0
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1021,
+      "x_min": 651.7,
+      "x_max": 728.1
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1023,
+      "x_min": 619.1,
+      "x_max": 659.2
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1026,
+      "x_min": 723.1,
+      "x_max": 799.5
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1027,
+      "x_min": 847.2,
+      "x_max": 882.3
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1027,
+      "x_min": 1010.1,
+      "x_max": 1015.1
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1034,
+      "x_min": 601.5,
+      "x_max": 625.4
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1035,
+      "x_min": 595.3,
+      "x_max": 596.5
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1039,
+      "x_min": 350.9,
+      "x_max": 1015.1
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 100040001,
+    "map_name": "南部森林训练场Ⅰ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.253211,
+      "x_offset": 626.606,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.6467999999999999,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 387,
+      "horizontal_segments": 23,
+      "world_platforms": 17,
+      "platforms": 15,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 0,
+      "skipped_ladders": {}
+    }
+  }
+}

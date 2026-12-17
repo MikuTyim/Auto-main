@@ -1,0 +1,259 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "雅典娜禁地<罪人之室>",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1004,
+      "x_min": 0.0,
+      "x_max": 187.1
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1004,
+      "x_min": 1178.9,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1010,
+      "x_min": 187.1,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1012,
+      "x_min": 645.6,
+      "x_max": 722.3
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1012,
+      "x_min": 778.4,
+      "x_max": 879.5
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1012,
+      "x_min": 978.7,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1013,
+      "x_min": 499.6,
+      "x_max": 600.7
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1014,
+      "x_min": 361.1,
+      "x_max": 473.4
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1014,
+      "x_min": 651.2,
+      "x_max": 727.9
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1014,
+      "x_min": 782.2,
+      "x_max": 883.2
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1015,
+      "x_min": 509.0,
+      "x_max": 610.0
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1017,
+      "x_min": 795.3,
+      "x_max": 896.3
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1018,
+      "x_min": 370.5,
+      "x_max": 482.8
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1018,
+      "x_min": 529.6,
+      "x_max": 630.6
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1018,
+      "x_min": 656.8,
+      "x_max": 733.5
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1020,
+      "x_min": 531.4,
+      "x_max": 632.5
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1020,
+      "x_min": 756.0,
+      "x_max": 857.0
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1021,
+      "x_min": 653.1,
+      "x_max": 729.8
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1021,
+      "x_min": 887.0,
+      "x_max": 999.2
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1022,
+      "x_min": 379.9,
+      "x_max": 492.1
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1023,
+      "x_min": 883.2,
+      "x_max": 995.5
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1024,
+      "x_min": 499.6,
+      "x_max": 600.7
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1025,
+      "x_min": 361.1,
+      "x_max": 473.4
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1025,
+      "x_min": 647.4,
+      "x_max": 724.2
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1027,
+      "x_min": 499.6,
+      "x_max": 600.7
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1027,
+      "x_min": 765.3,
+      "x_max": 866.4
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1027,
+      "x_min": 883.2,
+      "x_max": 995.5
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1028,
+      "x_min": 376.1,
+      "x_max": 488.4
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1028,
+      "x_min": 651.2,
+      "x_max": 727.9
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1028,
+      "x_min": 883.2,
+      "x_max": 995.5
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1030,
+      "x_min": 379.9,
+      "x_max": 492.1
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1030,
+      "x_min": 883.2,
+      "x_max": 995.5
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1037,
+      "x_min": 187.1,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1040,
+      "x_min": 187.1,
+      "x_max": 1178.9
+    }
+  ],
+  "edges": [
+    {
+      "from": 3,
+      "to": 6,
+      "type": "climb_down",
+      "x": 1092.8,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 3,
+      "type": "rope",
+      "x": 1092.8,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 920010900,
+    "map_name": "雅典娜禁地<罪人之室>",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.871233,
+      "x_offset": 767.205,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.43270243902439015,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 335,
+      "horizontal_segments": 40,
+      "world_platforms": 34,
+      "platforms": 34,
+      "edges": 2,
+      "ladder_edges": 0,
+      "rope_edges": 2,
+      "ladder_ropes_total": 4,
+      "skipped_ladders": {
+        "endpoint_too_far": 3
+      }
+    }
+  }
+}

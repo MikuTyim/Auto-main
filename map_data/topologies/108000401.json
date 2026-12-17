@@ -1,0 +1,283 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "飞侠2转考验场",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 593.4,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1007,
+      "x_min": 622.5,
+      "x_max": 636.5
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1007,
+      "x_min": 637.6,
+      "x_max": 729.5
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1007,
+      "x_min": 730.7,
+      "x_max": 757.5
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1007,
+      "x_min": 1189.1,
+      "x_max": 1213.6
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1008,
+      "x_min": 594.6,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1012,
+      "x_min": 620.2,
+      "x_max": 634.1
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1012,
+      "x_min": 635.3,
+      "x_max": 727.2
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1012,
+      "x_min": 728.4,
+      "x_max": 755.1
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1012,
+      "x_min": 970.4,
+      "x_max": 978.5
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1012,
+      "x_min": 1058.8,
+      "x_max": 1070.5
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1013,
+      "x_min": 593.4,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1017,
+      "x_min": 559.7,
+      "x_max": 573.6
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1017,
+      "x_min": 574.8,
+      "x_max": 666.7
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1017,
+      "x_min": 667.9,
+      "x_max": 694.6
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1017,
+      "x_min": 997.2,
+      "x_max": 1005.3
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1018,
+      "x_min": 1085.6,
+      "x_max": 1097.2
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1019,
+      "x_min": 296.7,
+      "x_max": 923.9
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1019,
+      "x_min": 935.5,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1023,
+      "x_min": 333.9,
+      "x_max": 342.1
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1023,
+      "x_min": 422.4,
+      "x_max": 434.0
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1024,
+      "x_min": 296.7,
+      "x_max": 923.9
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1024,
+      "x_min": 935.5,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1028,
+      "x_min": 1051.8,
+      "x_max": 1076.3
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1029,
+      "x_min": 296.7,
+      "x_max": 923.9
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1029,
+      "x_min": 935.5,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1033,
+      "x_min": 280.4,
+      "x_max": 288.6
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1033,
+      "x_min": 932.0,
+      "x_max": 982.0
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1034,
+      "x_min": 368.8,
+      "x_max": 380.5
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1034,
+      "x_min": 991.3,
+      "x_max": 1142.6
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1035,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 3,
+      "type": "climb_down",
+      "x": 670.2,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 1,
+      "type": "rope",
+      "x": 670.2,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 8,
+      "type": "climb_down",
+      "x": 671.4,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 6,
+      "type": "rope",
+      "x": 671.4,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 15,
+      "type": "climb_down",
+      "x": 671.4,
+      "exec": false
+    },
+    {
+      "from": 15,
+      "to": 12,
+      "type": "rope",
+      "x": 671.4,
+      "exec": false
+    },
+    {
+      "from": 25,
+      "to": 29,
+      "type": "climb_down",
+      "x": 373.5,
+      "exec": false
+    },
+    {
+      "from": 29,
+      "to": 25,
+      "type": "rope",
+      "x": 373.5,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 108000401,
+    "map_name": "飞侠2转考验场",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.163543,
+      "x_offset": 784.228,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.9626790697674417,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 159,
+      "horizontal_segments": 45,
+      "world_platforms": 33,
+      "platforms": 31,
+      "edges": 8,
+      "ladder_edges": 0,
+      "rope_edges": 8,
+      "ladder_ropes_total": 6,
+      "skipped_ladders": {
+        "endpoint_too_far": 2
+      }
+    }
+  }
+}

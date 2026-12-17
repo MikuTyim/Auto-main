@@ -1,0 +1,199 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "海盗修炼场",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1004,
+      "x_min": 88.5,
+      "x_max": 1138.8
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1008,
+      "x_min": 839.9,
+      "x_max": 889.0
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1009,
+      "x_min": 88.5,
+      "x_max": 1138.8
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1011,
+      "x_min": 1230.3,
+      "x_max": 1283.4
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1014,
+      "x_min": 0.0,
+      "x_max": 1138.8
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1017,
+      "x_min": 442.5,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1019,
+      "x_min": 265.5,
+      "x_max": 430.7
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1020,
+      "x_min": 0.0,
+      "x_max": 342.2
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1021,
+      "x_min": 423.9,
+      "x_max": 470.1
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1022,
+      "x_min": 342.2,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 3,
+      "type": "climb_down",
+      "x": 311.8,
+      "exec": false
+    },
+    {
+      "from": 1,
+      "to": 3,
+      "type": "climb_down",
+      "x": 1074.9,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 1,
+      "type": "rope",
+      "x": 311.8,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 1,
+      "type": "rope",
+      "x": 1074.9,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "type": "climb_down",
+      "x": 156.4,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "type": "climb_down",
+      "x": 869.4,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 3,
+      "type": "rope",
+      "x": 156.4,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 3,
+      "type": "rope",
+      "x": 869.4,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 7,
+      "type": "ladder",
+      "x": 352.1,
+      "exec": true
+    },
+    {
+      "from": 6,
+      "to": 10,
+      "type": "climb_down",
+      "x": 664.8,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 10,
+      "type": "climb_down",
+      "x": 1189.0,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 5,
+      "type": "ladder",
+      "x": 352.1,
+      "exec": true
+    },
+    {
+      "from": 10,
+      "to": 6,
+      "type": "rope",
+      "x": 664.8,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 6,
+      "type": "rope",
+      "x": 1189.0,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 912030000,
+    "map_name": "海盗修炼场",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.983441,
+      "x_offset": 348.138,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 123,
+      "horizontal_segments": 78,
+      "world_platforms": 10,
+      "platforms": 10,
+      "edges": 14,
+      "ladder_edges": 2,
+      "rope_edges": 12,
+      "ladder_ropes_total": 13,
+      "skipped_ladders": {
+        "endpoint_too_far": 6
+      }
+    }
+  }
+}

@@ -1,0 +1,381 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "树林的底层",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1008,
+      "x_min": 100.3,
+      "x_max": 262.9
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1008,
+      "x_min": 501.4,
+      "x_max": 664.1
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1009,
+      "x_min": 300.8,
+      "x_max": 463.5
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1009,
+      "x_min": 701.9,
+      "x_max": 1265.7
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1021,
+      "x_min": 0.0,
+      "x_max": 363.2
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1021,
+      "x_min": 401.1,
+      "x_max": 964.9
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1021,
+      "x_min": 1002.8,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1024,
+      "x_min": 0.0,
+      "x_max": 463.5
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1024,
+      "x_min": 501.4,
+      "x_max": 864.6
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1024,
+      "x_min": 902.5,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1029,
+      "x_min": 0.0,
+      "x_max": 363.2
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1029,
+      "x_min": 401.1,
+      "x_max": 964.9
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1029,
+      "x_min": 1002.8,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1032,
+      "x_min": 0.0,
+      "x_max": 463.5
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1032,
+      "x_min": 501.4,
+      "x_max": 864.6
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1032,
+      "x_min": 902.5,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1036,
+      "x_min": 200.6,
+      "x_max": 262.9
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1036,
+      "x_min": 401.1,
+      "x_max": 463.5
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1036,
+      "x_min": 902.5,
+      "x_max": 964.9
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1036,
+      "x_min": 1103.1,
+      "x_max": 1165.4
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1037,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 2,
+      "to": 6,
+      "type": "climb_down",
+      "x": 185.0,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 7,
+      "type": "climb_down",
+      "x": 585.0,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 8,
+      "type": "climb_down",
+      "x": 1206.7,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 2,
+      "type": "rope",
+      "x": 185.0,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 9,
+      "type": "climb_down",
+      "x": 98.0,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 9,
+      "type": "climb_down",
+      "x": 298.6,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 3,
+      "type": "rope",
+      "x": 585.0,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 5,
+      "type": "rope",
+      "x": 1206.7,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 11,
+      "type": "climb_down",
+      "x": 1067.4,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 11,
+      "type": "climb_down",
+      "x": 1266.8,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 6,
+      "type": "rope",
+      "x": 98.0,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 6,
+      "type": "rope",
+      "x": 298.6,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 13,
+      "type": "climb_down",
+      "x": 566.0,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 13,
+      "type": "climb_down",
+      "x": 800.0,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 8,
+      "type": "rope",
+      "x": 1067.4,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 8,
+      "type": "rope",
+      "x": 1266.8,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 15,
+      "type": "climb_down",
+      "x": 96.9,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 15,
+      "type": "climb_down",
+      "x": 296.4,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 10,
+      "type": "rope",
+      "x": 566.0,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 10,
+      "type": "rope",
+      "x": 800.0,
+      "exec": false
+    },
+    {
+      "from": 14,
+      "to": 17,
+      "type": "climb_down",
+      "x": 1068.5,
+      "exec": false
+    },
+    {
+      "from": 14,
+      "to": 17,
+      "type": "climb_down",
+      "x": 1269.1,
+      "exec": false
+    },
+    {
+      "from": 15,
+      "to": 12,
+      "type": "rope",
+      "x": 96.9,
+      "exec": false
+    },
+    {
+      "from": 15,
+      "to": 12,
+      "type": "rope",
+      "x": 296.4,
+      "exec": false
+    },
+    {
+      "from": 16,
+      "to": 22,
+      "type": "climb_down",
+      "x": 564.9,
+      "exec": false
+    },
+    {
+      "from": 16,
+      "to": 22,
+      "type": "climb_down",
+      "x": 798.9,
+      "exec": false
+    },
+    {
+      "from": 17,
+      "to": 14,
+      "type": "rope",
+      "x": 1068.5,
+      "exec": false
+    },
+    {
+      "from": 17,
+      "to": 14,
+      "type": "rope",
+      "x": 1269.1,
+      "exec": false
+    },
+    {
+      "from": 22,
+      "to": 16,
+      "type": "rope",
+      "x": 564.9,
+      "exec": false
+    },
+    {
+      "from": 22,
+      "to": 16,
+      "type": "rope",
+      "x": 798.9,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 100040110,
+    "map_name": "树林的底层",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.114192,
+      "x_offset": -169.357,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.955273846153846,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 201,
+      "horizontal_segments": 140,
+      "world_platforms": 22,
+      "platforms": 22,
+      "edges": 30,
+      "ladder_edges": 0,
+      "rope_edges": 30,
+      "ladder_ropes_total": 15,
+      "skipped_ladders": {}
+    }
+  }
+}

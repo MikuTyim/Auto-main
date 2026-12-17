@@ -1,0 +1,301 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "逆恩森林Ⅱ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1009,
+      "x_min": 804.5,
+      "x_max": 1176.7
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1011,
+      "x_min": 425.9,
+      "x_max": 750.8
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1012,
+      "x_min": 47.3,
+      "x_max": 419.6
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1016,
+      "x_min": 709.8,
+      "x_max": 798.1
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1019,
+      "x_min": 189.3,
+      "x_max": 277.6
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1019,
+      "x_min": 425.9,
+      "x_max": 709.8
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1019,
+      "x_min": 851.8,
+      "x_max": 1224.0
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1023,
+      "x_min": 0.0,
+      "x_max": 189.3
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1024,
+      "x_min": 567.9,
+      "x_max": 656.2
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1024,
+      "x_min": 662.5,
+      "x_max": 750.8
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1025,
+      "x_min": 283.9,
+      "x_max": 567.9
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1025,
+      "x_min": 750.8,
+      "x_max": 1034.8
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1029,
+      "x_min": 1088.4,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1030,
+      "x_min": 236.6,
+      "x_max": 324.9
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1030,
+      "x_min": 615.2,
+      "x_max": 703.5
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1034,
+      "x_min": 0.0,
+      "x_max": 236.6
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1034,
+      "x_min": 324.9,
+      "x_max": 615.2
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1034,
+      "x_min": 703.5,
+      "x_max": 1088.4
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 7,
+      "type": "climb_down",
+      "x": 883.3,
+      "exec": false
+    },
+    {
+      "from": 2,
+      "to": 6,
+      "type": "climb_down",
+      "x": 527.9,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 8,
+      "type": "climb_down",
+      "x": 75.7,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 2,
+      "type": "rope",
+      "x": 527.9,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 11,
+      "type": "climb_down",
+      "x": 449.0,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 1,
+      "type": "rope",
+      "x": 883.3,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 12,
+      "type": "climb_down",
+      "x": 932.2,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 18,
+      "type": "climb_down",
+      "x": 1069.5,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 3,
+      "type": "rope",
+      "x": 75.7,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 16,
+      "type": "climb_down",
+      "x": 160.4,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 15,
+      "type": "climb_down",
+      "x": 685.1,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 6,
+      "type": "rope",
+      "x": 449.0,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 14,
+      "type": "climb_down",
+      "x": 303.9,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 17,
+      "type": "climb_down",
+      "x": 481.1,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 7,
+      "type": "rope",
+      "x": 932.2,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 18,
+      "type": "climb_down",
+      "x": 818.1,
+      "exec": false
+    },
+    {
+      "from": 14,
+      "to": 11,
+      "type": "rope",
+      "x": 303.9,
+      "exec": false
+    },
+    {
+      "from": 15,
+      "to": 10,
+      "type": "rope",
+      "x": 685.1,
+      "exec": false
+    },
+    {
+      "from": 16,
+      "to": 8,
+      "type": "rope",
+      "x": 160.4,
+      "exec": false
+    },
+    {
+      "from": 17,
+      "to": 11,
+      "type": "rope",
+      "x": 481.1,
+      "exec": false
+    },
+    {
+      "from": 18,
+      "to": 7,
+      "type": "rope",
+      "x": 1069.5,
+      "exec": false
+    },
+    {
+      "from": 18,
+      "to": 12,
+      "type": "rope",
+      "x": 818.1,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 103020100,
+    "map_name": "逆恩森林Ⅱ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.525789,
+      "x_offset": -1115.199,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.9855999999999998,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 213,
+      "horizontal_segments": 125,
+      "world_platforms": 18,
+      "platforms": 18,
+      "edges": 22,
+      "ladder_edges": 0,
+      "rope_edges": 22,
+      "ladder_ropes_total": 11,
+      "skipped_ladders": {}
+    }
+  }
+}

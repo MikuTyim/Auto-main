@@ -1,0 +1,142 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "下层走廊",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 1.9,
+      "x_max": 24.0
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1007,
+      "x_min": 53.9,
+      "x_max": 63.7
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1007,
+      "x_min": 152.1,
+      "x_max": 161.8
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1007,
+      "x_min": 445.5,
+      "x_max": 455.2
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1007,
+      "x_min": 641.4,
+      "x_max": 651.2
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1007,
+      "x_min": 835.7,
+      "x_max": 845.5
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1008,
+      "x_min": 25.3,
+      "x_max": 49.4
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1010,
+      "x_min": 89.4,
+      "x_max": 139.4
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1010,
+      "x_min": 517.9,
+      "x_max": 573.5
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1010,
+      "x_min": 709.0,
+      "x_max": 732.1
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1010,
+      "x_min": 904.0,
+      "x_max": 959.2
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1010,
+      "x_min": 1196.1,
+      "x_max": 1251.3
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1010,
+      "x_min": 1269.5,
+      "x_max": 1280.5
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1010,
+      "x_min": 1297.1,
+      "x_max": 1346.8
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1011,
+      "x_min": 890.0,
+      "x_max": 951.4
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1011,
+      "x_min": 1182.1,
+      "x_max": 1243.5
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1012,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 120000300,
+    "map_name": "下层走廊",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.324929,
+      "x_offset": 130.946,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 80,
+      "horizontal_segments": 47,
+      "world_platforms": 19,
+      "platforms": 17,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 5,
+      "skipped_ladders": {
+        "endpoint_too_far": 5
+      }
+    }
+  }
+}

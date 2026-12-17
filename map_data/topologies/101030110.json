@@ -1,0 +1,161 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "第1军营",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1009,
+      "x_min": 0.0,
+      "x_max": 741.4
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1016,
+      "x_min": 188.1,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1021,
+      "x_min": 0.0,
+      "x_max": 385.3
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1022,
+      "x_min": 0.0,
+      "x_max": 748.7
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1022,
+      "x_min": 832.7,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1026,
+      "x_min": 1017.2,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1027,
+      "x_min": 960.6,
+      "x_max": 1243.6
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1028,
+      "x_min": 169.8,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1034,
+      "x_min": 0.0,
+      "x_max": 381.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1035,
+      "x_min": 155.2,
+      "x_max": 493.1
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1036,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 2,
+      "type": "ladder",
+      "x": 610.0,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 1,
+      "type": "ladder",
+      "x": 610.0,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "type": "ladder",
+      "x": 279.4,
+      "exec": true
+    },
+    {
+      "from": 3,
+      "to": 2,
+      "type": "ladder",
+      "x": 279.4,
+      "exec": true
+    },
+    {
+      "from": 5,
+      "to": 6,
+      "type": "ladder",
+      "x": 1150.5,
+      "exec": true
+    },
+    {
+      "from": 6,
+      "to": 5,
+      "type": "ladder",
+      "x": 1150.5,
+      "exec": true
+    },
+    {
+      "from": 8,
+      "to": 9,
+      "type": "ladder",
+      "x": 246.5,
+      "exec": true
+    },
+    {
+      "from": 9,
+      "to": 8,
+      "type": "ladder",
+      "x": 246.5,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 101030110,
+    "map_name": "第1军营",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.826203,
+      "x_offset": 600.821,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.9337263157894735,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 184,
+      "horizontal_segments": 51,
+      "world_platforms": 15,
+      "platforms": 11,
+      "edges": 8,
+      "ladder_edges": 8,
+      "rope_edges": 0,
+      "ladder_ropes_total": 4,
+      "skipped_ladders": {}
+    }
+  }
+}

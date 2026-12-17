@@ -1,0 +1,425 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "迷宫通道",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1009,
+      "x_min": 288.6,
+      "x_max": 355.9
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1009,
+      "x_min": 360.7,
+      "x_max": 572.4
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1010,
+      "x_min": 216.4,
+      "x_max": 283.8
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1010,
+      "x_min": 577.2,
+      "x_max": 644.5
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1011,
+      "x_min": 72.1,
+      "x_max": 211.6
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1011,
+      "x_min": 649.3,
+      "x_max": 716.7
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1012,
+      "x_min": 216.4,
+      "x_max": 283.8
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1012,
+      "x_min": 1100.3,
+      "x_max": 1275.8
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1013,
+      "x_min": 288.6,
+      "x_max": 355.9
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1013,
+      "x_min": 1064.2,
+      "x_max": 1100.3
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1014,
+      "x_min": 360.7,
+      "x_max": 428.1
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1014,
+      "x_min": 956.0,
+      "x_max": 1023.3
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1014,
+      "x_min": 1028.1,
+      "x_max": 1064.2
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1016,
+      "x_min": 432.9,
+      "x_max": 644.5
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1016,
+      "x_min": 685.4,
+      "x_max": 969.2
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1016,
+      "x_min": 1010.1,
+      "x_max": 1077.4
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1016,
+      "x_min": 1226.5,
+      "x_max": 1329.9
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1017,
+      "x_min": 360.7,
+      "x_max": 428.1
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1017,
+      "x_min": 1077.4,
+      "x_max": 1226.5
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1018,
+      "x_min": 0.0,
+      "x_max": 283.8
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1018,
+      "x_min": 324.7,
+      "x_max": 392.0
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1019,
+      "x_min": 288.6,
+      "x_max": 355.9
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1020,
+      "x_min": 324.7,
+      "x_max": 392.0
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1020,
+      "x_min": 1046.1,
+      "x_max": 1113.5
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1021,
+      "x_min": 360.7,
+      "x_max": 428.1
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1021,
+      "x_min": 974.0,
+      "x_max": 1041.3
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1023,
+      "x_min": 901.8,
+      "x_max": 969.2
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1024,
+      "x_min": 631.3,
+      "x_max": 698.6
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1026,
+      "x_min": 414.9,
+      "x_max": 631.3
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1026,
+      "x_min": 698.6,
+      "x_max": 842.9
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1027,
+      "x_min": 378.8,
+      "x_max": 414.9
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1027,
+      "x_min": 842.9,
+      "x_max": 915.1
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1028,
+      "x_min": 613.3,
+      "x_max": 644.5
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1028,
+      "x_min": 829.7,
+      "x_max": 951.1
+    },
+    {
+      "platform_id": 35,
+      "y_band": 1030,
+      "x_min": 0.0,
+      "x_max": 428.1
+    },
+    {
+      "platform_id": 36,
+      "y_band": 1030,
+      "x_min": 541.1,
+      "x_max": 608.4
+    },
+    {
+      "platform_id": 37,
+      "y_band": 1031,
+      "x_min": 428.1,
+      "x_max": 464.2
+    },
+    {
+      "platform_id": 38,
+      "y_band": 1031,
+      "x_min": 685.4,
+      "x_max": 752.7
+    },
+    {
+      "platform_id": 39,
+      "y_band": 1031,
+      "x_min": 901.8,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 40,
+      "y_band": 1032,
+      "x_min": 464.2,
+      "x_max": 500.2
+    },
+    {
+      "platform_id": 41,
+      "y_band": 1032,
+      "x_min": 829.7,
+      "x_max": 901.8
+    },
+    {
+      "platform_id": 42,
+      "y_band": 1033,
+      "x_min": 500.2,
+      "x_max": 685.4
+    },
+    {
+      "platform_id": 43,
+      "y_band": 1033,
+      "x_min": 752.7,
+      "x_max": 829.7
+    }
+  ],
+  "edges": [
+    {
+      "from": 6,
+      "to": 15,
+      "type": "climb_down",
+      "x": 703.4,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 26,
+      "type": "climb_down",
+      "x": 989.6,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 16,
+      "type": "ladder",
+      "x": 1052.2,
+      "exec": true
+    },
+    {
+      "from": 15,
+      "to": 6,
+      "type": "rope",
+      "x": 703.4,
+      "exec": false
+    },
+    {
+      "from": 16,
+      "to": 13,
+      "type": "ladder",
+      "x": 1052.2,
+      "exec": true
+    },
+    {
+      "from": 19,
+      "to": 24,
+      "type": "ladder",
+      "x": 1087.0,
+      "exec": true
+    },
+    {
+      "from": 24,
+      "to": 19,
+      "type": "ladder",
+      "x": 1087.0,
+      "exec": true
+    },
+    {
+      "from": 25,
+      "to": 31,
+      "type": "ladder",
+      "x": 398.4,
+      "exec": true
+    },
+    {
+      "from": 26,
+      "to": 12,
+      "type": "rope",
+      "x": 989.6,
+      "exec": false
+    },
+    {
+      "from": 27,
+      "to": 34,
+      "type": "climb_down",
+      "x": 935.9,
+      "exec": false
+    },
+    {
+      "from": 29,
+      "to": 33,
+      "type": "ladder",
+      "x": 625.7,
+      "exec": true
+    },
+    {
+      "from": 31,
+      "to": 25,
+      "type": "ladder",
+      "x": 398.4,
+      "exec": true
+    },
+    {
+      "from": 31,
+      "to": 35,
+      "type": "climb_down",
+      "x": 403.6,
+      "exec": false
+    },
+    {
+      "from": 33,
+      "to": 29,
+      "type": "ladder",
+      "x": 625.7,
+      "exec": true
+    },
+    {
+      "from": 34,
+      "to": 27,
+      "type": "rope",
+      "x": 935.9,
+      "exec": false
+    },
+    {
+      "from": 34,
+      "to": 39,
+      "type": "climb_down",
+      "x": 939.1,
+      "exec": false
+    },
+    {
+      "from": 35,
+      "to": 31,
+      "type": "rope",
+      "x": 403.6,
+      "exec": false
+    },
+    {
+      "from": 39,
+      "to": 34,
+      "type": "rope",
+      "x": 939.1,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 106010000,
+    "map_name": "迷宫通道",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.400822,
+      "x_offset": 159.928,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.9407999999999999,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 343,
+      "horizontal_segments": 211,
+      "world_platforms": 44,
+      "platforms": 43,
+      "edges": 18,
+      "ladder_edges": 8,
+      "rope_edges": 10,
+      "ladder_ropes_total": 16,
+      "skipped_ladders": {
+        "endpoint_too_far": 7
+      }
+    }
+  }
+}

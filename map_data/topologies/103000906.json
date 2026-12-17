@@ -1,0 +1,651 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "三号线三号地区B1",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1001,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1007,
+      "x_min": 472.5,
+      "x_max": 617.5
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1007,
+      "x_min": 809.3,
+      "x_max": 954.3
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1008,
+      "x_min": 219.9,
+      "x_max": 472.5
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1008,
+      "x_min": 617.5,
+      "x_max": 809.3
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1008,
+      "x_min": 954.3,
+      "x_max": 1122.7
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1009,
+      "x_min": 472.5,
+      "x_max": 617.5
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1009,
+      "x_min": 809.3,
+      "x_max": 954.3
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1012,
+      "x_min": 640.9,
+      "x_max": 701.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1012,
+      "x_min": 725.1,
+      "x_max": 785.9
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1013,
+      "x_min": 640.9,
+      "x_max": 701.7
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1013,
+      "x_min": 725.1,
+      "x_max": 785.9
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1014,
+      "x_min": 725.1,
+      "x_max": 785.9
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1015,
+      "x_min": 640.9,
+      "x_max": 701.7
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1015,
+      "x_min": 725.1,
+      "x_max": 785.9
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1016,
+      "x_min": 725.1,
+      "x_max": 785.9
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1017,
+      "x_min": 640.9,
+      "x_max": 701.7
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1018,
+      "x_min": 556.7,
+      "x_max": 617.5
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1018,
+      "x_min": 640.9,
+      "x_max": 785.9
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1018,
+      "x_min": 809.3,
+      "x_max": 870.1
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1019,
+      "x_min": 472.5,
+      "x_max": 533.3
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1019,
+      "x_min": 640.9,
+      "x_max": 701.7
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1019,
+      "x_min": 725.1,
+      "x_max": 785.9
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1019,
+      "x_min": 893.5,
+      "x_max": 954.3
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1020,
+      "x_min": 388.3,
+      "x_max": 449.1
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1020,
+      "x_min": 472.5,
+      "x_max": 533.3
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1020,
+      "x_min": 556.7,
+      "x_max": 617.5
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1020,
+      "x_min": 640.9,
+      "x_max": 701.7
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1020,
+      "x_min": 725.1,
+      "x_max": 785.9
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1020,
+      "x_min": 809.3,
+      "x_max": 870.1
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1020,
+      "x_min": 893.5,
+      "x_max": 954.3
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1020,
+      "x_min": 977.7,
+      "x_max": 1038.5
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1021,
+      "x_min": 388.3,
+      "x_max": 449.1
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1021,
+      "x_min": 472.5,
+      "x_max": 533.3
+    },
+    {
+      "platform_id": 35,
+      "y_band": 1021,
+      "x_min": 556.7,
+      "x_max": 617.5
+    },
+    {
+      "platform_id": 36,
+      "y_band": 1021,
+      "x_min": 640.9,
+      "x_max": 701.7
+    },
+    {
+      "platform_id": 37,
+      "y_band": 1021,
+      "x_min": 725.1,
+      "x_max": 785.9
+    },
+    {
+      "platform_id": 38,
+      "y_band": 1021,
+      "x_min": 809.3,
+      "x_max": 870.1
+    },
+    {
+      "platform_id": 39,
+      "y_band": 1021,
+      "x_min": 893.5,
+      "x_max": 954.3
+    },
+    {
+      "platform_id": 40,
+      "y_band": 1021,
+      "x_min": 977.7,
+      "x_max": 1038.5
+    },
+    {
+      "platform_id": 41,
+      "y_band": 1022,
+      "x_min": 556.7,
+      "x_max": 617.5
+    },
+    {
+      "platform_id": 42,
+      "y_band": 1022,
+      "x_min": 640.9,
+      "x_max": 701.7
+    },
+    {
+      "platform_id": 43,
+      "y_band": 1022,
+      "x_min": 725.1,
+      "x_max": 785.9
+    },
+    {
+      "platform_id": 44,
+      "y_band": 1022,
+      "x_min": 809.3,
+      "x_max": 870.1
+    },
+    {
+      "platform_id": 45,
+      "y_band": 1023,
+      "x_min": 556.7,
+      "x_max": 785.9
+    },
+    {
+      "platform_id": 46,
+      "y_band": 1024,
+      "x_min": 472.5,
+      "x_max": 617.5
+    },
+    {
+      "platform_id": 47,
+      "y_band": 1025,
+      "x_min": 304.1,
+      "x_max": 533.3
+    },
+    {
+      "platform_id": 48,
+      "y_band": 1026,
+      "x_min": 304.1,
+      "x_max": 364.9
+    },
+    {
+      "platform_id": 49,
+      "y_band": 1026,
+      "x_min": 388.3,
+      "x_max": 449.1
+    },
+    {
+      "platform_id": 50,
+      "y_band": 1027,
+      "x_min": 304.1,
+      "x_max": 364.9
+    },
+    {
+      "platform_id": 51,
+      "y_band": 1027,
+      "x_min": 472.5,
+      "x_max": 533.3
+    },
+    {
+      "platform_id": 52,
+      "y_band": 1027,
+      "x_min": 809.3,
+      "x_max": 870.1
+    },
+    {
+      "platform_id": 53,
+      "y_band": 1028,
+      "x_min": 388.3,
+      "x_max": 449.1
+    },
+    {
+      "platform_id": 54,
+      "y_band": 1028,
+      "x_min": 556.7,
+      "x_max": 617.5
+    },
+    {
+      "platform_id": 55,
+      "y_band": 1028,
+      "x_min": 640.9,
+      "x_max": 701.7
+    },
+    {
+      "platform_id": 56,
+      "y_band": 1028,
+      "x_min": 725.1,
+      "x_max": 785.9
+    },
+    {
+      "platform_id": 57,
+      "y_band": 1028,
+      "x_min": 893.5,
+      "x_max": 954.3
+    },
+    {
+      "platform_id": 58,
+      "y_band": 1028,
+      "x_min": 977.7,
+      "x_max": 1038.5
+    },
+    {
+      "platform_id": 59,
+      "y_band": 1029,
+      "x_min": 556.7,
+      "x_max": 617.5
+    },
+    {
+      "platform_id": 60,
+      "y_band": 1029,
+      "x_min": 725.1,
+      "x_max": 785.9
+    },
+    {
+      "platform_id": 61,
+      "y_band": 1029,
+      "x_min": 809.3,
+      "x_max": 870.1
+    },
+    {
+      "platform_id": 62,
+      "y_band": 1029,
+      "x_min": 893.5,
+      "x_max": 954.3
+    },
+    {
+      "platform_id": 63,
+      "y_band": 1029,
+      "x_min": 977.7,
+      "x_max": 1038.5
+    },
+    {
+      "platform_id": 64,
+      "y_band": 1030,
+      "x_min": 304.1,
+      "x_max": 617.5
+    },
+    {
+      "platform_id": 65,
+      "y_band": 1030,
+      "x_min": 640.9,
+      "x_max": 701.7
+    },
+    {
+      "platform_id": 66,
+      "y_band": 1030,
+      "x_min": 863.6,
+      "x_max": 904.7
+    },
+    {
+      "platform_id": 67,
+      "y_band": 1031,
+      "x_min": 304.1,
+      "x_max": 617.5
+    },
+    {
+      "platform_id": 68,
+      "y_band": 1034,
+      "x_min": 304.1,
+      "x_max": 364.9
+    },
+    {
+      "platform_id": 69,
+      "y_band": 1034,
+      "x_min": 388.3,
+      "x_max": 449.1
+    },
+    {
+      "platform_id": 70,
+      "y_band": 1034,
+      "x_min": 472.5,
+      "x_max": 533.3
+    },
+    {
+      "platform_id": 71,
+      "y_band": 1034,
+      "x_min": 556.7,
+      "x_max": 617.5
+    },
+    {
+      "platform_id": 72,
+      "y_band": 1034,
+      "x_min": 640.9,
+      "x_max": 701.7
+    },
+    {
+      "platform_id": 73,
+      "y_band": 1034,
+      "x_min": 725.1,
+      "x_max": 785.9
+    },
+    {
+      "platform_id": 74,
+      "y_band": 1034,
+      "x_min": 809.3,
+      "x_max": 870.1
+    },
+    {
+      "platform_id": 75,
+      "y_band": 1034,
+      "x_min": 893.5,
+      "x_max": 954.3
+    },
+    {
+      "platform_id": 76,
+      "y_band": 1036,
+      "x_min": 388.3,
+      "x_max": 449.1
+    },
+    {
+      "platform_id": 77,
+      "y_band": 1036,
+      "x_min": 472.5,
+      "x_max": 533.3
+    },
+    {
+      "platform_id": 78,
+      "y_band": 1036,
+      "x_min": 556.7,
+      "x_max": 617.5
+    },
+    {
+      "platform_id": 79,
+      "y_band": 1036,
+      "x_min": 640.9,
+      "x_max": 701.7
+    },
+    {
+      "platform_id": 80,
+      "y_band": 1036,
+      "x_min": 725.1,
+      "x_max": 785.9
+    },
+    {
+      "platform_id": 81,
+      "y_band": 1036,
+      "x_min": 809.3,
+      "x_max": 870.1
+    },
+    {
+      "platform_id": 82,
+      "y_band": 1036,
+      "x_min": 893.5,
+      "x_max": 954.3
+    },
+    {
+      "platform_id": 83,
+      "y_band": 1037,
+      "x_min": 388.3,
+      "x_max": 449.1
+    },
+    {
+      "platform_id": 84,
+      "y_band": 1037,
+      "x_min": 472.5,
+      "x_max": 533.3
+    },
+    {
+      "platform_id": 85,
+      "y_band": 1037,
+      "x_min": 556.7,
+      "x_max": 617.5
+    },
+    {
+      "platform_id": 86,
+      "y_band": 1037,
+      "x_min": 640.9,
+      "x_max": 701.7
+    },
+    {
+      "platform_id": 87,
+      "y_band": 1037,
+      "x_min": 725.1,
+      "x_max": 785.9
+    },
+    {
+      "platform_id": 88,
+      "y_band": 1037,
+      "x_min": 809.3,
+      "x_max": 870.1
+    },
+    {
+      "platform_id": 89,
+      "y_band": 1037,
+      "x_min": 893.5,
+      "x_max": 954.3
+    },
+    {
+      "platform_id": 90,
+      "y_band": 1038,
+      "x_min": 271.3,
+      "x_max": 1094.7
+    }
+  ],
+  "edges": [
+    {
+      "from": 58,
+      "to": 63,
+      "type": "ladder",
+      "x": 1012.3,
+      "exec": true
+    },
+    {
+      "from": 63,
+      "to": 58,
+      "type": "ladder",
+      "x": 1012.3,
+      "exec": true
+    },
+    {
+      "from": 67,
+      "to": 68,
+      "type": "ladder",
+      "x": 350.9,
+      "exec": true
+    },
+    {
+      "from": 68,
+      "to": 67,
+      "type": "ladder",
+      "x": 350.9,
+      "exec": true
+    },
+    {
+      "from": 75,
+      "to": 82,
+      "type": "ladder",
+      "x": 928.1,
+      "exec": true
+    },
+    {
+      "from": 76,
+      "to": 83,
+      "type": "ladder",
+      "x": 422.0,
+      "exec": true
+    },
+    {
+      "from": 82,
+      "to": 75,
+      "type": "ladder",
+      "x": 928.1,
+      "exec": true
+    },
+    {
+      "from": 83,
+      "to": 76,
+      "type": "ladder",
+      "x": 422.0,
+      "exec": true
+    },
+    {
+      "from": 89,
+      "to": 90,
+      "type": "ladder",
+      "x": 928.1,
+      "exec": true
+    },
+    {
+      "from": 90,
+      "to": 89,
+      "type": "ladder",
+      "x": 928.1,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 103000906,
+    "map_name": "三号线三号地区B1",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.935616,
+      "x_offset": 977.719,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.49476334661354576,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 652,
+      "horizontal_segments": 166,
+      "world_platforms": 95,
+      "platforms": 90,
+      "edges": 10,
+      "ladder_edges": 10,
+      "rope_edges": 0,
+      "ladder_ropes_total": 6,
+      "skipped_ladders": {
+        "endpoint_too_far": 1
+      }
+    }
+  }
+}

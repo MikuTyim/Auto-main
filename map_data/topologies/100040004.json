@@ -1,0 +1,151 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "南部森林训练场Ⅳ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1002,
+      "x_min": 0.0,
+      "x_max": 175.4
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1002,
+      "x_min": 225.6,
+      "x_max": 350.9
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1002,
+      "x_min": 1015.1,
+      "x_max": 1190.6
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1002,
+      "x_min": 1240.7,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1009,
+      "x_min": 1013.8,
+      "x_max": 1015.1
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1012,
+      "x_min": 857.2,
+      "x_max": 892.3
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1013,
+      "x_min": 819.6,
+      "x_max": 896.0
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1016,
+      "x_min": 600.3,
+      "x_max": 624.1
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1022,
+      "x_min": 743.2,
+      "x_max": 783.3
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1027,
+      "x_min": 671.7,
+      "x_max": 748.2
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1029,
+      "x_min": 674.2,
+      "x_max": 750.7
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1029,
+      "x_min": 845.9,
+      "x_max": 881.0
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1029,
+      "x_min": 1008.8,
+      "x_max": 1015.1
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1033,
+      "x_min": 590.3,
+      "x_max": 614.1
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1033,
+      "x_min": 645.4,
+      "x_max": 721.8
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1039,
+      "x_min": 350.9,
+      "x_max": 1015.1
+    }
+  ],
+  "edges": [
+    {
+      "from": 10,
+      "to": 11,
+      "type": "climb_down",
+      "x": 735.6,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 10,
+      "type": "rope",
+      "x": 735.6,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 100040004,
+    "map_name": "南部森林训练场Ⅳ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.253211,
+      "x_offset": 626.606,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.6467999999999999,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 364,
+      "horizontal_segments": 24,
+      "world_platforms": 18,
+      "platforms": 16,
+      "edges": 2,
+      "ladder_edges": 0,
+      "rope_edges": 2,
+      "ladder_ropes_total": 7,
+      "skipped_ladders": {
+        "endpoint_too_far": 6
+      }
+    }
+  }
+}

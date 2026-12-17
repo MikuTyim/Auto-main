@@ -1,0 +1,304 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "雅典娜禁地<宝物仓库>",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1001,
+      "x_min": 0.0,
+      "x_max": 187.1
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1001,
+      "x_min": 1178.9,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1007,
+      "x_min": 486.5,
+      "x_max": 598.8
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1008,
+      "x_min": 769.1,
+      "x_max": 870.1
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1008,
+      "x_min": 997.4,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1009,
+      "x_min": 187.1,
+      "x_max": 370.5
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1009,
+      "x_min": 501.5,
+      "x_max": 602.5
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1009,
+      "x_min": 649.3,
+      "x_max": 726.0
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1009,
+      "x_min": 770.9,
+      "x_max": 872.0
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1010,
+      "x_min": 370.5,
+      "x_max": 482.8
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1010,
+      "x_min": 879.5,
+      "x_max": 991.8
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1011,
+      "x_min": 501.5,
+      "x_max": 602.5
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1011,
+      "x_min": 649.3,
+      "x_max": 726.0
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1011,
+      "x_min": 877.6,
+      "x_max": 989.9
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1012,
+      "x_min": 649.3,
+      "x_max": 726.0
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1012,
+      "x_min": 770.9,
+      "x_max": 872.0
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1013,
+      "x_min": 649.3,
+      "x_max": 726.0
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1014,
+      "x_min": 374.2,
+      "x_max": 486.5
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1015,
+      "x_min": 995.5,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1017,
+      "x_min": 187.1,
+      "x_max": 359.3
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1018,
+      "x_min": 1032.9,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1020,
+      "x_min": 187.1,
+      "x_max": 366.8
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1020,
+      "x_min": 875.7,
+      "x_max": 988.0
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1022,
+      "x_min": 1006.7,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1023,
+      "x_min": 368.6,
+      "x_max": 480.9
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1025,
+      "x_min": 187.1,
+      "x_max": 359.3
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1025,
+      "x_min": 1034.8,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1027,
+      "x_min": 997.4,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1028,
+      "x_min": 492.1,
+      "x_max": 593.2
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1028,
+      "x_min": 649.3,
+      "x_max": 726.0
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1028,
+      "x_min": 769.1,
+      "x_max": 870.1
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1029,
+      "x_min": 187.1,
+      "x_max": 321.9
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1029,
+      "x_min": 772.8,
+      "x_max": 873.9
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1030,
+      "x_min": 649.3,
+      "x_max": 726.0
+    },
+    {
+      "platform_id": 35,
+      "y_band": 1031,
+      "x_min": 501.5,
+      "x_max": 602.5
+    },
+    {
+      "platform_id": 36,
+      "y_band": 1031,
+      "x_min": 649.3,
+      "x_max": 726.0
+    },
+    {
+      "platform_id": 37,
+      "y_band": 1032,
+      "x_min": 187.1,
+      "x_max": 366.8
+    },
+    {
+      "platform_id": 38,
+      "y_band": 1032,
+      "x_min": 765.3,
+      "x_max": 866.4
+    },
+    {
+      "platform_id": 39,
+      "y_band": 1032,
+      "x_min": 999.2,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 40,
+      "y_band": 1033,
+      "x_min": 649.3,
+      "x_max": 726.0
+    },
+    {
+      "platform_id": 41,
+      "y_band": 1034,
+      "x_min": 494.0,
+      "x_max": 595.1
+    },
+    {
+      "platform_id": 42,
+      "y_band": 1034,
+      "x_min": 767.2,
+      "x_max": 868.3
+    },
+    {
+      "platform_id": 43,
+      "y_band": 1035,
+      "x_min": 187.1,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 44,
+      "y_band": 1040,
+      "x_min": 187.1,
+      "x_max": 1178.9
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 920011100,
+    "map_name": "雅典娜禁地<宝物仓库>",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.871233,
+      "x_offset": 598.795,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.6147801980198019,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 269,
+      "horizontal_segments": 52,
+      "world_platforms": 46,
+      "platforms": 44,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 1,
+      "skipped_ladders": {
+        "endpoint_too_far": 1
+      }
+    }
+  }
+}

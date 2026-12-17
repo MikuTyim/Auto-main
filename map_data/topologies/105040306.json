@@ -1,0 +1,203 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "巨人之林",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 565.7,
+      "x_max": 800.3
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1013,
+      "x_min": 502.8,
+      "x_max": 863.2
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1019,
+      "x_min": 377.1,
+      "x_max": 988.9
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1024,
+      "x_min": 377.1,
+      "x_max": 423.2
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1024,
+      "x_min": 942.8,
+      "x_max": 988.9
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1025,
+      "x_min": 314.3,
+      "x_max": 360.4
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1025,
+      "x_min": 1005.6,
+      "x_max": 1051.7
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1026,
+      "x_min": 188.6,
+      "x_max": 1177.4
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1031,
+      "x_min": 188.6,
+      "x_max": 234.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1031,
+      "x_min": 1131.3,
+      "x_max": 1177.4
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1033,
+      "x_min": 125.7,
+      "x_max": 171.8
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1033,
+      "x_min": 1194.2,
+      "x_max": 1240.3
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1034,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 2,
+      "type": "climb_down",
+      "x": 738.2,
+      "exec": false
+    },
+    {
+      "from": 2,
+      "to": 1,
+      "type": "rope",
+      "x": 738.2,
+      "exec": false
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "type": "climb_down",
+      "x": 587.3,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 2,
+      "type": "rope",
+      "x": 587.3,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "type": "climb_down",
+      "x": 939.3,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 8,
+      "type": "climb_down",
+      "x": 736.8,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 3,
+      "type": "rope",
+      "x": 942.8,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 3,
+      "type": "rope",
+      "x": 736.8,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 13,
+      "type": "climb_down",
+      "x": 496.5,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 13,
+      "type": "climb_down",
+      "x": 877.1,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 8,
+      "type": "rope",
+      "x": 496.5,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 8,
+      "type": "rope",
+      "x": 877.1,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 105040306,
+    "map_name": "巨人之林",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.698364,
+      "x_offset": 620.147,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.8870399999999998,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 118,
+      "horizontal_segments": 78,
+      "world_platforms": 13,
+      "platforms": 13,
+      "edges": 12,
+      "ladder_edges": 0,
+      "rope_edges": 12,
+      "ladder_ropes_total": 7,
+      "skipped_ladders": {
+        "endpoint_too_far": 1
+      }
+    }
+  }
+}

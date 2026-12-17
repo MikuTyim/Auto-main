@@ -1,0 +1,173 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "火独眼兽洞穴Ⅱ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1010,
+      "x_min": 273.7,
+      "x_max": 298.8
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1011,
+      "x_min": 587.6,
+      "x_max": 675.5
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1012,
+      "x_min": 288.8,
+      "x_max": 313.9
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1013,
+      "x_min": 602.6,
+      "x_max": 770.9
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1013,
+      "x_min": 1059.7,
+      "x_max": 1084.8
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1013,
+      "x_min": 1353.4,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1017,
+      "x_min": 17.6,
+      "x_max": 85.4
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1018,
+      "x_min": 0.0,
+      "x_max": 12.6
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1018,
+      "x_min": 823.6,
+      "x_max": 878.9
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1018,
+      "x_min": 1243.0,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1022,
+      "x_min": 667.9,
+      "x_max": 755.8
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1022,
+      "x_min": 1044.6,
+      "x_max": 1069.7
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1023,
+      "x_min": 396.7,
+      "x_max": 452.0
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1026,
+      "x_min": 258.6,
+      "x_max": 283.7
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1027,
+      "x_min": 572.5,
+      "x_max": 660.4
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1027,
+      "x_min": 828.6,
+      "x_max": 883.9
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1027,
+      "x_min": 1248.0,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1031,
+      "x_min": 0.0,
+      "x_max": 30.1
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1031,
+      "x_min": 55.2,
+      "x_max": 100.4
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1031,
+      "x_min": 1275.6,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1034,
+      "x_min": 748.3,
+      "x_max": 796.0
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1035,
+      "x_min": 1361.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 105070200,
+    "map_name": "火独眼兽洞穴Ⅱ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 2.511029,
+      "x_offset": 795.996,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.6823384615384614,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 460,
+      "horizontal_segments": 23,
+      "world_platforms": 23,
+      "platforms": 22,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 10,
+      "skipped_ladders": {
+        "endpoint_too_far": 6,
+        "no_platform_at_x": 4
+      }
+    }
+  }
+}

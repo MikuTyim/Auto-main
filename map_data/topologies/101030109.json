@@ -1,0 +1,181 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "遗迹之峭壁",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1005,
+      "x_min": 317.4,
+      "x_max": 424.3
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1005,
+      "x_min": 429.8,
+      "x_max": 471.2
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1008,
+      "x_min": 433.9,
+      "x_max": 485.0
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1008,
+      "x_min": 608.5,
+      "x_max": 678.9
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1008,
+      "x_min": 792.0,
+      "x_max": 812.0
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1011,
+      "x_min": 950.7,
+      "x_max": 970.0
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1011,
+      "x_min": 971.4,
+      "x_max": 1173.5
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1013,
+      "x_min": 498.1,
+      "x_max": 620.2
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1014,
+      "x_min": 400.8,
+      "x_max": 420.1
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1014,
+      "x_min": 421.5,
+      "x_max": 523.6
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1014,
+      "x_min": 603.7,
+      "x_max": 830.6
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1014,
+      "x_min": 832.0,
+      "x_max": 885.8
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1015,
+      "x_min": 68.3,
+      "x_max": 193.9
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1016,
+      "x_min": 69.7,
+      "x_max": 191.8
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1016,
+      "x_min": 403.6,
+      "x_max": 457.4
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1017,
+      "x_min": 175.2,
+      "x_max": 402.2
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1017,
+      "x_min": 433.9,
+      "x_max": 452.6
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1017,
+      "x_min": 1106.6,
+      "x_max": 1157.7
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1021,
+      "x_min": 612.6,
+      "x_max": 632.6
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1021,
+      "x_min": 781.7,
+      "x_max": 832.7
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1029,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 7,
+      "to": 18,
+      "type": "ladder",
+      "x": 1146.6,
+      "exec": true
+    },
+    {
+      "from": 18,
+      "to": 7,
+      "type": "ladder",
+      "x": 1146.6,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 101030109,
+    "map_name": "遗迹之峭壁",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.689899,
+      "x_offset": 745.091,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 117,
+      "horizontal_segments": 59,
+      "world_platforms": 23,
+      "platforms": 21,
+      "edges": 2,
+      "ladder_edges": 2,
+      "rope_edges": 0,
+      "ladder_ropes_total": 8,
+      "skipped_ladders": {
+        "endpoint_too_far": 7
+      }
+    }
+  }
+}

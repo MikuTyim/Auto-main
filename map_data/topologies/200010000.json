@@ -1,0 +1,215 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "云彩公园Ⅰ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1007,
+      "x_min": 65.4,
+      "x_max": 385.1
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1007,
+      "x_min": 980.9,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1011,
+      "x_min": 258.7,
+      "x_max": 292.1
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1012,
+      "x_min": 441.8,
+      "x_max": 452.7
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1013,
+      "x_min": 1028.9,
+      "x_max": 1055.0
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1013,
+      "x_min": 1176.4,
+      "x_max": 1209.8
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1017,
+      "x_min": 261.6,
+      "x_max": 581.3
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1017,
+      "x_min": 980.9,
+      "x_max": 1300.6
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1021,
+      "x_min": 850.1,
+      "x_max": 1235.2
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1022,
+      "x_min": 130.8,
+      "x_max": 515.9
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1025,
+      "x_min": 327.0,
+      "x_max": 1039.0
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1029,
+      "x_min": 915.5,
+      "x_max": 1300.6
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1030,
+      "x_min": 130.8,
+      "x_max": 515.9
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1030,
+      "x_min": 789.8,
+      "x_max": 823.2
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1037,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 3,
+      "to": 7,
+      "type": "climb_down",
+      "x": 292.1,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 3,
+      "type": "rope",
+      "x": 293.5,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 10,
+      "type": "climb_down",
+      "x": 283.4,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 9,
+      "type": "climb_down",
+      "x": 1097.9,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 8,
+      "type": "rope",
+      "x": 1097.9,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 12,
+      "type": "climb_down",
+      "x": 1129.9,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 7,
+      "type": "rope",
+      "x": 283.4,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 11,
+      "type": "climb_down",
+      "x": 358.2,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 10,
+      "type": "rope",
+      "x": 358.2,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 9,
+      "type": "rope",
+      "x": 1129.9,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 15,
+      "type": "climb_down",
+      "x": 331.3,
+      "exec": false
+    },
+    {
+      "from": 15,
+      "to": 13,
+      "type": "rope",
+      "x": 331.3,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 200010000,
+    "map_name": "云彩公园Ⅰ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.726596,
+      "x_offset": 617.606,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.7572292682926828,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 185,
+      "horizontal_segments": 104,
+      "world_platforms": 18,
+      "platforms": 15,
+      "edges": 12,
+      "ladder_edges": 0,
+      "rope_edges": 12,
+      "ladder_ropes_total": 14,
+      "skipped_ladders": {
+        "endpoint_too_far": 8
+      }
+    }
+  }
+}

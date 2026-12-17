@@ -1,0 +1,425 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "冰峰雪域",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1012,
+      "x_min": 871.7,
+      "x_max": 873.3
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1013,
+      "x_min": 907.4,
+      "x_max": 909.4
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1013,
+      "x_min": 953.9,
+      "x_max": 959.2
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1015,
+      "x_min": 976.2,
+      "x_max": 978.8
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1015,
+      "x_min": 981.8,
+      "x_max": 982.9
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1015,
+      "x_min": 993.1,
+      "x_max": 995.6
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1015,
+      "x_min": 1007.6,
+      "x_max": 1010.1
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1015,
+      "x_min": 1011.5,
+      "x_max": 1014.7
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1015,
+      "x_min": 1016.3,
+      "x_max": 1019.5
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1015,
+      "x_min": 1020.7,
+      "x_max": 1024.2
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1015,
+      "x_min": 1026.7,
+      "x_max": 1030.1
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1015,
+      "x_min": 1297.4,
+      "x_max": 1331.7
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1017,
+      "x_min": 937.3,
+      "x_max": 945.1
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1018,
+      "x_min": 944.2,
+      "x_max": 951.8
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1019,
+      "x_min": 820.5,
+      "x_max": 1062.2
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1019,
+      "x_min": 1235.2,
+      "x_max": 1352.4
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1020,
+      "x_min": 931.6,
+      "x_max": 935.0
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1020,
+      "x_min": 1021.4,
+      "x_max": 1024.8
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1021,
+      "x_min": 873.7,
+      "x_max": 877.2
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1021,
+      "x_min": 883.4,
+      "x_max": 886.9
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1021,
+      "x_min": 934.8,
+      "x_max": 938.2
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1021,
+      "x_min": 950.4,
+      "x_max": 953.9
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1021,
+      "x_min": 1008.0,
+      "x_max": 1011.5
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1022,
+      "x_min": 886.4,
+      "x_max": 889.9
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1022,
+      "x_min": 899.1,
+      "x_max": 902.5
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1022,
+      "x_min": 966.6,
+      "x_max": 970.0
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1022,
+      "x_min": 1008.0,
+      "x_max": 1011.5
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1023,
+      "x_min": 54.4,
+      "x_max": 68.6
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1023,
+      "x_min": 977.9,
+      "x_max": 981.3
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1023,
+      "x_min": 1007.1,
+      "x_max": 1010.6
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1024,
+      "x_min": 36.2,
+      "x_max": 87.5
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1024,
+      "x_min": 908.7,
+      "x_max": 912.2
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1024,
+      "x_min": 991.9,
+      "x_max": 995.4
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1025,
+      "x_min": 12.0,
+      "x_max": 112.9
+    },
+    {
+      "platform_id": 35,
+      "y_band": 1025,
+      "x_min": 910.8,
+      "x_max": 914.3
+    },
+    {
+      "platform_id": 36,
+      "y_band": 1025,
+      "x_min": 977.9,
+      "x_max": 981.3
+    },
+    {
+      "platform_id": 37,
+      "y_band": 1026,
+      "x_min": 919.3,
+      "x_max": 922.8
+    },
+    {
+      "platform_id": 38,
+      "y_band": 1026,
+      "x_min": 947.4,
+      "x_max": 950.9
+    },
+    {
+      "platform_id": 39,
+      "y_band": 1026,
+      "x_min": 965.0,
+      "x_max": 968.4
+    },
+    {
+      "platform_id": 40,
+      "y_band": 1026,
+      "x_min": 976.5,
+      "x_max": 979.9
+    },
+    {
+      "platform_id": 41,
+      "y_band": 1026,
+      "x_min": 992.1,
+      "x_max": 995.6
+    },
+    {
+      "platform_id": 42,
+      "y_band": 1026,
+      "x_min": 1193.7,
+      "x_max": 1235.2
+    },
+    {
+      "platform_id": 43,
+      "y_band": 1027,
+      "x_min": 924.2,
+      "x_max": 1041.4
+    },
+    {
+      "platform_id": 44,
+      "y_band": 1028,
+      "x_min": 954.6,
+      "x_max": 958.0
+    },
+    {
+      "platform_id": 45,
+      "y_band": 1028,
+      "x_min": 980.8,
+      "x_max": 984.3
+    },
+    {
+      "platform_id": 46,
+      "y_band": 1029,
+      "x_min": 117.7,
+      "x_max": 123.0
+    },
+    {
+      "platform_id": 47,
+      "y_band": 1029,
+      "x_min": 125.8,
+      "x_max": 147.7
+    },
+    {
+      "platform_id": 48,
+      "y_band": 1029,
+      "x_min": 966.3,
+      "x_max": 969.8
+    },
+    {
+      "platform_id": 49,
+      "y_band": 1029,
+      "x_min": 980.2,
+      "x_max": 983.6
+    },
+    {
+      "platform_id": 50,
+      "y_band": 1029,
+      "x_min": 986.1,
+      "x_max": 989.6
+    },
+    {
+      "platform_id": 51,
+      "y_band": 1029,
+      "x_min": 1002.3,
+      "x_max": 1005.7
+    },
+    {
+      "platform_id": 52,
+      "y_band": 1029,
+      "x_min": 1223.2,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 53,
+      "y_band": 1030,
+      "x_min": 177.8,
+      "x_max": 212.2
+    },
+    {
+      "platform_id": 54,
+      "y_band": 1030,
+      "x_min": 996.5,
+      "x_max": 1000.0
+    },
+    {
+      "platform_id": 55,
+      "y_band": 1030,
+      "x_min": 1012.6,
+      "x_max": 1016.1
+    },
+    {
+      "platform_id": 56,
+      "y_band": 1030,
+      "x_min": 1202.4,
+      "x_max": 1223.2
+    },
+    {
+      "platform_id": 57,
+      "y_band": 1031,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 34,
+      "to": 57,
+      "type": "ladder",
+      "x": 93.8,
+      "exec": true
+    },
+    {
+      "from": 35,
+      "to": 57,
+      "type": "climb_down",
+      "x": 912.7,
+      "exec": false
+    },
+    {
+      "from": 43,
+      "to": 57,
+      "type": "ladder",
+      "x": 941.0,
+      "exec": true
+    },
+    {
+      "from": 57,
+      "to": 34,
+      "type": "ladder",
+      "x": 93.8,
+      "exec": true
+    },
+    {
+      "from": 57,
+      "to": 35,
+      "type": "rope",
+      "x": 912.7,
+      "exec": false
+    },
+    {
+      "from": 57,
+      "to": 43,
+      "type": "ladder",
+      "x": 941.0,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 211000000,
+    "map_name": "冰峰雪域",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.230354,
+      "x_offset": 921.417,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 281,
+      "horizontal_segments": 155,
+      "world_platforms": 63,
+      "platforms": 57,
+      "edges": 6,
+      "ladder_edges": 4,
+      "rope_edges": 2,
+      "ladder_ropes_total": 8,
+      "skipped_ladders": {
+        "endpoint_too_far": 5
+      }
+    }
+  }
+}

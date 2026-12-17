@@ -1,0 +1,128 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "王冠之地",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1005,
+      "x_min": 719.3,
+      "x_max": 748.4
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1005,
+      "x_min": 879.2,
+      "x_max": 1169.8
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1010,
+      "x_min": 686.6,
+      "x_max": 1042.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1010,
+      "x_min": 1173.5,
+      "x_max": 1202.5
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1011,
+      "x_min": 130.8,
+      "x_max": 159.9
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1011,
+      "x_min": 290.6,
+      "x_max": 319.7
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1012,
+      "x_min": 65.4,
+      "x_max": 94.5
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1012,
+      "x_min": 356.0,
+      "x_max": 385.1
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1016,
+      "x_min": 653.9,
+      "x_max": 683.0
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1016,
+      "x_min": 813.8,
+      "x_max": 1235.2
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1021,
+      "x_min": 0.0,
+      "x_max": 94.5
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1021,
+      "x_min": 486.8,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 10,
+      "to": 12,
+      "type": "ladder",
+      "x": 1160.4,
+      "exec": true
+    },
+    {
+      "from": 12,
+      "to": 10,
+      "type": "ladder",
+      "x": 1160.4,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 211040001,
+    "map_name": "王冠之地",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.726596,
+      "x_offset": 683.0,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 88,
+      "horizontal_segments": 44,
+      "world_platforms": 12,
+      "platforms": 12,
+      "edges": 2,
+      "ladder_edges": 2,
+      "rope_edges": 0,
+      "ladder_ropes_total": 4,
+      "skipped_ladders": {
+        "endpoint_too_far": 2,
+        "no_platform_at_x": 1
+      }
+    }
+  }
+}

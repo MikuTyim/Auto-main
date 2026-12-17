@@ -1,0 +1,201 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "黑森林打猎场I",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1013,
+      "x_min": 947.9,
+      "x_max": 1047.6
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1013,
+      "x_min": 1093.8,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1014,
+      "x_min": 218.8,
+      "x_max": 1001.4
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1017,
+      "x_min": 218.8,
+      "x_max": 1001.4
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1020,
+      "x_min": 0.0,
+      "x_max": 199.3
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1020,
+      "x_min": 218.8,
+      "x_max": 1001.4
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1023,
+      "x_min": 291.7,
+      "x_max": 418.1
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1023,
+      "x_min": 437.5,
+      "x_max": 563.9
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1023,
+      "x_min": 583.3,
+      "x_max": 709.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1023,
+      "x_min": 729.2,
+      "x_max": 855.6
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1026,
+      "x_min": 218.8,
+      "x_max": 1001.4
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1030,
+      "x_min": 218.8,
+      "x_max": 1001.4
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1034,
+      "x_min": 0.0,
+      "x_max": 272.2
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1034,
+      "x_min": 875.0,
+      "x_max": 1093.8
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1036,
+      "x_min": 272.2,
+      "x_max": 875.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 3,
+      "to": 4,
+      "type": "ladder",
+      "x": 926.1,
+      "exec": true
+    },
+    {
+      "from": 4,
+      "to": 3,
+      "type": "ladder",
+      "x": 926.1,
+      "exec": true
+    },
+    {
+      "from": 4,
+      "to": 6,
+      "type": "ladder",
+      "x": 295.7,
+      "exec": true
+    },
+    {
+      "from": 6,
+      "to": 4,
+      "type": "ladder",
+      "x": 295.7,
+      "exec": true
+    },
+    {
+      "from": 6,
+      "to": 11,
+      "type": "ladder",
+      "x": 897.7,
+      "exec": true
+    },
+    {
+      "from": 11,
+      "to": 6,
+      "type": "ladder",
+      "x": 897.7,
+      "exec": true
+    },
+    {
+      "from": 11,
+      "to": 12,
+      "type": "ladder",
+      "x": 295.7,
+      "exec": true
+    },
+    {
+      "from": 12,
+      "to": 11,
+      "type": "ladder",
+      "x": 295.7,
+      "exec": true
+    },
+    {
+      "from": 12,
+      "to": 15,
+      "type": "climb_down",
+      "x": 866.9,
+      "exec": false
+    },
+    {
+      "from": 15,
+      "to": 12,
+      "type": "rope",
+      "x": 866.9,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 105040100,
+    "map_name": "黑森林打猎场I",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.810202,
+      "x_offset": 537.164,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.8564524137931033,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 213,
+      "horizontal_segments": 112,
+      "world_platforms": 15,
+      "platforms": 15,
+      "edges": 10,
+      "ladder_edges": 8,
+      "rope_edges": 2,
+      "ladder_ropes_total": 13,
+      "skipped_ladders": {
+        "endpoint_too_far": 8
+      }
+    }
+  }
+}

@@ -1,0 +1,251 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "雅典娜禁地<监狱3>",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1002,
+      "x_min": 0.0,
+      "x_max": 187.1
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1002,
+      "x_min": 1178.9,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1010,
+      "x_min": 187.1,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1011,
+      "x_min": 482.8,
+      "x_max": 583.8
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1011,
+      "x_min": 782.2,
+      "x_max": 883.2
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1013,
+      "x_min": 409.8,
+      "x_max": 967.4
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1014,
+      "x_min": 187.1,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1016,
+      "x_min": 909.4,
+      "x_max": 1021.7
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1017,
+      "x_min": 338.7,
+      "x_max": 451.0
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1017,
+      "x_min": 462.2,
+      "x_max": 563.2
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1017,
+      "x_min": 643.7,
+      "x_max": 720.4
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1017,
+      "x_min": 802.8,
+      "x_max": 903.8
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1020,
+      "x_min": 187.1,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1023,
+      "x_min": 361.1,
+      "x_max": 473.4
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1023,
+      "x_min": 849.5,
+      "x_max": 961.8
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1024,
+      "x_min": 976.8,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1025,
+      "x_min": 799.0,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1026,
+      "x_min": 368.6,
+      "x_max": 587.6
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1029,
+      "x_min": 187.1,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1033,
+      "x_min": 187.1,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1039,
+      "x_min": 187.1,
+      "x_max": 1178.9
+    }
+  ],
+  "edges": [
+    {
+      "from": 3,
+      "to": 7,
+      "type": "climb_down",
+      "x": 359.3,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 7,
+      "type": "climb_down",
+      "x": 1042.3,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 3,
+      "type": "rope",
+      "x": 359.3,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 3,
+      "type": "rope",
+      "x": 1042.3,
+      "exec": false
+    },
+    {
+      "from": 8,
+      "to": 13,
+      "type": "climb_down",
+      "x": 991.8,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 13,
+      "type": "climb_down",
+      "x": 383.6,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 8,
+      "type": "rope",
+      "x": 991.8,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 9,
+      "type": "rope",
+      "x": 383.6,
+      "exec": false
+    },
+    {
+      "from": 17,
+      "to": 19,
+      "type": "climb_down",
+      "x": 1079.7,
+      "exec": false
+    },
+    {
+      "from": 19,
+      "to": 17,
+      "type": "rope",
+      "x": 1079.7,
+      "exec": false
+    },
+    {
+      "from": 19,
+      "to": 20,
+      "type": "climb_down",
+      "x": 1089.1,
+      "exec": false
+    },
+    {
+      "from": 20,
+      "to": 19,
+      "type": "rope",
+      "x": 1089.1,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 920010930,
+    "map_name": "雅典娜禁地<监狱3>",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.871233,
+      "x_offset": 767.205,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.8279039999999999,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 201,
+      "horizontal_segments": 31,
+      "world_platforms": 22,
+      "platforms": 21,
+      "edges": 12,
+      "ladder_edges": 0,
+      "rope_edges": 12,
+      "ladder_ropes_total": 10,
+      "skipped_ladders": {
+        "endpoint_too_far": 4
+      }
+    }
+  }
+}

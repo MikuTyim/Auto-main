@@ -1,0 +1,170 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "天空之城售票处",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1009,
+      "x_min": 664.6,
+      "x_max": 672.4
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1009,
+      "x_min": 678.1,
+      "x_max": 688.2
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1009,
+      "x_min": 692.1,
+      "x_max": 696.0
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1009,
+      "x_min": 769.4,
+      "x_max": 777.2
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1009,
+      "x_min": 782.9,
+      "x_max": 793.0
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1009,
+      "x_min": 796.9,
+      "x_max": 800.8
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1009,
+      "x_min": 874.5,
+      "x_max": 882.3
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1009,
+      "x_min": 888.0,
+      "x_max": 898.1
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1009,
+      "x_min": 902.0,
+      "x_max": 905.9
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1009,
+      "x_min": 979.9,
+      "x_max": 987.7
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1009,
+      "x_min": 993.4,
+      "x_max": 1003.5
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1009,
+      "x_min": 1007.4,
+      "x_max": 1011.3
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1009,
+      "x_min": 1085.0,
+      "x_max": 1092.8
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1009,
+      "x_min": 1098.5,
+      "x_max": 1108.6
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1009,
+      "x_min": 1112.5,
+      "x_max": 1116.4
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1010,
+      "x_min": 441.6,
+      "x_max": 516.5
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1010,
+      "x_min": 518.0,
+      "x_max": 531.8
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1011,
+      "x_min": 443.4,
+      "x_max": 513.3
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1011,
+      "x_min": 523.1,
+      "x_max": 536.5
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1012,
+      "x_min": 441.6,
+      "x_max": 516.5
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1012,
+      "x_min": 525.5,
+      "x_max": 543.7
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1013,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 200000100,
+    "map_name": "天空之城售票处",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.298579,
+      "x_offset": 521.618,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 90,
+      "horizontal_segments": 44,
+      "world_platforms": 23,
+      "platforms": 22,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 0,
+      "skipped_ladders": {}
+    }
+  }
+}

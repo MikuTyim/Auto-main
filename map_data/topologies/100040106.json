@@ -1,0 +1,365 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "巫婆森林Ⅱ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 293.4,
+      "x_max": 412.4
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1006,
+      "x_min": 440.1,
+      "x_max": 559.1
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1006,
+      "x_min": 586.8,
+      "x_max": 705.8
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1006,
+      "x_min": 733.5,
+      "x_max": 852.5
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1008,
+      "x_min": 366.8,
+      "x_max": 485.8
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1008,
+      "x_min": 513.5,
+      "x_max": 632.5
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1008,
+      "x_min": 660.2,
+      "x_max": 779.2
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1008,
+      "x_min": 806.9,
+      "x_max": 925.9
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1009,
+      "x_min": 660.2,
+      "x_max": 705.8
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1010,
+      "x_min": 660.2,
+      "x_max": 705.8
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1011,
+      "x_min": 660.2,
+      "x_max": 705.8
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1013,
+      "x_min": 73.4,
+      "x_max": 632.5
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1013,
+      "x_min": 733.5,
+      "x_max": 1292.6
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1014,
+      "x_min": 660.2,
+      "x_max": 705.8
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1015,
+      "x_min": 660.2,
+      "x_max": 705.8
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1016,
+      "x_min": 73.4,
+      "x_max": 632.5
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1016,
+      "x_min": 733.5,
+      "x_max": 1292.6
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1018,
+      "x_min": 660.2,
+      "x_max": 705.8
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1019,
+      "x_min": 660.2,
+      "x_max": 705.8
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1020,
+      "x_min": 73.4,
+      "x_max": 632.5
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1020,
+      "x_min": 733.5,
+      "x_max": 1292.6
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1021,
+      "x_min": 660.2,
+      "x_max": 705.8
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1023,
+      "x_min": 660.2,
+      "x_max": 705.8
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1025,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 12,
+      "type": "climb_down",
+      "x": 340.7,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 13,
+      "type": "climb_down",
+      "x": 795.5,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 12,
+      "type": "climb_down",
+      "x": 586.0,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 1,
+      "type": "rope",
+      "x": 340.7,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 6,
+      "type": "rope",
+      "x": 586.0,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 16,
+      "type": "climb_down",
+      "x": 169.5,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 16,
+      "type": "climb_down",
+      "x": 463.8,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 4,
+      "type": "rope",
+      "x": 795.5,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 17,
+      "type": "climb_down",
+      "x": 877.8,
+      "exec": false
+    },
+    {
+      "from": 13,
+      "to": 17,
+      "type": "climb_down",
+      "x": 1172.0,
+      "exec": false
+    },
+    {
+      "from": 16,
+      "to": 12,
+      "type": "rope",
+      "x": 169.5,
+      "exec": false
+    },
+    {
+      "from": 16,
+      "to": 12,
+      "type": "rope",
+      "x": 463.8,
+      "exec": false
+    },
+    {
+      "from": 16,
+      "to": 20,
+      "type": "climb_down",
+      "x": 315.4,
+      "exec": false
+    },
+    {
+      "from": 17,
+      "to": 13,
+      "type": "rope",
+      "x": 877.8,
+      "exec": false
+    },
+    {
+      "from": 17,
+      "to": 13,
+      "type": "rope",
+      "x": 1172.0,
+      "exec": false
+    },
+    {
+      "from": 17,
+      "to": 21,
+      "type": "climb_down",
+      "x": 976.4,
+      "exec": false
+    },
+    {
+      "from": 20,
+      "to": 16,
+      "type": "rope",
+      "x": 315.4,
+      "exec": false
+    },
+    {
+      "from": 20,
+      "to": 24,
+      "type": "climb_down",
+      "x": 171.2,
+      "exec": false
+    },
+    {
+      "from": 20,
+      "to": 24,
+      "type": "climb_down",
+      "x": 511.0,
+      "exec": false
+    },
+    {
+      "from": 21,
+      "to": 17,
+      "type": "rope",
+      "x": 976.4,
+      "exec": false
+    },
+    {
+      "from": 21,
+      "to": 24,
+      "type": "climb_down",
+      "x": 852.5,
+      "exec": false
+    },
+    {
+      "from": 21,
+      "to": 24,
+      "type": "climb_down",
+      "x": 1150.0,
+      "exec": false
+    },
+    {
+      "from": 24,
+      "to": 20,
+      "type": "rope",
+      "x": 171.2,
+      "exec": false
+    },
+    {
+      "from": 24,
+      "to": 20,
+      "type": "rope",
+      "x": 511.0,
+      "exec": false
+    },
+    {
+      "from": 24,
+      "to": 21,
+      "type": "rope",
+      "x": 852.5,
+      "exec": false
+    },
+    {
+      "from": 24,
+      "to": 21,
+      "type": "rope",
+      "x": 1150.0,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 100040106,
+    "map_name": "巫婆森林Ⅱ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.815036,
+      "x_offset": 242.881,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 191,
+      "horizontal_segments": 123,
+      "world_platforms": 24,
+      "platforms": 24,
+      "edges": 26,
+      "ladder_edges": 0,
+      "rope_edges": 26,
+      "ladder_ropes_total": 13,
+      "skipped_ladders": {}
+    }
+  }
+}

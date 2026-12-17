@@ -1,0 +1,447 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "海岸打猎场",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1005,
+      "x_min": 892.3,
+      "x_max": 919.9
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1005,
+      "x_min": 924.1,
+      "x_max": 951.7
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1006,
+      "x_min": 860.4,
+      "x_max": 888.0
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1006,
+      "x_min": 956.0,
+      "x_max": 983.6
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1007,
+      "x_min": 828.5,
+      "x_max": 856.1
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1007,
+      "x_min": 892.3,
+      "x_max": 919.9
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1007,
+      "x_min": 924.1,
+      "x_max": 951.7
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1007,
+      "x_min": 987.9,
+      "x_max": 1015.5
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1007,
+      "x_min": 1227.2,
+      "x_max": 1349.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1008,
+      "x_min": 796.7,
+      "x_max": 824.3
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1008,
+      "x_min": 1019.7,
+      "x_max": 1047.3
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1010,
+      "x_min": 764.8,
+      "x_max": 792.4
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1010,
+      "x_min": 1051.6,
+      "x_max": 1079.2
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1010,
+      "x_min": 1179.1,
+      "x_max": 1206.7
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1010,
+      "x_min": 1210.9,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1011,
+      "x_min": 732.9,
+      "x_max": 760.5
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1011,
+      "x_min": 1083.5,
+      "x_max": 1111.1
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1011,
+      "x_min": 1147.2,
+      "x_max": 1174.8
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1012,
+      "x_min": 191.2,
+      "x_max": 218.8
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1012,
+      "x_min": 286.8,
+      "x_max": 314.4
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1012,
+      "x_min": 605.5,
+      "x_max": 633.1
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1012,
+      "x_min": 701.1,
+      "x_max": 728.7
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1012,
+      "x_min": 828.5,
+      "x_max": 856.1
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1012,
+      "x_min": 987.9,
+      "x_max": 1015.5
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1012,
+      "x_min": 1115.3,
+      "x_max": 1142.9
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1013,
+      "x_min": 80.0,
+      "x_max": 138.8
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1014,
+      "x_min": 16.3,
+      "x_max": 138.8
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1018,
+      "x_min": 0.0,
+      "x_max": 186.9
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1018,
+      "x_min": 223.1,
+      "x_max": 282.5
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1018,
+      "x_min": 318.7,
+      "x_max": 410.0
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1018,
+      "x_min": 414.3,
+      "x_max": 505.6
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1018,
+      "x_min": 509.9,
+      "x_max": 601.2
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1018,
+      "x_min": 637.3,
+      "x_max": 696.8
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1018,
+      "x_min": 732.9,
+      "x_max": 824.3
+    },
+    {
+      "platform_id": 35,
+      "y_band": 1018,
+      "x_min": 1019.7,
+      "x_max": 1111.1
+    },
+    {
+      "platform_id": 36,
+      "y_band": 1018,
+      "x_min": 1147.2,
+      "x_max": 1206.7
+    },
+    {
+      "platform_id": 37,
+      "y_band": 1018,
+      "x_min": 1210.9,
+      "x_max": 1270.4
+    },
+    {
+      "platform_id": 38,
+      "y_band": 1018,
+      "x_min": 1274.7,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 39,
+      "y_band": 1023,
+      "x_min": 186.9,
+      "x_max": 223.1
+    },
+    {
+      "platform_id": 40,
+      "y_band": 1023,
+      "x_min": 282.5,
+      "x_max": 318.7
+    },
+    {
+      "platform_id": 41,
+      "y_band": 1023,
+      "x_min": 410.0,
+      "x_max": 509.9
+    },
+    {
+      "platform_id": 42,
+      "y_band": 1023,
+      "x_min": 601.2,
+      "x_max": 732.9
+    },
+    {
+      "platform_id": 43,
+      "y_band": 1023,
+      "x_min": 824.3,
+      "x_max": 856.1
+    },
+    {
+      "platform_id": 44,
+      "y_band": 1023,
+      "x_min": 987.9,
+      "x_max": 1019.7
+    },
+    {
+      "platform_id": 45,
+      "y_band": 1023,
+      "x_min": 1111.1,
+      "x_max": 1147.2
+    },
+    {
+      "platform_id": 46,
+      "y_band": 1023,
+      "x_min": 1206.7,
+      "x_max": 1274.7
+    },
+    {
+      "platform_id": 47,
+      "y_band": 1025,
+      "x_min": 856.1,
+      "x_max": 888.0
+    },
+    {
+      "platform_id": 48,
+      "y_band": 1025,
+      "x_min": 956.0,
+      "x_max": 987.9
+    },
+    {
+      "platform_id": 49,
+      "y_band": 1026,
+      "x_min": 888.0,
+      "x_max": 956.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 19,
+      "to": 39,
+      "type": "climb_down",
+      "x": 202.9,
+      "exec": false
+    },
+    {
+      "from": 20,
+      "to": 40,
+      "type": "climb_down",
+      "x": 302.0,
+      "exec": false
+    },
+    {
+      "from": 21,
+      "to": 42,
+      "type": "climb_down",
+      "x": 619.6,
+      "exec": false
+    },
+    {
+      "from": 23,
+      "to": 43,
+      "type": "climb_down",
+      "x": 843.0,
+      "exec": false
+    },
+    {
+      "from": 24,
+      "to": 44,
+      "type": "climb_down",
+      "x": 1000.6,
+      "exec": false
+    },
+    {
+      "from": 25,
+      "to": 45,
+      "type": "climb_down",
+      "x": 1128.8,
+      "exec": false
+    },
+    {
+      "from": 31,
+      "to": 41,
+      "type": "climb_down",
+      "x": 459.6,
+      "exec": false
+    },
+    {
+      "from": 37,
+      "to": 46,
+      "type": "climb_down",
+      "x": 1254.1,
+      "exec": false
+    },
+    {
+      "from": 39,
+      "to": 19,
+      "type": "rope",
+      "x": 202.9,
+      "exec": false
+    },
+    {
+      "from": 40,
+      "to": 20,
+      "type": "rope",
+      "x": 302.0,
+      "exec": false
+    },
+    {
+      "from": 41,
+      "to": 31,
+      "type": "rope",
+      "x": 459.6,
+      "exec": false
+    },
+    {
+      "from": 42,
+      "to": 21,
+      "type": "rope",
+      "x": 619.6,
+      "exec": false
+    },
+    {
+      "from": 43,
+      "to": 23,
+      "type": "rope",
+      "x": 843.0,
+      "exec": false
+    },
+    {
+      "from": 44,
+      "to": 24,
+      "type": "rope",
+      "x": 1000.6,
+      "exec": false
+    },
+    {
+      "from": 45,
+      "to": 25,
+      "type": "rope",
+      "x": 1128.8,
+      "exec": false
+    },
+    {
+      "from": 46,
+      "to": 37,
+      "type": "rope",
+      "x": 1254.1,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 104010002,
+    "map_name": "海岸打猎场",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.354069,
+      "x_offset": 651.134,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 350,
+      "horizontal_segments": 126,
+      "world_platforms": 49,
+      "platforms": 49,
+      "edges": 16,
+      "ladder_edges": 0,
+      "rope_edges": 16,
+      "ladder_ropes_total": 9,
+      "skipped_ladders": {
+        "endpoint_too_far": 1
+      }
+    }
+  }
+}

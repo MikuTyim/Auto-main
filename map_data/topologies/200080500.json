@@ -1,0 +1,255 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "通天塔<17层>",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1008,
+      "x_min": 0.0,
+      "x_max": 530.9
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1009,
+      "x_min": 569.6,
+      "x_max": 675.3
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1009,
+      "x_min": 703.6,
+      "x_max": 842.8
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1010,
+      "x_min": 773.2,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1014,
+      "x_min": 108.2,
+      "x_max": 427.8
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1014,
+      "x_min": 672.7,
+      "x_max": 778.4
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1014,
+      "x_min": 855.7,
+      "x_max": 994.9
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1018,
+      "x_min": 943.3,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1019,
+      "x_min": 105.7,
+      "x_max": 425.3
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1019,
+      "x_min": 597.9,
+      "x_max": 703.6
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1022,
+      "x_min": 915.0,
+      "x_max": 1069.6
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1023,
+      "x_min": 585.1,
+      "x_max": 690.7
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1023,
+      "x_min": 739.7,
+      "x_max": 878.9
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1024,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1028,
+      "x_min": 938.2,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1029,
+      "x_min": 595.4,
+      "x_max": 701.0
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1030,
+      "x_min": 262.9,
+      "x_max": 417.5
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1030,
+      "x_min": 420.1,
+      "x_max": 559.3
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1031,
+      "x_min": 100.5,
+      "x_max": 420.1
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1032,
+      "x_min": 662.4,
+      "x_max": 768.1
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1033,
+      "x_min": 801.6,
+      "x_max": 940.7
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1034,
+      "x_min": 670.1,
+      "x_max": 775.8
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1034,
+      "x_min": 992.3,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1037,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 4,
+      "to": 7,
+      "type": "ladder",
+      "x": 909.8,
+      "exec": true
+    },
+    {
+      "from": 5,
+      "to": 9,
+      "type": "climb_down",
+      "x": 183.0,
+      "exec": false
+    },
+    {
+      "from": 7,
+      "to": 4,
+      "type": "ladder",
+      "x": 909.8,
+      "exec": true
+    },
+    {
+      "from": 8,
+      "to": 11,
+      "type": "climb_down",
+      "x": 976.8,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 5,
+      "type": "rope",
+      "x": 183.0,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 8,
+      "type": "rope",
+      "x": 976.8,
+      "exec": false
+    },
+    {
+      "from": 14,
+      "to": 15,
+      "type": "ladder",
+      "x": 982.0,
+      "exec": true
+    },
+    {
+      "from": 15,
+      "to": 14,
+      "type": "ladder",
+      "x": 982.0,
+      "exec": true
+    },
+    {
+      "from": 23,
+      "to": 24,
+      "type": "climb_down",
+      "x": 1270.6,
+      "exec": false
+    },
+    {
+      "from": 24,
+      "to": 23,
+      "type": "rope",
+      "x": 1270.6,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 200080500,
+    "map_name": "通天塔<17层>",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 2.577358,
+      "x_offset": 798.981,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.8934215827338128,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 187,
+      "horizontal_segments": 35,
+      "world_platforms": 24,
+      "platforms": 24,
+      "edges": 10,
+      "ladder_edges": 4,
+      "rope_edges": 6,
+      "ladder_ropes_total": 9,
+      "skipped_ladders": {
+        "endpoint_too_far": 4
+      }
+    }
+  }
+}

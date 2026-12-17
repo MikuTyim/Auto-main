@@ -1,0 +1,249 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "蜗牛打猎场Ⅰ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1007,
+      "x_min": 118.9,
+      "x_max": 260.6
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1007,
+      "x_min": 346.6,
+      "x_max": 1019.4
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1007,
+      "x_min": 1105.4,
+      "x_max": 1247.1
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1012,
+      "x_min": 0.0,
+      "x_max": 227.7
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1013,
+      "x_min": 303.6,
+      "x_max": 455.3
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1013,
+      "x_min": 986.6,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1015,
+      "x_min": 531.2,
+      "x_max": 564.1
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1015,
+      "x_min": 574.2,
+      "x_max": 715.9
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1015,
+      "x_min": 726.0,
+      "x_max": 910.7
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1018,
+      "x_min": 422.4,
+      "x_max": 564.1
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1021,
+      "x_min": 953.7,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1022,
+      "x_min": 0.0,
+      "x_max": 336.4
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1022,
+      "x_min": 877.8,
+      "x_max": 953.7
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1023,
+      "x_min": 336.4,
+      "x_max": 412.3
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1023,
+      "x_min": 801.9,
+      "x_max": 877.8
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1025,
+      "x_min": 412.3,
+      "x_max": 801.9
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 4,
+      "type": "climb_down",
+      "x": 206.6,
+      "exec": false
+    },
+    {
+      "from": 2,
+      "to": 5,
+      "type": "ladder",
+      "x": 449.4,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 8,
+      "type": "climb_down",
+      "x": 660.2,
+      "exec": false
+    },
+    {
+      "from": 2,
+      "to": 9,
+      "type": "climb_down",
+      "x": 858.4,
+      "exec": false
+    },
+    {
+      "from": 3,
+      "to": 6,
+      "type": "climb_down",
+      "x": 1178.8,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 1,
+      "type": "rope",
+      "x": 206.6,
+      "exec": false
+    },
+    {
+      "from": 4,
+      "to": 12,
+      "type": "climb_down",
+      "x": 178.8,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 2,
+      "type": "ladder",
+      "x": 449.4,
+      "exec": true
+    },
+    {
+      "from": 6,
+      "to": 3,
+      "type": "rope",
+      "x": 1178.8,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 11,
+      "type": "ladder",
+      "x": 1099.5,
+      "exec": true
+    },
+    {
+      "from": 8,
+      "to": 2,
+      "type": "rope",
+      "x": 660.2,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 2,
+      "type": "rope",
+      "x": 858.4,
+      "exec": false
+    },
+    {
+      "from": 10,
+      "to": 16,
+      "type": "climb_down",
+      "x": 516.0,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 6,
+      "type": "ladder",
+      "x": 1099.5,
+      "exec": true
+    },
+    {
+      "from": 12,
+      "to": 4,
+      "type": "rope",
+      "x": 178.8,
+      "exec": false
+    },
+    {
+      "from": 16,
+      "to": 10,
+      "type": "rope",
+      "x": 516.0,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 40000,
+    "map_name": "蜗牛打猎场Ⅰ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.84321,
+      "x_offset": 75.889,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 95,
+      "horizontal_segments": 70,
+      "world_platforms": 16,
+      "platforms": 16,
+      "edges": 16,
+      "ladder_edges": 4,
+      "rope_edges": 12,
+      "ladder_ropes_total": 10,
+      "skipped_ladders": {
+        "endpoint_too_far": 2
+      }
+    }
+  }
+}

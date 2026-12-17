@@ -1,0 +1,133 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "幽深峡谷Ⅲ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 424.8,
+      "x_max": 466.9
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1006,
+      "x_min": 629.1,
+      "x_max": 668.8
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1007,
+      "x_min": 491.0,
+      "x_max": 516.4
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1010,
+      "x_min": 789.5,
+      "x_max": 829.1
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1011,
+      "x_min": 651.4,
+      "x_max": 676.8
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1014,
+      "x_min": 334.4,
+      "x_max": 474.3
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1019,
+      "x_min": 377.1,
+      "x_max": 429.7
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1019,
+      "x_min": 990.1,
+      "x_max": 1029.8
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1021,
+      "x_min": 852.0,
+      "x_max": 877.4
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1026,
+      "x_min": 445.8,
+      "x_max": 585.8
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1031,
+      "x_min": 0.0,
+      "x_max": 905.9
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1032,
+      "x_min": 961.6,
+      "x_max": 1017.4
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1033,
+      "x_min": 1073.1,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 10,
+      "to": 11,
+      "type": "climb_down",
+      "x": 471.8,
+      "exec": false
+    },
+    {
+      "from": 11,
+      "to": 10,
+      "type": "rope",
+      "x": 471.8,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 106000200,
+    "map_name": "幽深峡谷Ⅲ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.61922,
+      "x_offset": 404.351,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.9064642335766422,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 136,
+      "horizontal_segments": 43,
+      "world_platforms": 13,
+      "platforms": 13,
+      "edges": 2,
+      "ladder_edges": 0,
+      "rope_edges": 2,
+      "ladder_ropes_total": 6,
+      "skipped_ladders": {
+        "endpoint_too_far": 5
+      }
+    }
+  }
+}

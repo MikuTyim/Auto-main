@@ -1,0 +1,199 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "组队训练场<最后阶段>",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1005,
+      "x_min": 148.7,
+      "x_max": 579.8
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1005,
+      "x_min": 695.1,
+      "x_max": 1217.3
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1009,
+      "x_min": 740.7,
+      "x_max": 898.5
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1009,
+      "x_min": 922.8,
+      "x_max": 1080.7
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1012,
+      "x_min": 239.8,
+      "x_max": 1126.2
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1018,
+      "x_min": 239.8,
+      "x_max": 397.7
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1018,
+      "x_min": 421.9,
+      "x_max": 579.8
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1022,
+      "x_min": 239.8,
+      "x_max": 1126.2
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1030,
+      "x_min": 513.0,
+      "x_max": 670.9
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1030,
+      "x_min": 695.1,
+      "x_max": 761.9
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1031,
+      "x_min": 421.9,
+      "x_max": 488.7
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1031,
+      "x_min": 786.2,
+      "x_max": 853.0
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1032,
+      "x_min": 239.8,
+      "x_max": 397.7
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1032,
+      "x_min": 877.3,
+      "x_max": 1126.2
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1036,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 2,
+      "to": 3,
+      "type": "ladder",
+      "x": 790.3,
+      "exec": true
+    },
+    {
+      "from": 3,
+      "to": 2,
+      "type": "ladder",
+      "x": 790.3,
+      "exec": true
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "type": "ladder",
+      "x": 1027.0,
+      "exec": true
+    },
+    {
+      "from": 5,
+      "to": 4,
+      "type": "ladder",
+      "x": 1027.0,
+      "exec": true
+    },
+    {
+      "from": 7,
+      "to": 8,
+      "type": "ladder",
+      "x": 518.1,
+      "exec": true
+    },
+    {
+      "from": 8,
+      "to": 7,
+      "type": "ladder",
+      "x": 518.1,
+      "exec": true
+    },
+    {
+      "from": 13,
+      "to": 15,
+      "type": "ladder",
+      "x": 353.1,
+      "exec": true
+    },
+    {
+      "from": 14,
+      "to": 15,
+      "type": "ladder",
+      "x": 946.1,
+      "exec": true
+    },
+    {
+      "from": 15,
+      "to": 13,
+      "type": "ladder",
+      "x": 353.1,
+      "exec": true
+    },
+    {
+      "from": 15,
+      "to": 14,
+      "type": "ladder",
+      "x": 946.1,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 103000804,
+    "map_name": "组队训练场<最后阶段>",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.011852,
+      "x_offset": 546.4,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.6434487046632124,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 119,
+      "horizontal_segments": 83,
+      "world_platforms": 19,
+      "platforms": 15,
+      "edges": 10,
+      "ladder_edges": 10,
+      "rope_edges": 0,
+      "ladder_ropes_total": 5,
+      "skipped_ladders": {}
+    }
+  }
+}

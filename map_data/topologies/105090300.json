@@ -1,0 +1,233 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "龙穴",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1002,
+      "x_min": 0.0,
+      "x_max": 26.2
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1002,
+      "x_min": 1339.8,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1008,
+      "x_min": 1167.1,
+      "x_max": 1178.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1009,
+      "x_min": 1312.5,
+      "x_max": 1313.7
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1010,
+      "x_min": 720.1,
+      "x_max": 731.7
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1011,
+      "x_min": 624.6,
+      "x_max": 626.4
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1011,
+      "x_min": 807.1,
+      "x_max": 847.2
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1013,
+      "x_min": 184.3,
+      "x_max": 195.8
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1013,
+      "x_min": 201.9,
+      "x_max": 212.9
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1014,
+      "x_min": 789.4,
+      "x_max": 805.9
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1015,
+      "x_min": 807.1,
+      "x_max": 821.1
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1018,
+      "x_min": 1173.2,
+      "x_max": 1184.8
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1019,
+      "x_min": 234.2,
+      "x_max": 240.2
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1019,
+      "x_min": 1312.5,
+      "x_max": 1313.7
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1020,
+      "x_min": 310.2,
+      "x_max": 331.5
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1020,
+      "x_min": 821.1,
+      "x_max": 847.2
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1022,
+      "x_min": 654.4,
+      "x_max": 675.7
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1022,
+      "x_min": 745.6,
+      "x_max": 751.7
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1023,
+      "x_min": 187.3,
+      "x_max": 198.9
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1024,
+      "x_min": 205.0,
+      "x_max": 215.9
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1025,
+      "x_min": 797.9,
+      "x_max": 821.1
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1026,
+      "x_min": 696.4,
+      "x_max": 709.8
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1028,
+      "x_min": 227.5,
+      "x_max": 239.0
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1030,
+      "x_min": 183.7,
+      "x_max": 195.2
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1030,
+      "x_min": 201.3,
+      "x_max": 212.3
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1031,
+      "x_min": 735.3,
+      "x_max": 735.9
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1031,
+      "x_min": 742.0,
+      "x_max": 758.4
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1031,
+      "x_min": 807.1,
+      "x_max": 821.1
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1032,
+      "x_min": 759.6,
+      "x_max": 805.2
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1034,
+      "x_min": 732.9,
+      "x_max": 744.4
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1036,
+      "x_min": 136.8,
+      "x_max": 163.0
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1036,
+      "x_min": 600.9,
+      "x_max": 627.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 105090300,
+    "map_name": "龙穴",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.608192,
+      "x_offset": 245.102,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.5470731277533039,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 980,
+      "horizontal_segments": 34,
+      "world_platforms": 32,
+      "platforms": 32,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 15,
+      "skipped_ladders": {
+        "endpoint_too_far": 8,
+        "no_platform_at_x": 7
+      }
+    }
+  }
+}

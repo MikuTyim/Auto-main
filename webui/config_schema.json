@@ -1261,7 +1261,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:48"
+        "detector.py:54"
       ],
       "refCount": 1,
       "line": 16
@@ -1296,7 +1296,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:49"
+        "detector.py:55"
       ],
       "refCount": 1,
       "line": 17
@@ -1331,7 +1331,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:50"
+        "detector.py:56"
       ],
       "refCount": 1,
       "line": 18
@@ -1366,7 +1366,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:48"
+        "detector.py:54"
       ],
       "refCount": 1,
       "line": 19
@@ -1401,7 +1401,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:48"
+        "detector.py:54"
       ],
       "refCount": 1,
       "line": 20
@@ -1436,7 +1436,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:48"
+        "detector.py:54"
       ],
       "refCount": 1,
       "line": 21
@@ -1474,7 +1474,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:50"
+        "detector.py:56"
       ],
       "refCount": 1,
       "line": 22
@@ -1513,7 +1513,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:48"
+        "detector.py:54"
       ],
       "refCount": 1,
       "line": 23
@@ -1548,7 +1548,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "detector.py:286"
+        "detector.py:292"
       ],
       "refCount": 1,
       "line": 34
@@ -1622,7 +1622,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "detector.py:258"
+        "detector.py:264"
       ],
       "refCount": 1,
       "line": 39
@@ -1657,7 +1657,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "detector.py:272"
+        "detector.py:278"
       ],
       "refCount": 1,
       "line": 41
@@ -1698,7 +1698,7 @@
         "note": "同时存在两种读取方式：部分调用点用 cfg.X 实时读取，部分模块在导入时绑定；要完全生效仍需重启进程。"
       },
       "refs": [
-        "detector.py:274",
+        "detector.py:280",
         "utils.py:16"
       ],
       "refCount": 2,
@@ -1734,7 +1734,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "detector.py:276"
+        "detector.py:282"
       ],
       "refCount": 1,
       "line": 43
@@ -1774,7 +1774,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "detector.py:250"
+        "detector.py:256"
       ],
       "refCount": 1,
       "line": 49
@@ -1812,7 +1812,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "detector.py:252"
+        "detector.py:258"
       ],
       "refCount": 1,
       "line": 52
@@ -1850,7 +1850,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "detector.py:254"
+        "detector.py:260"
       ],
       "refCount": 1,
       "line": 54
@@ -1888,7 +1888,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "detector.py:256"
+        "detector.py:262"
       ],
       "refCount": 1,
       "line": 58
@@ -11464,7 +11464,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:49",
+        "detector.py:55",
         "main.py:83"
       ],
       "refCount": 2,
@@ -11503,7 +11503,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:50",
+        "detector.py:56",
         "main.py:83"
       ],
       "refCount": 2,
@@ -11539,7 +11539,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:49"
+        "detector.py:55"
       ],
       "refCount": 1,
       "line": 476
@@ -11574,7 +11574,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:50"
+        "detector.py:56"
       ],
       "refCount": 1,
       "line": 477

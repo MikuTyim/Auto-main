@@ -1,0 +1,101 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "组队训练场<2阶段>",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1028,
+      "x_min": 880.8,
+      "x_max": 915.4
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1031,
+      "x_min": 712.0,
+      "x_max": 802.5
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1032,
+      "x_min": 1150.4,
+      "x_max": 1163.6
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1032,
+      "x_min": 1170.7,
+      "x_max": 1225.6
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1032,
+      "x_min": 1238.9,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1033,
+      "x_min": 1121.9,
+      "x_max": 1169.7
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1036,
+      "x_min": 0.0,
+      "x_max": 29.5
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1036,
+      "x_min": 47.8,
+      "x_max": 65.1
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1036,
+      "x_min": 576.7,
+      "x_max": 608.2
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1036,
+      "x_min": 1240.9,
+      "x_max": 1302.9
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 103000801,
+    "map_name": "组队训练场<2阶段>",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.017126,
+      "x_offset": 1486.021,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.9626790697674417,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 94,
+      "horizontal_segments": 10,
+      "world_platforms": 10,
+      "platforms": 10,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 7,
+      "skipped_ladders": {
+        "endpoint_too_far": 4,
+        "no_platform_at_x": 3
+      }
+    }
+  }
+}

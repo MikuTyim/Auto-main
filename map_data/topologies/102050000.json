@@ -1,0 +1,665 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "废都北入口",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1002,
+      "x_min": 1022.3,
+      "x_max": 1060.7
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1003,
+      "x_min": 582.9,
+      "x_max": 598.2
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1003,
+      "x_min": 600.6,
+      "x_max": 1014.9
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1003,
+      "x_min": 1071.6,
+      "x_max": 1106.6
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1004,
+      "x_min": 914.8,
+      "x_max": 1075.0
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1006,
+      "x_min": 316.6,
+      "x_max": 331.9
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1006,
+      "x_min": 335.3,
+      "x_max": 747.1
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1006,
+      "x_min": 754.5,
+      "x_max": 793.0
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1006,
+      "x_min": 803.8,
+      "x_max": 838.8
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1006,
+      "x_min": 879.3,
+      "x_max": 945.8
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1006,
+      "x_min": 996.1,
+      "x_max": 1150.0
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1007,
+      "x_min": 705.7,
+      "x_max": 800.4
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1007,
+      "x_min": 856.6,
+      "x_max": 923.2
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1008,
+      "x_min": 647.0,
+      "x_max": 807.3
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1009,
+      "x_min": 611.5,
+      "x_max": 678.1
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1009,
+      "x_min": 728.4,
+      "x_max": 882.7
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1009,
+      "x_min": 1009.5,
+      "x_max": 1144.6
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1010,
+      "x_min": 984.3,
+      "x_max": 1041.5
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1011,
+      "x_min": 588.8,
+      "x_max": 655.4
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1011,
+      "x_min": 886.2,
+      "x_max": 1024.7
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1012,
+      "x_min": 741.7,
+      "x_max": 876.8
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1013,
+      "x_min": 716.5,
+      "x_max": 773.7
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1014,
+      "x_min": 618.4,
+      "x_max": 757.0
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1016,
+      "x_min": 856.1,
+      "x_max": 894.6
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1017,
+      "x_min": 418.7,
+      "x_max": 434.0
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1017,
+      "x_min": 437.4,
+      "x_max": 848.7
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1017,
+      "x_min": 905.4,
+      "x_max": 940.4
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1017,
+      "x_min": 996.6,
+      "x_max": 1084.4
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1018,
+      "x_min": 807.3,
+      "x_max": 902.0
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1018,
+      "x_min": 1046.9,
+      "x_max": 1057.3
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1019,
+      "x_min": 219.4,
+      "x_max": 307.2
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1019,
+      "x_min": 567.6,
+      "x_max": 581.9
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1019,
+      "x_min": 748.6,
+      "x_max": 908.9
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1019,
+      "x_min": 1046.9,
+      "x_max": 1057.3
+    },
+    {
+      "platform_id": 35,
+      "y_band": 1020,
+      "x_min": 269.7,
+      "x_max": 280.1
+    },
+    {
+      "platform_id": 36,
+      "y_band": 1020,
+      "x_min": 529.6,
+      "x_max": 617.4
+    },
+    {
+      "platform_id": 37,
+      "y_band": 1020,
+      "x_min": 713.1,
+      "x_max": 779.7
+    },
+    {
+      "platform_id": 38,
+      "y_band": 1020,
+      "x_min": 830.0,
+      "x_max": 984.8
+    },
+    {
+      "platform_id": 39,
+      "y_band": 1020,
+      "x_min": 1046.9,
+      "x_max": 1057.3
+    },
+    {
+      "platform_id": 40,
+      "y_band": 1021,
+      "x_min": 269.7,
+      "x_max": 280.1
+    },
+    {
+      "platform_id": 41,
+      "y_band": 1021,
+      "x_min": 580.4,
+      "x_max": 590.8
+    },
+    {
+      "platform_id": 42,
+      "y_band": 1021,
+      "x_min": 690.4,
+      "x_max": 757.0
+    },
+    {
+      "platform_id": 43,
+      "y_band": 1021,
+      "x_min": 1121.4,
+      "x_max": 1135.7
+    },
+    {
+      "platform_id": 44,
+      "y_band": 1022,
+      "x_min": 269.7,
+      "x_max": 280.1
+    },
+    {
+      "platform_id": 45,
+      "y_band": 1022,
+      "x_min": 302.8,
+      "x_max": 317.1
+    },
+    {
+      "platform_id": 46,
+      "y_band": 1022,
+      "x_min": 580.4,
+      "x_max": 590.8
+    },
+    {
+      "platform_id": 47,
+      "y_band": 1022,
+      "x_min": 625.3,
+      "x_max": 639.6
+    },
+    {
+      "platform_id": 48,
+      "y_band": 1022,
+      "x_min": 1046.9,
+      "x_max": 1057.3
+    },
+    {
+      "platform_id": 49,
+      "y_band": 1022,
+      "x_min": 1083.4,
+      "x_max": 1171.2
+    },
+    {
+      "platform_id": 50,
+      "y_band": 1023,
+      "x_min": 264.8,
+      "x_max": 352.6
+    },
+    {
+      "platform_id": 51,
+      "y_band": 1023,
+      "x_min": 580.4,
+      "x_max": 675.1
+    },
+    {
+      "platform_id": 52,
+      "y_band": 1023,
+      "x_min": 843.3,
+      "x_max": 978.4
+    },
+    {
+      "platform_id": 53,
+      "y_band": 1023,
+      "x_min": 1046.9,
+      "x_max": 1057.3
+    },
+    {
+      "platform_id": 54,
+      "y_band": 1024,
+      "x_min": 315.1,
+      "x_max": 325.5
+    },
+    {
+      "platform_id": 55,
+      "y_band": 1024,
+      "x_min": 580.4,
+      "x_max": 590.8
+    },
+    {
+      "platform_id": 56,
+      "y_band": 1024,
+      "x_min": 818.1,
+      "x_max": 875.3
+    },
+    {
+      "platform_id": 57,
+      "y_band": 1024,
+      "x_min": 1046.9,
+      "x_max": 1057.3
+    },
+    {
+      "platform_id": 58,
+      "y_band": 1025,
+      "x_min": 315.1,
+      "x_max": 325.5
+    },
+    {
+      "platform_id": 59,
+      "y_band": 1025,
+      "x_min": 580.4,
+      "x_max": 590.8
+    },
+    {
+      "platform_id": 60,
+      "y_band": 1025,
+      "x_min": 720.0,
+      "x_max": 858.6
+    },
+    {
+      "platform_id": 61,
+      "y_band": 1025,
+      "x_min": 1046.9,
+      "x_max": 1057.3
+    },
+    {
+      "platform_id": 62,
+      "y_band": 1026,
+      "x_min": 315.1,
+      "x_max": 325.5
+    },
+    {
+      "platform_id": 63,
+      "y_band": 1026,
+      "x_min": 976.4,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 64,
+      "y_band": 1027,
+      "x_min": 315.1,
+      "x_max": 325.5
+    },
+    {
+      "platform_id": 65,
+      "y_band": 1027,
+      "x_min": 580.4,
+      "x_max": 590.8
+    },
+    {
+      "platform_id": 66,
+      "y_band": 1028,
+      "x_min": 315.1,
+      "x_max": 325.5
+    },
+    {
+      "platform_id": 67,
+      "y_band": 1028,
+      "x_min": 580.4,
+      "x_max": 590.8
+    },
+    {
+      "platform_id": 68,
+      "y_band": 1028,
+      "x_min": 932.0,
+      "x_max": 976.4
+    },
+    {
+      "platform_id": 69,
+      "y_band": 1029,
+      "x_min": 0.0,
+      "x_max": 300.8
+    },
+    {
+      "platform_id": 70,
+      "y_band": 1029,
+      "x_min": 315.1,
+      "x_max": 325.5
+    },
+    {
+      "platform_id": 71,
+      "y_band": 1029,
+      "x_min": 488.2,
+      "x_max": 700.3
+    },
+    {
+      "platform_id": 72,
+      "y_band": 1030,
+      "x_min": 300.8,
+      "x_max": 345.2
+    },
+    {
+      "platform_id": 73,
+      "y_band": 1030,
+      "x_min": 399.4,
+      "x_max": 488.2
+    },
+    {
+      "platform_id": 74,
+      "y_band": 1031,
+      "x_min": 1038.1,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 75,
+      "y_band": 1032,
+      "x_min": 283.6,
+      "x_max": 993.7
+    },
+    {
+      "platform_id": 76,
+      "y_band": 1033,
+      "x_min": 0.0,
+      "x_max": 239.2
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 5,
+      "type": "ladder",
+      "x": 1046.9,
+      "exec": true
+    },
+    {
+      "from": 5,
+      "to": 1,
+      "type": "ladder",
+      "x": 1046.9,
+      "exec": true
+    },
+    {
+      "from": 5,
+      "to": 11,
+      "type": "ladder",
+      "x": 1005.0,
+      "exec": true
+    },
+    {
+      "from": 8,
+      "to": 12,
+      "type": "ladder",
+      "x": 777.2,
+      "exec": true
+    },
+    {
+      "from": 11,
+      "to": 5,
+      "type": "ladder",
+      "x": 1005.0,
+      "exec": true
+    },
+    {
+      "from": 12,
+      "to": 8,
+      "type": "ladder",
+      "x": 777.2,
+      "exec": true
+    },
+    {
+      "from": 14,
+      "to": 16,
+      "type": "ladder",
+      "x": 747.6,
+      "exec": true
+    },
+    {
+      "from": 16,
+      "to": 14,
+      "type": "ladder",
+      "x": 747.6,
+      "exec": true
+    },
+    {
+      "from": 20,
+      "to": 27,
+      "type": "ladder",
+      "x": 917.2,
+      "exec": true
+    },
+    {
+      "from": 23,
+      "to": 26,
+      "type": "ladder",
+      "x": 720.5,
+      "exec": true
+    },
+    {
+      "from": 24,
+      "to": 29,
+      "type": "ladder",
+      "x": 876.8,
+      "exec": true
+    },
+    {
+      "from": 26,
+      "to": 23,
+      "type": "ladder",
+      "x": 720.5,
+      "exec": true
+    },
+    {
+      "from": 27,
+      "to": 20,
+      "type": "ladder",
+      "x": 917.2,
+      "exec": true
+    },
+    {
+      "from": 29,
+      "to": 24,
+      "type": "ladder",
+      "x": 876.8,
+      "exec": true
+    },
+    {
+      "from": 33,
+      "to": 38,
+      "type": "ladder",
+      "x": 848.7,
+      "exec": true
+    },
+    {
+      "from": 38,
+      "to": 33,
+      "type": "ladder",
+      "x": 848.7,
+      "exec": true
+    },
+    {
+      "from": 63,
+      "to": 74,
+      "type": "climb_down",
+      "x": 1072.6,
+      "exec": false
+    },
+    {
+      "from": 63,
+      "to": 74,
+      "type": "climb_down",
+      "x": 1319.6,
+      "exec": false
+    },
+    {
+      "from": 69,
+      "to": 76,
+      "type": "climb_down",
+      "x": 158.8,
+      "exec": false
+    },
+    {
+      "from": 71,
+      "to": 75,
+      "type": "climb_down",
+      "x": 670.7,
+      "exec": false
+    },
+    {
+      "from": 74,
+      "to": 63,
+      "type": "rope",
+      "x": 1072.6,
+      "exec": false
+    },
+    {
+      "from": 74,
+      "to": 63,
+      "type": "rope",
+      "x": 1319.6,
+      "exec": false
+    },
+    {
+      "from": 75,
+      "to": 71,
+      "type": "rope",
+      "x": 670.7,
+      "exec": false
+    },
+    {
+      "from": 76,
+      "to": 69,
+      "type": "rope",
+      "x": 158.8,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 102050000,
+    "map_name": "废都北入口",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.493141,
+      "x_offset": 172.599,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.8998956521739129,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 258,
+      "horizontal_segments": 162,
+      "world_platforms": 92,
+      "platforms": 76,
+      "edges": 24,
+      "ladder_edges": 16,
+      "rope_edges": 8,
+      "ladder_ropes_total": 15,
+      "skipped_ladders": {
+        "endpoint_too_far": 3
+      }
+    }
+  }
+}

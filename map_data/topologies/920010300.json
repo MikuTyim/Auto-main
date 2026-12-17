@@ -1,0 +1,197 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "雅典娜禁地<仓库>",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1001,
+      "x_min": 0.0,
+      "x_max": 187.1
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1001,
+      "x_min": 1178.9,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1003,
+      "x_min": 596.9,
+      "x_max": 776.6
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1004,
+      "x_min": 187.1,
+      "x_max": 589.4
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1007,
+      "x_min": 802.8,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1009,
+      "x_min": 187.1,
+      "x_max": 368.6
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1009,
+      "x_min": 840.2,
+      "x_max": 952.5
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1011,
+      "x_min": 802.8,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1013,
+      "x_min": 187.1,
+      "x_max": 567.0
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1015,
+      "x_min": 404.2,
+      "x_max": 516.5
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1015,
+      "x_min": 1003.0,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1017,
+      "x_min": 187.1,
+      "x_max": 574.5
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1019,
+      "x_min": 795.3,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1020,
+      "x_min": 187.1,
+      "x_max": 366.8
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1020,
+      "x_min": 862.6,
+      "x_max": 974.9
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1023,
+      "x_min": 787.8,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1025,
+      "x_min": 187.1,
+      "x_max": 582.0
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1027,
+      "x_min": 393.0,
+      "x_max": 505.2
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1027,
+      "x_min": 1004.9,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1029,
+      "x_min": 187.1,
+      "x_max": 587.6
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1031,
+      "x_min": 791.5,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1033,
+      "x_min": 187.1,
+      "x_max": 570.7
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1035,
+      "x_min": 187.1,
+      "x_max": 1178.9
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1039,
+      "x_min": 187.1,
+      "x_max": 1178.9
+    }
+  ],
+  "edges": [
+    {
+      "from": 3,
+      "to": 23,
+      "type": "ladder",
+      "x": 684.9,
+      "exec": true
+    },
+    {
+      "from": 23,
+      "to": 3,
+      "type": "ladder",
+      "x": 684.9,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 920010300,
+    "map_name": "雅典娜禁地<仓库>",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.871233,
+      "x_offset": 767.205,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.48133953488372083,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 316,
+      "horizontal_segments": 43,
+      "world_platforms": 24,
+      "platforms": 24,
+      "edges": 2,
+      "ladder_edges": 2,
+      "rope_edges": 0,
+      "ladder_ropes_total": 1,
+      "skipped_ladders": {}
+    }
+  }
+}

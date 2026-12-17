@@ -1,0 +1,263 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "冰冷的摇篮",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 0.0,
+      "x_max": 27.2
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1006,
+      "x_min": 153.0,
+      "x_max": 159.4
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1006,
+      "x_min": 471.8,
+      "x_max": 473.7
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1006,
+      "x_min": 597.0,
+      "x_max": 605.2
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1006,
+      "x_min": 686.8,
+      "x_max": 690.0
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1006,
+      "x_min": 855.0,
+      "x_max": 856.9
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1006,
+      "x_min": 937.9,
+      "x_max": 944.8
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1006,
+      "x_min": 1326.8,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1011,
+      "x_min": 393.4,
+      "x_max": 395.9
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1011,
+      "x_min": 404.7,
+      "x_max": 407.3
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1011,
+      "x_min": 542.0,
+      "x_max": 574.9
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1011,
+      "x_min": 853.8,
+      "x_max": 880.9
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1011,
+      "x_min": 1047.3,
+      "x_max": 1047.9
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1011,
+      "x_min": 1128.2,
+      "x_max": 1133.3
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1015,
+      "x_min": 56.9,
+      "x_max": 84.1
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1015,
+      "x_min": 89.2,
+      "x_max": 106.2
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1015,
+      "x_min": 272.6,
+      "x_max": 274.5
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1015,
+      "x_min": 299.8,
+      "x_max": 303.6
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1018,
+      "x_min": 1101.7,
+      "x_max": 1105.4
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1018,
+      "x_min": 1123.2,
+      "x_max": 1123.8
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1018,
+      "x_min": 1317.9,
+      "x_max": 1338.8
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1019,
+      "x_min": 241.6,
+      "x_max": 242.2
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1019,
+      "x_min": 299.1,
+      "x_max": 309.9
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1019,
+      "x_min": 484.4,
+      "x_max": 487.0
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1019,
+      "x_min": 1128.8,
+      "x_max": 1135.2
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1019,
+      "x_min": 1179.4,
+      "x_max": 1180.7
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1023,
+      "x_min": 447.1,
+      "x_max": 447.7
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1023,
+      "x_min": 1268.6,
+      "x_max": 1309.1
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1023,
+      "x_min": 1337.5,
+      "x_max": 1338.8
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1026,
+      "x_min": 890.4,
+      "x_max": 919.5
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1027,
+      "x_min": 170.8,
+      "x_max": 211.9
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1027,
+      "x_min": 487.0,
+      "x_max": 487.6
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1027,
+      "x_min": 497.1,
+      "x_max": 519.8
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1029,
+      "x_min": 993.5,
+      "x_max": 994.8
+    },
+    {
+      "platform_id": 35,
+      "y_band": 1029,
+      "x_min": 1225.0,
+      "x_max": 1252.2
+    },
+    {
+      "platform_id": 36,
+      "y_band": 1029,
+      "x_min": 1280.6,
+      "x_max": 1281.9
+    },
+    {
+      "platform_id": 37,
+      "y_band": 1034,
+      "x_min": 1223.7,
+      "x_max": 1225.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 105090311,
+    "map_name": "冰冷的摇篮",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.632407,
+      "x_offset": 711.458,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.8063999999999999,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 662,
+      "horizontal_segments": 54,
+      "world_platforms": 40,
+      "platforms": 37,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 20,
+      "skipped_ladders": {
+        "endpoint_too_far": 9,
+        "no_platform_at_x": 11
+      }
+    }
+  }
+}

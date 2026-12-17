@@ -1,0 +1,287 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "天空之城公园",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1008,
+      "x_min": 756.8,
+      "x_max": 775.8
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1021,
+      "x_min": 596.4,
+      "x_max": 615.9
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1021,
+      "x_min": 696.3,
+      "x_max": 733.0
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1021,
+      "x_min": 827.7,
+      "x_max": 846.7
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1022,
+      "x_min": 647.3,
+      "x_max": 684.0
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1022,
+      "x_min": 747.3,
+      "x_max": 783.9
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1022,
+      "x_min": 785.3,
+      "x_max": 822.0
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1022,
+      "x_min": 1060.9,
+      "x_max": 1097.6
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1023,
+      "x_min": 829.1,
+      "x_max": 865.8
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1023,
+      "x_min": 1005.2,
+      "x_max": 1074.7
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1024,
+      "x_min": 874.8,
+      "x_max": 1258.9
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1028,
+      "x_min": 45.2,
+      "x_max": 296.0
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1028,
+      "x_min": 866.7,
+      "x_max": 903.4
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1028,
+      "x_min": 907.7,
+      "x_max": 944.3
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1029,
+      "x_min": 553.1,
+      "x_max": 684.4
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1029,
+      "x_min": 823.9,
+      "x_max": 860.5
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1030,
+      "x_min": 373.6,
+      "x_max": 410.3
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1030,
+      "x_min": 551.6,
+      "x_max": 588.3
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1030,
+      "x_min": 681.6,
+      "x_max": 812.9
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1030,
+      "x_min": 867.7,
+      "x_max": 904.3
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1031,
+      "x_min": 338.4,
+      "x_max": 397.9
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1031,
+      "x_min": 525.9,
+      "x_max": 562.6
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1031,
+      "x_min": 910.5,
+      "x_max": 947.2
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1032,
+      "x_min": 278.4,
+      "x_max": 530.7
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1032,
+      "x_min": 963.8,
+      "x_max": 1258.9
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1033,
+      "x_min": 235.6,
+      "x_max": 278.4
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1033,
+      "x_min": 530.7,
+      "x_max": 573.5
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1033,
+      "x_min": 921.0,
+      "x_max": 963.8
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1034,
+      "x_min": 45.2,
+      "x_max": 235.6
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1034,
+      "x_min": 573.5,
+      "x_max": 659.2
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1034,
+      "x_min": 835.3,
+      "x_max": 921.0
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1035,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 11,
+      "to": 14,
+      "type": "ladder",
+      "x": 930.5,
+      "exec": true
+    },
+    {
+      "from": 14,
+      "to": 11,
+      "type": "ladder",
+      "x": 930.5,
+      "exec": true
+    },
+    {
+      "from": 19,
+      "to": 32,
+      "type": "ladder",
+      "x": 773.9,
+      "exec": true
+    },
+    {
+      "from": 24,
+      "to": 32,
+      "type": "ladder",
+      "x": 426.9,
+      "exec": true
+    },
+    {
+      "from": 25,
+      "to": 32,
+      "type": "ladder",
+      "x": 1174.7,
+      "exec": true
+    },
+    {
+      "from": 32,
+      "to": 19,
+      "type": "ladder",
+      "x": 773.9,
+      "exec": true
+    },
+    {
+      "from": 32,
+      "to": 24,
+      "type": "ladder",
+      "x": 426.9,
+      "exec": true
+    },
+    {
+      "from": 32,
+      "to": 25,
+      "type": "ladder",
+      "x": 1174.7,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 200000200,
+    "map_name": "天空之城公园",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.475958,
+      "x_offset": 1175.617,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.6861082872928176,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 205,
+      "horizontal_segments": 119,
+      "world_platforms": 41,
+      "platforms": 32,
+      "edges": 8,
+      "ladder_edges": 8,
+      "rope_edges": 0,
+      "ladder_ropes_total": 4,
+      "skipped_ladders": {}
+    }
+  }
+}

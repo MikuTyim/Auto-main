@@ -1,0 +1,172 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "大木林Ⅱ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1006,
+      "x_min": 1117.9,
+      "x_max": 1119.0
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1008,
+      "x_min": 698.2,
+      "x_max": 729.6
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1011,
+      "x_min": 699.2,
+      "x_max": 730.6
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1014,
+      "x_min": 644.8,
+      "x_max": 676.2
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1014,
+      "x_min": 755.7,
+      "x_max": 787.2
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1017,
+      "x_min": 703.4,
+      "x_max": 734.8
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1018,
+      "x_min": 1145.1,
+      "x_max": 1146.2
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1020,
+      "x_min": 643.7,
+      "x_max": 675.1
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1020,
+      "x_min": 758.9,
+      "x_max": 790.3
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1024,
+      "x_min": 703.4,
+      "x_max": 734.8
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1026,
+      "x_min": 647.9,
+      "x_max": 679.3
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1026,
+      "x_min": 756.8,
+      "x_max": 788.2
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1030,
+      "x_min": 702.4,
+      "x_max": 733.8
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1031,
+      "x_min": 1117.9,
+      "x_max": 1121.1
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1033,
+      "x_min": 639.6,
+      "x_max": 671.0
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1033,
+      "x_min": 742.1,
+      "x_max": 773.5
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1037,
+      "x_min": 0.0,
+      "x_max": 54.4
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1037,
+      "x_min": 71.2,
+      "x_max": 128.7
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1037,
+      "x_min": 1237.3,
+      "x_max": 1294.8
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1037,
+      "x_min": 1311.6,
+      "x_max": 1366.0
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1039,
+      "x_min": 644.8,
+      "x_max": 676.2
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1039,
+      "x_min": 748.4,
+      "x_max": 779.8
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 101010101,
+    "map_name": "大木林Ⅱ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 1.046743,
+      "x_offset": 1596.284,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.7572292682926828,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 306,
+      "horizontal_segments": 22,
+      "world_platforms": 22,
+      "platforms": 22,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 4,
+      "skipped_ladders": {
+        "endpoint_too_far": 4
+      }
+    }
+  }
+}

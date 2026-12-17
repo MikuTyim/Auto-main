@@ -1,0 +1,113 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "自由市场<22>",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1009,
+      "x_min": 305.4,
+      "x_max": 1213.3
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1014,
+      "x_min": 229.1,
+      "x_max": 1289.6
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1019,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 2,
+      "type": "ladder",
+      "x": 605.8,
+      "exec": true
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "type": "ladder",
+      "x": 907.0,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 1,
+      "type": "ladder",
+      "x": 605.8,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 1,
+      "type": "ladder",
+      "x": 907.0,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "type": "ladder",
+      "x": 457.3,
+      "exec": true
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "type": "ladder",
+      "x": 1055.5,
+      "exec": true
+    },
+    {
+      "from": 3,
+      "to": 2,
+      "type": "ladder",
+      "x": 457.3,
+      "exec": true
+    },
+    {
+      "from": 3,
+      "to": 2,
+      "type": "ladder",
+      "x": 1055.5,
+      "exec": true
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 910000022,
+    "map_name": "自由市场<22>",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.848447,
+      "x_offset": 186.658,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 63,
+      "horizontal_segments": 51,
+      "world_platforms": 3,
+      "platforms": 3,
+      "edges": 8,
+      "ladder_edges": 8,
+      "rope_edges": 0,
+      "ladder_ropes_total": 4,
+      "skipped_ladders": {}
+    }
+  }
+}

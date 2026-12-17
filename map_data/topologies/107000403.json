@@ -1,0 +1,293 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "猴子沼泽地3",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1010,
+      "x_min": 78.7,
+      "x_max": 92.2
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1010,
+      "x_min": 230.9,
+      "x_max": 244.4
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1010,
+      "x_min": 281.7,
+      "x_max": 290.1
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1014,
+      "x_min": 687.7,
+      "x_max": 701.2
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1014,
+      "x_min": 738.4,
+      "x_max": 746.9
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1015,
+      "x_min": 1271.3,
+      "x_max": 1279.7
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1016,
+      "x_min": 154.8,
+      "x_max": 168.3
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1016,
+      "x_min": 230.9,
+      "x_max": 244.4
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1016,
+      "x_min": 281.7,
+      "x_max": 290.1
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1019,
+      "x_min": 763.8,
+      "x_max": 777.3
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1019,
+      "x_min": 814.5,
+      "x_max": 823.0
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1020,
+      "x_min": 1068.3,
+      "x_max": 1081.8
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1020,
+      "x_min": 1220.5,
+      "x_max": 1234.1
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1020,
+      "x_min": 1271.3,
+      "x_max": 1279.7
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1021,
+      "x_min": 78.7,
+      "x_max": 92.2
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1021,
+      "x_min": 154.8,
+      "x_max": 168.3
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1021,
+      "x_min": 230.9,
+      "x_max": 244.4
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1021,
+      "x_min": 281.7,
+      "x_max": 290.1
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1023,
+      "x_min": 687.7,
+      "x_max": 701.2
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1023,
+      "x_min": 784.1,
+      "x_max": 786.6
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1024,
+      "x_min": 785.8,
+      "x_max": 790.0
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1024,
+      "x_min": 814.5,
+      "x_max": 823.0
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1026,
+      "x_min": 916.0,
+      "x_max": 929.6
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1026,
+      "x_min": 1316.9,
+      "x_max": 1318.6
+    },
+    {
+      "platform_id": 25,
+      "y_band": 1026,
+      "x_min": 1319.5,
+      "x_max": 1327.9
+    },
+    {
+      "platform_id": 26,
+      "y_band": 1026,
+      "x_min": 1328.8,
+      "x_max": 1330.5
+    },
+    {
+      "platform_id": 27,
+      "y_band": 1026,
+      "x_min": 1347.4,
+      "x_max": 1355.9
+    },
+    {
+      "platform_id": 28,
+      "y_band": 1027,
+      "x_min": 230.9,
+      "x_max": 244.4
+    },
+    {
+      "platform_id": 29,
+      "y_band": 1027,
+      "x_min": 281.7,
+      "x_max": 290.1
+    },
+    {
+      "platform_id": 30,
+      "y_band": 1029,
+      "x_min": 814.5,
+      "x_max": 823.0
+    },
+    {
+      "platform_id": 31,
+      "y_band": 1031,
+      "x_min": 1296.6,
+      "x_max": 1310.2
+    },
+    {
+      "platform_id": 32,
+      "y_band": 1031,
+      "x_min": 1347.4,
+      "x_max": 1355.9
+    },
+    {
+      "platform_id": 33,
+      "y_band": 1036,
+      "x_min": 0.0,
+      "x_max": 24.5
+    },
+    {
+      "platform_id": 34,
+      "y_band": 1036,
+      "x_min": 39.8,
+      "x_max": 54.1
+    },
+    {
+      "platform_id": 35,
+      "y_band": 1036,
+      "x_min": 966.8,
+      "x_max": 991.3
+    },
+    {
+      "platform_id": 36,
+      "y_band": 1036,
+      "x_min": 1006.5,
+      "x_max": 1020.9
+    },
+    {
+      "platform_id": 37,
+      "y_band": 1037,
+      "x_min": 377.2,
+      "x_max": 395.0
+    },
+    {
+      "platform_id": 38,
+      "y_band": 1037,
+      "x_min": 459.3,
+      "x_max": 472.8
+    },
+    {
+      "platform_id": 39,
+      "y_band": 1037,
+      "x_min": 535.4,
+      "x_max": 548.9
+    },
+    {
+      "platform_id": 40,
+      "y_band": 1037,
+      "x_min": 611.5,
+      "x_max": 625.1
+    },
+    {
+      "platform_id": 41,
+      "y_band": 1037,
+      "x_min": 814.5,
+      "x_max": 826.4
+    },
+    {
+      "platform_id": 42,
+      "y_band": 1037,
+      "x_min": 1344.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 107000403,
+    "map_name": "猴子沼泽地3",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.84582,
+      "x_offset": 1222.211,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 0.9626790697674417,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 631,
+      "horizontal_segments": 44,
+      "world_platforms": 42,
+      "platforms": 42,
+      "edges": 0,
+      "ladder_edges": 0,
+      "rope_edges": 0,
+      "ladder_ropes_total": 6,
+      "skipped_ladders": {
+        "endpoint_too_far": 1,
+        "no_platform_at_x": 5
+      }
+    }
+  }
+}

@@ -1,0 +1,295 @@
+{
+  "_comment": "由 tools/convert_map_library.py 从地图库离线转换；默认 sample=true 仅作候选，真机标定 x / y_band 后用 --calibrated 重新输出并去掉 sample 才可上线。",
+  "map_name": "射手训练场Ⅰ",
+  "platforms": [
+    {
+      "platform_id": 1,
+      "y_band": 1003,
+      "x_min": 824.0,
+      "x_max": 926.5
+    },
+    {
+      "platform_id": 2,
+      "y_band": 1012,
+      "x_min": 274.7,
+      "x_max": 377.2
+    },
+    {
+      "platform_id": 3,
+      "y_band": 1012,
+      "x_min": 914.3,
+      "x_max": 982.1
+    },
+    {
+      "platform_id": 4,
+      "y_band": 1013,
+      "x_min": 395.5,
+      "x_max": 410.8
+    },
+    {
+      "platform_id": 5,
+      "y_band": 1013,
+      "x_min": 882.0,
+      "x_max": 1003.4
+    },
+    {
+      "platform_id": 6,
+      "y_band": 1014,
+      "x_min": 329.6,
+      "x_max": 1036.4
+    },
+    {
+      "platform_id": 7,
+      "y_band": 1016,
+      "x_min": 219.7,
+      "x_max": 322.3
+    },
+    {
+      "platform_id": 8,
+      "y_band": 1017,
+      "x_min": 219.7,
+      "x_max": 322.3
+    },
+    {
+      "platform_id": 9,
+      "y_band": 1017,
+      "x_min": 975.4,
+      "x_max": 1043.1
+    },
+    {
+      "platform_id": 10,
+      "y_band": 1018,
+      "x_min": 346.7,
+      "x_max": 361.9
+    },
+    {
+      "platform_id": 11,
+      "y_band": 1018,
+      "x_min": 943.0,
+      "x_max": 1064.5
+    },
+    {
+      "platform_id": 12,
+      "y_band": 1019,
+      "x_min": 274.7,
+      "x_max": 1091.3
+    },
+    {
+      "platform_id": 13,
+      "y_band": 1021,
+      "x_min": 164.8,
+      "x_max": 267.3
+    },
+    {
+      "platform_id": 14,
+      "y_band": 1022,
+      "x_min": 164.8,
+      "x_max": 267.3
+    },
+    {
+      "platform_id": 15,
+      "y_band": 1022,
+      "x_min": 1025.4,
+      "x_max": 1093.2
+    },
+    {
+      "platform_id": 16,
+      "y_band": 1023,
+      "x_min": 300.3,
+      "x_max": 315.6
+    },
+    {
+      "platform_id": 17,
+      "y_band": 1023,
+      "x_min": 993.1,
+      "x_max": 1114.5
+    },
+    {
+      "platform_id": 18,
+      "y_band": 1024,
+      "x_min": 219.7,
+      "x_max": 1146.3
+    },
+    {
+      "platform_id": 19,
+      "y_band": 1027,
+      "x_min": 932.0,
+      "x_max": 941.2
+    },
+    {
+      "platform_id": 20,
+      "y_band": 1027,
+      "x_min": 944.8,
+      "x_max": 977.8
+    },
+    {
+      "platform_id": 21,
+      "y_band": 1028,
+      "x_min": 1061.4,
+      "x_max": 1129.2
+    },
+    {
+      "platform_id": 22,
+      "y_band": 1029,
+      "x_min": 255.1,
+      "x_max": 270.4
+    },
+    {
+      "platform_id": 23,
+      "y_band": 1029,
+      "x_min": 1029.1,
+      "x_max": 1150.5
+    },
+    {
+      "platform_id": 24,
+      "y_band": 1031,
+      "x_min": 0.0,
+      "x_max": 1366.0
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 5,
+      "type": "climb_down",
+      "x": 883.2,
+      "exec": false
+    },
+    {
+      "from": 5,
+      "to": 1,
+      "type": "rope",
+      "x": 883.2,
+      "exec": false
+    },
+    {
+      "from": 6,
+      "to": 9,
+      "type": "ladder",
+      "x": 1005.3,
+      "exec": true
+    },
+    {
+      "from": 6,
+      "to": 12,
+      "type": "climb_down",
+      "x": 730.6,
+      "exec": false
+    },
+    {
+      "from": 9,
+      "to": 6,
+      "type": "ladder",
+      "x": 1005.3,
+      "exec": true
+    },
+    {
+      "from": 12,
+      "to": 6,
+      "type": "rope",
+      "x": 730.6,
+      "exec": false
+    },
+    {
+      "from": 12,
+      "to": 15,
+      "type": "ladder",
+      "x": 1053.5,
+      "exec": true
+    },
+    {
+      "from": 12,
+      "to": 18,
+      "type": "climb_down",
+      "x": 503.6,
+      "exec": false
+    },
+    {
+      "from": 15,
+      "to": 12,
+      "type": "ladder",
+      "x": 1053.5,
+      "exec": true
+    },
+    {
+      "from": 18,
+      "to": 12,
+      "type": "rope",
+      "x": 503.6,
+      "exec": false
+    },
+    {
+      "from": 18,
+      "to": 21,
+      "type": "ladder",
+      "x": 1079.7,
+      "exec": true
+    },
+    {
+      "from": 18,
+      "to": 22,
+      "type": "ladder",
+      "x": 255.7,
+      "exec": true
+    },
+    {
+      "from": 18,
+      "to": 24,
+      "type": "climb_down",
+      "x": 710.5,
+      "exec": false
+    },
+    {
+      "from": 21,
+      "to": 18,
+      "type": "ladder",
+      "x": 1079.7,
+      "exec": true
+    },
+    {
+      "from": 22,
+      "to": 18,
+      "type": "ladder",
+      "x": 255.7,
+      "exec": true
+    },
+    {
+      "from": 24,
+      "to": 18,
+      "type": "rope",
+      "x": 710.5,
+      "exec": false
+    }
+  ],
+  "conversion": {
+    "tool": "tools/convert_map_library.py",
+    "source_schema": "cn-map-library-v2",
+    "map_id": 104040000,
+    "map_name": "射手训练场Ⅰ",
+    "calibrated": true,
+    "projection": {
+      "x_mode": "auto_fit",
+      "x_scale": 0.610366,
+      "x_offset": 298.469,
+      "screen_width": 1366.0,
+      "minimap_y_scale": 1.0,
+      "minimap_y_offset": 0.0,
+      "band_px": 3.0,
+      "layer_offset": 1000,
+      "ladder_x_tol": 8.0,
+      "ladder_y_tol": 80.0,
+      "merge_gap": 1.0
+    },
+    "stats": {
+      "footholds_total": 181,
+      "horizontal_segments": 113,
+      "world_platforms": 24,
+      "platforms": 24,
+      "edges": 16,
+      "ladder_edges": 8,
+      "rope_edges": 8,
+      "ladder_ropes_total": 8,
+      "skipped_ladders": {}
+    }
+  }
+}
