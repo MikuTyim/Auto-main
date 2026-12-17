@@ -46,10 +46,13 @@ VIEWPORT = {"width": 1600, "height": 1000}
 # 可编辑 252→259、hot 201→208（全部按调用时读取归类）。
 # 主循环定位滤波新增 8 个 POSE_FILTER_* 键（开关/Q/门限/外推/平滑/急停两参数/
 # 瞬移阈值），字段数 287→295、可编辑 259→267、restart 74→82。
+# 2026-12-17 方案 A 键位外置：controller 的 KEY_ATTACK/KEY_HEAL/KEY_JUMP/
+# KEY_LEFT/KEY_MP/KEY_RIGHT 改为运行时 cfg.KEY_* 读取（原为 import 绑定），
+# 6 个字段由 restart 转 hot：hot 208→214、restart 82→76，字段/可编辑不变。
 EXPECTED_FIELDS = 295
 EXPECTED_EDITABLE = 267
-EXPECTED_HOT = 208
-EXPECTED_RESTART = 82
+EXPECTED_HOT = 214
+EXPECTED_RESTART = 76
 
 
 def _safe_name(name: str, limit: int = 60) -> str:
