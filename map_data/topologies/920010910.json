@@ -77,13 +77,13 @@
     {
       "platform_id": 13,
       "y_band": 1023,
-      "x_min": 284.4,
-      "x_max": 516.5
+      "x_min": 187.1,
+      "x_max": 666.2
     },
     {
       "platform_id": 14,
       "y_band": 1023,
-      "x_min": 845.8,
+      "x_min": 696.1,
       "x_max": 1178.9
     },
     {
@@ -175,6 +175,41 @@
       "exec": false
     },
     {
+      "from": 7,
+      "to": 10,
+      "type": "jump",
+      "x": 459.7,
+      "exec": true
+    },
+    {
+      "from": 8,
+      "to": 10,
+      "type": "jump",
+      "x": 651.8,
+      "exec": true
+    },
+    {
+      "from": 8,
+      "to": 11,
+      "type": "jump",
+      "x": 708.6,
+      "exec": true
+    },
+    {
+      "from": 10,
+      "to": 7,
+      "type": "jump",
+      "x": 509.6,
+      "exec": true
+    },
+    {
+      "from": 12,
+      "to": 11,
+      "type": "jump",
+      "x": 712.3,
+      "exec": true
+    },
+    {
       "from": 13,
       "to": 15,
       "type": "climb_down",
@@ -194,6 +229,20 @@
       "type": "rope",
       "x": 368.6,
       "exec": false
+    },
+    {
+      "from": 15,
+      "to": 16,
+      "type": "jump",
+      "x": 439.1,
+      "exec": true
+    },
+    {
+      "from": 16,
+      "to": 15,
+      "type": "jump",
+      "x": 492.8,
+      "exec": true
     },
     {
       "from": 19,
@@ -262,19 +311,34 @@
       "layer_offset": 1000,
       "ladder_x_tol": 8.0,
       "ladder_y_tol": 80.0,
-      "merge_gap": 1.0
+      "merge_gap": 1.0,
+      "jump_vx": 125.0,
+      "jump_vy0": -555.0,
+      "jump_gravity": 2000.0,
+      "jump_max_air_sec": 0.5,
+      "jump_max_down": 320.0,
+      "jump_margin": 10.0
     },
     "stats": {
       "footholds_total": 211,
       "horizontal_segments": 34,
+      "sloped_segments": 9,
+      "vertical_ignored": 168,
       "world_platforms": 26,
       "platforms": 26,
-      "edges": 12,
+      "edges": 19,
       "ladder_edges": 0,
       "rope_edges": 12,
+      "jump_edges": 7,
       "ladder_ropes_total": 7,
       "skipped_ladders": {
         "endpoint_too_far": 1
+      },
+      "skipped_jumps": {
+        "blocked": 8,
+        "no_launch_window": 32,
+        "too_far_down": 21,
+        "too_high": 38
       }
     }
   }

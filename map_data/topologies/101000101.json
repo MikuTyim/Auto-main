@@ -5,7 +5,7 @@
     {
       "platform_id": 1,
       "y_band": 1003,
-      "x_min": 352.6,
+      "x_min": 262.5,
       "x_max": 425.7
     },
     {
@@ -600,7 +600,7 @@
       "platform_id": 100,
       "y_band": 1039,
       "x_min": 58.8,
-      "x_max": 249.4
+      "x_max": 421.8
     },
     {
       "platform_id": 101,
@@ -659,6 +659,48 @@
       "exec": false
     },
     {
+      "from": 74,
+      "to": 75,
+      "type": "jump",
+      "x": 1276.2,
+      "exec": true
+    },
+    {
+      "from": 74,
+      "to": 78,
+      "type": "jump",
+      "x": 1238.8,
+      "exec": true
+    },
+    {
+      "from": 75,
+      "to": 74,
+      "type": "jump",
+      "x": 1308.1,
+      "exec": true
+    },
+    {
+      "from": 78,
+      "to": 74,
+      "type": "jump",
+      "x": 1299.4,
+      "exec": true
+    },
+    {
+      "from": 85,
+      "to": 86,
+      "type": "jump",
+      "x": 59.2,
+      "exec": true
+    },
+    {
+      "from": 86,
+      "to": 85,
+      "type": "jump",
+      "x": 99.1,
+      "exec": true
+    },
+    {
       "from": 98,
       "to": 102,
       "type": "climb_down",
@@ -690,18 +732,33 @@
       "layer_offset": 1000,
       "ladder_x_tol": 8.0,
       "ladder_y_tol": 80.0,
-      "merge_gap": 1.0
+      "merge_gap": 1.0,
+      "jump_vx": 125.0,
+      "jump_vy0": -555.0,
+      "jump_gravity": 2000.0,
+      "jump_max_air_sec": 0.5,
+      "jump_max_down": 320.0,
+      "jump_margin": 10.0
     },
     "stats": {
       "footholds_total": 481,
       "horizontal_segments": 239,
-      "world_platforms": 125,
+      "sloped_segments": 10,
+      "vertical_ignored": 232,
+      "world_platforms": 102,
       "platforms": 102,
-      "edges": 8,
+      "edges": 14,
       "ladder_edges": 0,
       "rope_edges": 8,
+      "jump_edges": 6,
       "ladder_ropes_total": 4,
-      "skipped_ladders": {}
+      "skipped_ladders": {},
+      "skipped_jumps": {
+        "blocked": 6,
+        "no_launch_window": 247,
+        "too_far_down": 701,
+        "too_high": 830
+      }
     }
   }
 }
