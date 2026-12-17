@@ -7,8 +7,10 @@
 
 转换规则（全部只读原始地图库，不修改源文件）：
   · 平台：按 foothold 的 prev/next 把连续地形链聚成平台，水平段与斜段都保留
-    （斜坡不做水平平均，单平台内保存原始线段用于表面高度插值）；竖墙忽略。
-    同一 y_band 且 x 相邻/重叠的平台按 --merge-gap 合并；
+    （斜坡不做水平平均，单平台内保存 raw_lines 世界坐标线段供
+    PlatformNode.surface_y_at 与物理建边做表面高度插值）；竖墙忽略。
+    同一 y_band 且 x 相邻/重叠的平台按 --merge-gap 合并；输出额外保留
+    world_x_min/world_x_max/world_y/y_min/y_max/foothold_ids；
   · y_band：按小地图画布坐标投影到运行时层 key
     ``layer_offset + floor(canvas_y / band_px)``，
     其中 ``canvas_y = (world_y + centerY) * canvasHeight / height``；
@@ -19,9 +21,10 @@
   · 梯绳：ladderRopes.isLadder=True → ladder（双向，可执行）；
     isLadder=False → 上行 rope + 下行 climb_down（只表达拓扑，不可执行）；
     端点优先匹配斜段在梯绳 x 处的真实表面高度；
-  · 跳跃：按文档运动学（vx=125、vy0=-555、g=2000、最大滞空 0.5s、
-    最大上跳约 77px、自动起跳/落点安全边距与中间平台遮挡过滤）生成
-    jump 有向边（exec=True），只连接水平相邻且落点可达的平台对；
+  · 物理边（阶段 C）：统一用 src/nav_physics.py 的抛物线/下落运动学在
+    世界坐标下建边（斜坡表面走 raw_lines 插值）：
+    jump（exec=True，jump_up/jump_side/jump_drop，轨迹遮挡校验）与
+    drop（exec=True，DOWN_JUMP 语义，共同区间收缩安全边距 + 竖直射线遮挡）；
     边上的 ``exec`` 字段显式标出是否进入规划；
   · 校验：输出前调用 map_topology.parse_topology 严格校验，active=False
     或存在任何 errors 都判失败、不写文件；
@@ -55,6 +58,11 @@ from src import config as cfg  # noqa: E402
 from src.map_topology import (  # noqa: E402
     EXECUTABLE_ACTIONS, KNOWN_ACTIONS, parse_topology,
 )
+from src.nav_physics import (  # noqa: E402
+    PhysicsParams, air_time_to_y, landing_valid, platform_contains,
+    platform_surface_y, safe_interval, trajectory_intercepted,
+    vertical_ray_blocked,
+)
 
 SCHEMA_NAME = "cn-map-library-v2"
 DEFAULT_LIBRARY_DIR = "map_data/maps"
@@ -78,6 +86,11 @@ DEFAULT_JUMP_MAX_AIR_SEC = 0.5     # 空中水平推进最多按 0.5s 计
 DEFAULT_JUMP_MAX_DOWN = 320.0      # 向下跳跃最大高差世界 px
 DEFAULT_JUMP_MARGIN = 10.0         # 起跳/落点离平台边缘的安全边距（屏幕 px）
 DEFAULT_JUMP_OVERLAP_TOL = 2.0     # 允许平台边界轻微相接的容差（屏幕 px）
+# 下跳（DOWN_JUMP → 可执行 drop 边）参数（世界坐标 px，取自设计文档 §4.1）
+DEFAULT_DOWN_JUMP_MIN_DY = 35.0
+DEFAULT_DOWN_JUMP_MIN_OVERLAP = 50.0
+DEFAULT_DOWN_JUMP_TRIGGER_MARGIN = 10.0
+DEFAULT_FALL_TERMINAL = 670.0
 
 
 def _num(value, default=None):
@@ -223,6 +236,8 @@ def _foothold_platforms(data, *, band_px, layer_offset, y_scale, y_offset,
             "y_max": float(max(ys)),
             "weight": float(max(total_len, 1e-6)),
             "surfaces": surfaces,
+            "foothold_ids": [int(seg["key"]) for seg in comp
+                             if str(seg["key"]).lstrip("-").isdigit()],
         })
 
     # 按 y_band 合并相邻/重叠平台（保留全部原始线段）
@@ -251,12 +266,15 @@ def _foothold_platforms(data, *, band_px, layer_offset, y_scale, y_offset,
                                  + plat["y"] * plat["weight"]) / weight)
                 current["weight"] = weight
                 current["surfaces"].extend(plat["surfaces"])
+                current["foothold_ids"].extend(plat["foothold_ids"])
             else:
                 current = {
                     "x_min": plat["x_min"], "x_max": plat["x_max"],
                     "y": plat["y"], "y_min": plat["y_min"],
                     "y_max": plat["y_max"], "weight": plat["weight"],
-                    "surfaces": list(plat["surfaces"]), "band": band,
+                    "surfaces": list(plat["surfaces"]),
+                    "foothold_ids": list(plat["foothold_ids"]),
+                    "band": band,
                 }
                 merged.append(current)
     stats["world_platforms"] = len(merged)
@@ -323,119 +341,272 @@ def _safe_interval(x_min, x_max, margin):
     return float(x_min) + inset, float(x_max) - inset
 
 
-def _jump_edges(platforms, meta_by_pid, *, screen_width, vx, vy0, gravity,
-                max_air_sec, max_down, margin, overlap_tol):
-    """按文档运动学生成相邻平台间的 jump 边（exec=True）。
+def _physics_nodes(platforms, meta_by_pid):
+    """把拓扑平台（屏幕 x）和 meta（世界坐标/原始线段）合成物理节点。
 
-    水平方向使用拓扑屏幕 x；竖直高差使用平台世界 y（与 y_band 同源）。
-    只连接水平相邻（间隙在最大射程内、无重叠）且落点/起跳点安全边距
-    可同时满足的平台对；中间有平台遮挡的轨迹直接放弃，避免凭空跳。
+    物理计算统一使用世界坐标：x1/x2/y/raw_lines 都是地图库世界坐标；
+    screen_x1/screen_x2 仅用于把算出的起跳点/触发点换回屏幕拓扑 x。
     """
-    edges = []
-    skipped = Counter()
-    max_travel = float(vx) * float(max_air_sec)
-    max_up = (float(vy0) ** 2) / (2.0 * float(gravity))
     nodes = []
     for plat in platforms:
         pid = int(plat["platform_id"])
         meta = meta_by_pid.get(pid) or {}
+        raw_lines = []
+        for seg in meta.get("raw_lines") or meta.get("surfaces") or ():
+            try:
+                raw_lines.append((float(seg["x1"]), float(seg["y1"]),
+                                  float(seg["x2"]), float(seg["y2"])))
+            except (KeyError, TypeError, ValueError):
+                continue
         nodes.append({
-            "pid": pid,
-            "x_min": float(plat["x_min"]),
-            "x_max": float(plat["x_max"]),
-            "wy": float(meta.get("world_y", 0.0)),
-            "wy_min": float(meta.get("world_y_min", 0.0)),
-            "wy_max": float(meta.get("world_y_max", 0.0)),
+            "id": pid,
+            "x1": float(meta.get("world_x_min", plat["x_min"])),
+            "x2": float(meta.get("world_x_max", plat["x_max"])),
+            "y": float(meta.get("world_y", 0.0)),
+            "raw_lines": tuple(raw_lines),
+            "screen_x1": float(plat["x_min"]),
+            "screen_x2": float(plat["x_max"]),
         })
-    ordered = sorted(nodes, key=lambda n: (n["x_min"], n["x_max"], n["pid"]))
+    return nodes
 
-    def try_dir(src, dst, direction):
-        dy = dst["wy"] - src["wy"]
-        if dy < -max_up - 1e-6:
+
+def _jump_edges(platforms, meta_by_pid, *, screen_width, vx, vy0, gravity,
+                max_air_sec, max_down, margin, overlap_tol,
+                x_scale=1.0, x_offset=0.0):
+    """按物理运动学生成平台间 jump 边（exec=True）。
+
+    x/y 坐标统一在世界坐标系中计算（斜坡表面用 raw_lines 插值），最后把
+    起跳点世界 x 投影回拓扑屏幕 x。起跳/落点均在安全边距内、落点在目标
+    平台真实表面、且轨迹未被中间平台截获时才建边。
+    """
+    edges = []
+    skipped = Counter()
+    scale = float(x_scale) if float(x_scale) > 1e-9 else 1.0
+    offset = float(x_offset)
+    physics = PhysicsParams.from_values(
+        gravity=gravity, jump_vy0=vy0, jump_vx=vx,
+        jump_max_air_s=max_air_sec, jump_edge_margin=margin)
+    max_travel = physics.jump_vx * physics.jump_max_air_s
+    max_up = physics.jump_apex_height
+    margin_w = float(margin) / scale
+    overlap_tol_w = float(overlap_tol) / scale
+    nodes = _physics_nodes(platforms, meta_by_pid)
+    ordered = sorted(nodes, key=lambda n: (n["x1"], n["x2"], n["id"]))
+
+    def try_jump(src, dst):
+        dy_base = dst["y"] - src["y"]
+        if dy_base < -(max_up + 12.0):
             skipped["too_high"] += 1
             return None
-        if dy > float(max_down):
+        if dy_base > float(max_down):
             skipped["too_far_down"] += 1
             return None
-        disc = float(vy0) ** 2 + 2.0 * float(gravity) * dy
-        if disc < 0.0:
-            skipped["unreachable"] += 1
+        overlap = min(src["x2"], dst["x2"]) - max(src["x1"], dst["x1"])
+        gap = max(0.0, -overlap)
+        if gap > max_travel + overlap_tol_w + 1e-6:
             return None
-        air_time = (-float(vy0) + math.sqrt(disc)) / float(gravity)
-        if air_time <= 0.0:
-            skipped["unreachable"] += 1
-            return None
-        travel = float(vx) * min(float(max_air_sec), air_time)
-        gap = (dst["x_min"] - src["x_max"] if direction == "right"
-               else src["x_min"] - dst["x_max"])
-        if gap < -float(overlap_tol):
-            return None
-        if gap > max_travel + 1e-6:
-            return None
-
-        src_lo, src_hi = _safe_interval(src["x_min"], src["x_max"], margin)
-        dst_lo, dst_hi = _safe_interval(dst["x_min"], dst["x_max"], margin)
-        if direction == "right":
-            lo = max(src_lo, dst_lo - travel)
-            hi = min(src_hi, dst_hi - travel)
-            preferred = (dst["x_min"] + dst["x_max"]) / 2.0 - travel
+        src_safe = safe_interval(src, margin_w)
+        dst_safe = safe_interval(dst, margin_w)
+        if gap > 1e-6:
+            directions = ["right" if (dst["x1"] + dst["x2"])
+                          >= (src["x1"] + src["x2"]) else "left"]
         else:
-            lo = max(src_lo, dst_lo + travel)
-            hi = min(src_hi, dst_hi + travel)
-            preferred = (dst["x_min"] + dst["x_max"]) / 2.0 + travel
-        if lo > hi + 1e-6:
-            skipped["no_launch_window"] += 1
-            return None
-
-        launch = min(max(preferred, lo), hi)
-        launch = min(max(launch, 0.0), float(screen_width))
-        launch = min(max(launch, src["x_min"]), src["x_max"])
-        launch = round(float(launch), 1)
-        launch = min(max(launch, src["x_min"]), src["x_max"])
-        landing = launch + travel if direction == "right" else launch - travel
-        if not (dst_lo - 0.6 <= landing <= dst_hi + 0.6):
-            skipped["landing_outside"] += 1
-            return None
-
-        # 中间平台遮挡：检查轨迹下降支在每个平台高度处的 x 是否落在该平台上；
-        # 落在则会先被中间平台接住，不能直接连到目标平台。
-        for other in nodes:
-            if other["pid"] in (src["pid"], dst["pid"]):
-                continue
-            dy_other = other["wy"] - src["wy"]
-            if dy_other < -max_up - 1.0 or dy_other > dy + 1.0:
-                continue
-            disc_other = float(vy0) ** 2 + 2.0 * float(gravity) * dy_other
-            if disc_other < 0.0:
-                continue
-            t_other = ((-float(vy0) + math.sqrt(disc_other))
-                       / float(gravity))
-            if t_other <= 0.0 or t_other > air_time + 1e-6:
-                continue
-            horizontal = float(vx) * min(float(max_air_sec), t_other)
-            x_cross = (launch + horizontal if direction == "right"
-                       else launch - horizontal)
-            if other["x_min"] - 1.0 <= x_cross <= other["x_max"] + 1.0:
-                skipped["blocked"] += 1
-                return None
-        return {
-            "from": src["pid"], "to": dst["pid"],
-            "type": "jump", "x": float(launch), "exec": True,
-        }
+            directions = ["none", "right", "left"]
+        best = None
+        for direction in directions:
+            sign = 0.0 if direction == "none" \
+                else (1.0 if direction == "right" else -1.0)
+            if direction == "none":
+                lo = max(src_safe[0], dst_safe[0])
+                hi = min(src_safe[1], dst_safe[1])
+                if lo > hi + 1e-6:
+                    skipped["no_launch_window"] += 1
+                    continue
+                launches = [(lo + hi) / 2.0]
+            else:
+                air0 = air_time_to_y(dst["y"] - src["y"],
+                                     physics.jump_vy0, physics.gravity)
+                if air0 is None:
+                    skipped["unreachable"] += 1
+                    continue
+                travel0 = physics.jump_vx * min(
+                    physics.jump_max_air_s, air0)
+                dst_center = (dst["x1"] + dst["x2"]) / 2.0
+                launches = [
+                    dst_safe[0] - sign * travel0,
+                    dst_safe[1] - sign * travel0,
+                    dst_center - sign * travel0,
+                ]
+            for raw_launch in launches:
+                launch = min(src_safe[1], max(src_safe[0], raw_launch))
+                if not platform_contains(src, launch, 0.5):
+                    continue
+                launch_y = platform_surface_y(src, launch)
+                # 斜坡落点：迭代用目标平台真实表面高度求落点，直到稳定
+                air = air_time_to_y(dst["y"] - src["y"],
+                                    physics.jump_vy0, physics.gravity)
+                travel = physics.jump_vx * min(
+                    physics.jump_max_air_s, air) if (sign and air) else 0.0
+                landing = launch + sign * travel
+                landing_y = platform_surface_y(dst, landing)
+                for _ in range(3):
+                    air = air_time_to_y(landing_y - launch_y,
+                                        physics.jump_vy0, physics.gravity)
+                    if air is None or air <= 0.0:
+                        break
+                    travel_new = physics.jump_vx * min(
+                        physics.jump_max_air_s, air) if sign else 0.0
+                    landing_new = launch + sign * travel_new
+                    landing_y_new = platform_surface_y(dst, landing_new)
+                    landing = landing_new
+                    if abs(landing_y_new - landing_y) < 1e-6:
+                        landing_y = landing_y_new
+                        break
+                    landing_y = landing_y_new
+                if air is None or air <= 0.0:
+                    skipped["unreachable"] += 1
+                    continue
+                if not landing_valid(dst, landing, margin=margin_w):
+                    skipped["landing_outside"] += 1
+                    continue
+                air = air_time_to_y(landing_y - launch_y,
+                                    physics.jump_vy0, physics.gravity)
+                if air is None or air <= 0.0:
+                    skipped["unreachable"] += 1
+                    continue
+                # 用最终表面高度再算一次落点，斜坡上保持一致
+                travel = physics.jump_vx * min(
+                    physics.jump_max_air_s, air) if sign else 0.0
+                landing = launch + sign * travel
+                landing_y = platform_surface_y(dst, landing)
+                if not landing_valid(dst, landing, margin=margin_w):
+                    skipped["landing_outside"] += 1
+                    continue
+                if trajectory_intercepted(
+                        launch, launch_y, landing_y,
+                        direction if direction != "none" else "none",
+                        physics, nodes, exclude_ids=(src["id"], dst["id"]),
+                        x_margin=max(1.0, 6.0 / scale),
+                        y_margin=max(1.0, 4.0 / scale)):
+                    skipped["blocked"] += 1
+                    continue
+                sx = round(launch * scale + offset, 1)
+                sx = min(src["screen_x2"], max(src["screen_x1"], sx))
+                width_src = max(1e-6, src_safe[1] - src_safe[0])
+                width_dst = max(1e-6, dst_safe[1] - dst_safe[0])
+                margin_launch = min(launch - src_safe[0],
+                                    src_safe[1] - launch)
+                margin_land = min(landing - dst_safe[0],
+                                  dst_safe[1] - landing)
+                score = min(1.0, 0.55
+                            + 0.25 * min(1.0,
+                                         max(0.0, margin_land)
+                                         / (width_dst * 0.5))
+                            + 0.20 * min(1.0,
+                                         max(0.0, margin_launch)
+                                         / (width_src * 0.5)))
+                dy_actual = landing_y - launch_y
+                if dy_actual < -8.0:
+                    kind = "jump_up"
+                elif dy_actual > 20.0:
+                    kind = "jump_drop"
+                else:
+                    kind = "jump_side"
+                candidate = (float(score), {
+                    "from": src["id"], "to": dst["id"],
+                    "type": "jump", "x": float(sx), "exec": True,
+                    "kind": kind,
+                })
+                if best is None or candidate[0] > best[0]:
+                    best = candidate
+        return None if best is None else best[1]
 
     for index, left in enumerate(ordered):
         for right in ordered[index + 1:]:
-            gap = right["x_min"] - left["x_max"]
-            if gap > max_travel + float(overlap_tol) + 1.0:
-                break
-            if gap < -float(overlap_tol):
+            gap = max(0.0, max(left["x1"], right["x1"])
+                      - min(left["x2"], right["x2"]))
+            if gap > max_travel + overlap_tol_w + 1.0:
                 continue
-            edge = try_dir(left, right, "right")
+            edge = try_jump(left, right)
             if edge is not None:
                 edges.append(edge)
-            edge = try_dir(right, left, "left")
+            edge = try_jump(right, left)
             if edge is not None:
                 edges.append(edge)
+    return edges, skipped
+
+
+def _drop_edges(platforms, meta_by_pid, *, x_scale=1.0, x_offset=0.0,
+                min_dy=DEFAULT_DOWN_JUMP_MIN_DY,
+                max_dy=DEFAULT_JUMP_MAX_DOWN,
+                min_overlap=DEFAULT_DOWN_JUMP_MIN_OVERLAP,
+                trigger_margin=DEFAULT_DOWN_JUMP_TRIGGER_MARGIN):
+    """按物理下跳条件生成 drop 边（exec=True，对应 FSM 的按住下+跳）。
+
+    上下平台共同区间收缩安全边距取触发 x，用斜坡真实表面计算落差；同一
+    竖直通道内若有中间平台会先接住角色，``vertical_ray_blocked`` 直接过滤。
+    输出拓扑要求的 drop 区间 [x_min, x_max]（中点由 FSM 走过去执行下跳）。
+    """
+    edges = []
+    skipped = Counter()
+    scale = float(x_scale) if float(x_scale) > 1e-9 else 1.0
+    offset = float(x_offset)
+    nodes = _physics_nodes(platforms, meta_by_pid)
+    for upper in nodes:
+        for lower in nodes:
+            if upper["id"] == lower["id"]:
+                continue
+            drop_base = lower["y"] - upper["y"]
+            if not (float(min_dy) <= drop_base <= float(max_dy)):
+                continue
+            lo = max(upper["x1"], lower["x1"])
+            hi = min(upper["x2"], lower["x2"])
+            if hi - lo < float(min_overlap):
+                skipped["too_narrow"] += 1
+                continue
+            safe_lo = lo + float(trigger_margin)
+            safe_hi = hi - float(trigger_margin)
+            if safe_hi <= safe_lo:
+                skipped["too_narrow"] += 1
+                continue
+            lower_center = (lower["x1"] + lower["x2"]) / 2.0
+            trigger_x = min(safe_hi, max(safe_lo, lower_center))
+            src_y = platform_surface_y(upper, trigger_x)
+            dst_y = platform_surface_y(lower, trigger_x)
+            drop = dst_y - src_y
+            if not (float(min_dy) <= drop <= float(max_dy)):
+                continue
+            if vertical_ray_blocked(
+                    trigger_x, src_y, dst_y, nodes,
+                    exclude_ids=(upper["id"], lower["id"]),
+                    x_margin=max(1.0, 4.0 / scale),
+                    y_margin=max(1.0, 6.0 / scale)):
+                skipped["blocked"] += 1
+                continue
+            sx = trigger_x * scale + offset
+            width = max(0.5, upper["screen_x2"] - upper["screen_x1"])
+            half = min(20.0, max(0.4, width * 0.2))
+            x_min = max(upper["screen_x1"], sx - half)
+            x_max = min(upper["screen_x2"], sx + half)
+            if x_max - x_min < 0.2:
+                # 极窄平台退化为整段平台区间；仍保证 x_min < x_max
+                x_min = upper["screen_x1"]
+                x_max = upper["screen_x2"]
+            x_min = round(float(x_min), 1)
+            x_max = round(float(x_max), 1)
+            if x_max <= x_min:
+                skipped["invalid_interval"] += 1
+                continue
+            if not (upper["screen_x1"] - 1e-6 <= (x_min + x_max) / 2.0
+                    <= upper["screen_x2"] + 1e-6):
+                skipped["invalid_interval"] += 1
+                continue
+            edges.append({
+                "from": upper["id"], "to": lower["id"],
+                "type": "drop", "x_min": x_min, "x_max": x_max,
+                "x": round((x_min + x_max) / 2.0, 1),
+                "exec": True, "kind": "down_jump",
+            })
     return edges, skipped
 
 
@@ -453,7 +624,10 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
                      jump_max_air_sec=DEFAULT_JUMP_MAX_AIR_SEC,
                      jump_max_down=DEFAULT_JUMP_MAX_DOWN,
                      jump_margin=DEFAULT_JUMP_MARGIN,
-                     jump_overlap_tol=DEFAULT_JUMP_OVERLAP_TOL):
+                     jump_overlap_tol=DEFAULT_JUMP_OVERLAP_TOL,
+                     down_jump_min_dy=DEFAULT_DOWN_JUMP_MIN_DY,
+                     down_jump_min_overlap=DEFAULT_DOWN_JUMP_MIN_OVERLAP,
+                     down_jump_trigger_margin=DEFAULT_DOWN_JUMP_TRIGGER_MARGIN):
     """把一份 cn-map-library-v2 地图数据转换为拓扑 dict。
 
     纯函数、不写盘；返回：
@@ -535,6 +709,7 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
             "x_min": float(lo),
             "x_max": float(hi),
             "surfaces": list(plat["surfaces"]),
+            "foothold_ids": list(plat.get("foothold_ids") or ()),
             "world_x_min": float(plat["x_min"]),
             "world_x_max": float(plat["x_max"]),
             "world_y": float(plat["y"]),
@@ -559,6 +734,7 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
             if current is not None and plat["x_min"] <= current["x_max"] + 1e-6:
                 current["x_max"] = max(current["x_max"], plat["x_max"])
                 current["surfaces"].extend(plat["surfaces"])
+                current["foothold_ids"].extend(plat["foothold_ids"])
                 current["world_x_min"] = min(current["world_x_min"],
                                              plat["world_x_min"])
                 current["world_x_max"] = max(current["world_x_max"],
@@ -578,6 +754,7 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
                     "y_band": band, "x_min": plat["x_min"],
                     "x_max": plat["x_max"],
                     "surfaces": list(plat["surfaces"]),
+                    "foothold_ids": list(plat["foothold_ids"]),
                     "world_x_min": plat["world_x_min"],
                     "world_x_max": plat["world_x_max"],
                     "world_y": plat["world_y"],
@@ -597,15 +774,31 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
             dropped_narrow += 1
             continue
         pid = len(platforms) + 1
+        raw_lines = [
+            [float(s["x1"]), float(s["y1"]),
+             float(s["x2"]), float(s["y2"])]
+            for s in item["surfaces"]
+        ]
+        foothold_ids = sorted({int(v) for v in item.get("foothold_ids") or ()})
         platform = {
             "platform_id": pid,
             "y_band": int(item["y_band"]),
             "x_min": x_min,
             "x_max": x_max,
+            # 阶段 C：原始 foothold 世界坐标与斜坡线段（surface_y_at 用）
+            "raw_lines": raw_lines,
+            "world_x_min": round(float(item["world_x_min"]), 3),
+            "world_x_max": round(float(item["world_x_max"]), 3),
+            "world_y": round(float(item["world_y"]), 3),
+            "world_y_min": round(float(item["world_y_min"]), 3),
+            "world_y_max": round(float(item["world_y_max"]), 3),
+            "foothold_ids": foothold_ids,
         }
         platforms.append(platform)
         meta_by_pid[pid] = {
             "surfaces": item["surfaces"],
+            "raw_lines": raw_lines,
+            "foothold_ids": foothold_ids,
             "world_x_min": float(item["world_x_min"]),
             "world_x_max": float(item["world_x_max"]),
             "world_y": float(item["world_y"]),
@@ -707,7 +900,7 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
             else:
                 rope_edges += 1
 
-    # 跳跃边：按文档运动学在相邻平台间生成可执行 jump 边。
+    # 跳跃边：按物理运动学（世界坐标 + 斜坡表面）在平台间生成可执行 jump 边。
     jump_edges = 0
     jump_skipped = Counter()
     if len(platforms) >= 2:
@@ -717,7 +910,8 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
             gravity=float(jump_gravity),
             max_air_sec=float(jump_max_air_sec),
             max_down=float(jump_max_down), margin=float(jump_margin),
-            overlap_tol=float(jump_overlap_tol))
+            overlap_tol=float(jump_overlap_tol),
+            x_scale=scale, x_offset=offset)
         for edge in jump_list:
             key = (edge["from"], edge["to"], edge["type"], edge["x"])
             if key in seen_edges:
@@ -726,14 +920,42 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
             edges.append(edge)
             jump_edges += 1
 
-    edges.sort(key=lambda e: (e["from"], e["to"], e["type"], e["x"]))
+    # 下跳边：上下平台共同区间 + 竖直射线遮挡校验，生成可执行 drop 边。
+    drop_edges = 0
+    drop_skipped = Counter()
+    if len(platforms) >= 2:
+        drop_list, drop_skipped = _drop_edges(
+            platforms, meta_by_pid, x_scale=scale, x_offset=offset,
+            min_dy=float(down_jump_min_dy),
+            max_dy=float(jump_max_down),
+            min_overlap=float(down_jump_min_overlap),
+            trigger_margin=float(down_jump_trigger_margin))
+        for edge in drop_list:
+            mid = (edge["x_min"] + edge["x_max"]) / 2.0
+            key = (edge["from"], edge["to"], edge["type"], round(mid, 1))
+            if key in seen_edges:
+                continue
+            seen_edges.add(key)
+            edges.append(edge)
+            drop_edges += 1
+
+    def _edge_sort_key(edge):
+        x = edge.get("x")
+        if x is None:
+            x = (float(edge.get("x_min", 0.0))
+                 + float(edge.get("x_max", 0.0))) / 2.0
+        return (edge["from"], edge["to"], edge["type"], float(x))
+
+    edges.sort(key=_edge_sort_key)
     stats["edges"] = len(edges)
     stats["ladder_edges"] = ladder_edges
     stats["rope_edges"] = rope_edges
     stats["jump_edges"] = jump_edges
+    stats["drop_edges"] = drop_edges
     stats["ladder_ropes_total"] = len(ropes)
     stats["skipped_ladders"] = dict(sorted(skipped.items()))
     stats["skipped_jumps"] = dict(sorted(jump_skipped.items()))
+    stats["skipped_drops"] = dict(sorted(drop_skipped.items()))
 
     map_name = str(data.get("mapName") or "").strip()
     map_id = data.get("mapId")
@@ -768,6 +990,9 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
                 "jump_max_air_sec": float(jump_max_air_sec),
                 "jump_max_down": float(jump_max_down),
                 "jump_margin": float(jump_margin),
+                "down_jump_min_dy": float(down_jump_min_dy),
+                "down_jump_min_overlap": float(down_jump_min_overlap),
+                "down_jump_trigger_margin": float(down_jump_trigger_margin),
             },
             "stats": {
                 "footholds_total": stats["footholds_total"],
@@ -780,9 +1005,11 @@ def convert_map_data(data, *, source_name="", screen_width=DEFAULT_SCREEN_WIDTH,
                 "ladder_edges": stats["ladder_edges"],
                 "rope_edges": stats["rope_edges"],
                 "jump_edges": stats["jump_edges"],
+                "drop_edges": stats["drop_edges"],
                 "ladder_ropes_total": stats["ladder_ropes_total"],
                 "skipped_ladders": stats["skipped_ladders"],
                 "skipped_jumps": stats["skipped_jumps"],
+                "skipped_drops": stats["skipped_drops"],
             },
         },
     }
@@ -980,7 +1207,8 @@ def main(argv=None):
             f"edges={stats.get('edges', 0)} "
             f"(ladder={stats.get('ladder_edges', 0)}, "
             f"rope={stats.get('rope_edges', 0)}, "
-            f"jump={stats.get('jump_edges', 0)}) "
+            f"jump={stats.get('jump_edges', 0)}, "
+            f"drop={stats.get('drop_edges', 0)}) "
             f"slopes={stats.get('sloped_segments', 0)} "
             f"skipped_ladders={sum((stats.get('skipped_ladders') or {}).values())} "
             f"sample={'false' if args.calibrated else 'true'}"

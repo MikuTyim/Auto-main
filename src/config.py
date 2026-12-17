@@ -347,6 +347,27 @@ NAV_STEP_EXECUTOR_ENABLED = False
 # 走位行为与改造前逐字段一致；打开后偏出走廊会纠正方向，长时间无位移会小跳脱困。
 NAV_CORRIDOR_ENABLED = False
 NAV_CORRIDOR_MARGIN_PX = 60     # 走廊左右放宽（像素）；超出即视为偏移，需真机标定
+# 位置感知寻路 + 真实时间代价（Phase A，默认关）：
+# 打开后 plan() 的状态从“平台节点”升级为“平台 + 平台内落点 X”，代价从
+# “1 + 失败惩罚”升级为“走位秒 + 动作秒 + 惩罚秒”，能避免“爬梯更近却绕去
+# 另一平台下跳”的低估。关闭时与改造前逐字段等价（见 verify_nav_planning）。
+NAV_POSITION_AWARE_ENABLED = False
+NAV_WALK_SPEED_PX = 180.0       # 平台内走位速度（像素/秒）
+NAV_LADDER_COST_SEC = 1.5       # 单段抓梯动作代价（秒）
+NAV_DROP_COST_SEC = 0.45        # 单段下跳动作代价（秒）
+NAV_JUMP_COST_SEC = 0.6         # 单段跳跃动作代价（秒）
+NAV_EDGE_PENALTY_SECONDS = 1.0  # 失败惩罚每级折算的秒数（位置感知时用）
+# 跨图传送门宏观寻路（Phase B，默认关）：运行时按需加载 map_data/maps 的
+# portals 构图，不整库预读；实际跨图走位执行要等阶段 C 世界坐标反演。
+NAV_WORLD_ROUTE_ENABLED = False
+# 刷新点模型运行时接线（Phase B，默认关）：换图时从地图库 footholds/mobs 建
+# 平台刷新模型，逐帧喂当前平台观测，预测值用于换台目标平台的优先级排序。
+NAV_SPAWN_MODEL_ENABLED = False
+NAV_SPAWN_DEFAULT_RESPAWN_SEC = 7.0  # mobTime<=0 时的默认重生秒数
+NAV_SPAWN_USE_MOB_TIME = True        # True=mobTime>0 按 WZ 秒数
+NAV_SPAWN_RESPAWN_SCALE = 1.0        # 重生周期整体缩放（真机校准用）
+NAV_SPAWN_UNSEEN_FILL = 1.0          # 未观察平台按 capacity * 该值估计
+NAV_SPAWN_INCLUDE_HIDDEN = False     # 是否把 hidden=True 刷新点计入
 # 拓扑坐标参考分辨率（窗口客户区宽, 高）。parse_topology 用它校验 y_band 是否
 # 落在当前分层坐标系、edge.x 是否在窗口内；窗口不是 1366×768 时必须先改这里，
 # 否则校验会把“按别的分辨率标定的拓扑”判成不可用（这是刻意的 fail-closed：
@@ -470,6 +491,14 @@ MAP_SWITCH_COOLDOWN_SEC = 6.0
 # 未命中时识别小地图标题区地图名，并按拓扑索引/map_name/地图库别名兜底切图。
 # 控制台「跟随 OCR」开关可在运行时启停，无需重启进程。
 MAP_OCR_ENABLED = False
+# 小地图原图 masked-NCC 判图（Phase B）：默认关闭；开启后指纹未命中时用
+# map_data/minimaps/<mapId>.png 与当前小地图 ROI 做条带掩模相关匹配。
+MAP_IMAGE_MATCH_ENABLED = False
+MAP_MINIMAPS_DIR = "map_data/minimaps"   # 小地图原图目录（<mapId>.png）
+MAP_IMAGE_MATCH_MIN_SCORE = 0.78         # 命中最低掩模 NCC
+MAP_IMAGE_MATCH_MARGIN = 0.08            # 最佳与次佳最小分差
+MAP_IMAGE_MATCH_TOP_K = 12               # 地形直方图粗筛候选数
+MAP_IMAGE_MATCH_FULL_SEARCH = False      # 未命中时全库粗检（慢，低频用）
 
 # ----- 玩家本体识别/跟踪 -----
 # 自己的角色在画面中的大致位置（0~1 相对坐标）。用来从多个 Player 中选“我”。

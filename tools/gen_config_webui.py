@@ -874,6 +874,49 @@ FIELDS.update({
     "NAV_CORRIDOR_MARGIN_PX": F(
         "走廊放宽", "走廊以路径起点与连接点为准向左右各放宽该像素；超出视为偏移。",
         min=0, max=400, step=5, unit="px"),
+    "NAV_POSITION_AWARE_ENABLED": F(
+        "位置感知寻路", "打开后寻路状态升级为「平台+落点X」，代价从边数改为走位/动作秒数；"
+        "关闭时与旧算法逐字段一致。",
+        risk={"level": "low", "text": "默认关闭；切换前请先用自检确认 A/B 等价。"}),
+    "NAV_WALK_SPEED_PX": F(
+        "平台内走位速度", "位置感知寻路估算平台内走位耗时的横向速度；需按真机移动速度标定。",
+        min=30, max=600, step=10, unit="px/s"),
+    "NAV_LADDER_COST_SEC": F(
+        "抓梯动作耗时", "位置感知寻路中单段抓梯的固定耗时。",
+        min=0.1, max=10, step=0.1, unit="秒"),
+    "NAV_DROP_COST_SEC": F(
+        "下跳动作耗时", "位置感知寻路中单段下跳的固定耗时。",
+        min=0.05, max=5, step=0.05, unit="秒"),
+    "NAV_JUMP_COST_SEC": F(
+        "跳跃动作耗时", "位置感知寻路中单段跳跃的固定耗时。",
+        min=0.05, max=5, step=0.05, unit="秒"),
+    "NAV_EDGE_PENALTY_SECONDS": F(
+        "失败惩罚折算秒数", "位置感知寻路中每级失败惩罚（1/3/7）折算的秒数。",
+        min=0, max=30, step=0.5, unit="秒"),
+    "NAV_WORLD_ROUTE_ENABLED": F(
+        "跨图宏观寻路", "运行时按需加载 map_data/maps 的可见跨图门构图，供跨图路线规划；"
+        "默认关闭，跨图执行还需等世界坐标反演。",
+        risk={"level": "low", "text": "默认关闭；开启只读地图库 JSON，不会自动走图。"}),
+    "NAV_SPAWN_MODEL_ENABLED": F(
+        "刷新点怪物预测", "换图时用地图库 footholds/mobs 建平台刷新模型，预测离屏平台怪数并"
+        "参与换台目标排序；默认关闭。",
+        risk={"level": "medium",
+              "text": "预测不是服务端真相，抢怪/额外刷新会让预测偏乐观；先真机观察。"}),
+    "NAV_SPAWN_DEFAULT_RESPAWN_SEC": F(
+        "默认重生秒数", "mobTime 为 0/空时使用的刷新周期。",
+        min=0.5, max=120, step=0.5, unit="秒"),
+    "NAV_SPAWN_USE_MOB_TIME": F(
+        "采用 WZ 刷新时间", "True=mobTime>0 时按地图库记录的秒数；False=全部用默认重生秒数。",
+        risk={"level": "low", "text": "WZ mobTime 可能被服务端改写，可配合缩放校准。"}),
+    "NAV_SPAWN_RESPAWN_SCALE": F(
+        "重生周期缩放", "刷新周期整体缩放系数（实测校准用，1.0=原值）。",
+        min=0.05, max=5.0, step=0.05),
+    "NAV_SPAWN_UNSEEN_FILL": F(
+        "未见平台先验占比", "从未观察过的平台按容量乘该值估计（0=保守，1=满容量）。",
+        min=0, max=1, step=0.05),
+    "NAV_SPAWN_INCLUDE_HIDDEN": F(
+        "计入隐藏刷新点", "是否把 hidden=True 的刷新点也计入容量与预测。",
+        risk={"level": "low", "text": "隐藏怪通常不出现在画面，开启会让预测偏高。"}),
     "MAP_TOPOLOGY_REF_SIZE": F(
         "拓扑参考分辨率", "拓扑 JSON 的坐标参考（窗口客户区宽, 高）；"
         "y_band 与 edge.x 的校验都按它，窗口不是 1366×768 时必须同步改。",
@@ -1091,6 +1134,26 @@ FIELDS.update({
         "_SPEC 未登记；与读图动画时长相关，需真机标定。",
         step=0.5, unit="秒"),
     "MAP_OCR_ENABLED": S("地图名 OCR", "默认关闭；开启后用内置 RapidOCR（可选依赖）识别小地图标题区地图名，作为过图自动切图的兜底；控制台「跟随 OCR」开关可运行时启停。"),
+    "MAP_IMAGE_MATCH_ENABLED": F(
+        "小地图原图判图", "指纹未命中时用 map_data/minimaps/<mapId>.png 与小地图 ROI 做条带掩模 NCC 匹配；"
+        "图面相同的图由 OCR 兜底。",
+        risk={"level": "medium",
+              "text": "默认关闭；原图库缺失或画面差异大时只会增加耗时并降级为未命中。"}),
+    "MAP_MINIMAPS_DIR": F(
+        "小地图原图目录", "存放 <mapId>.png 小地图原图（Alpha 合成黑底）的目录，供判图与提取工具使用。",
+        control="path"),
+    "MAP_IMAGE_MATCH_MIN_SCORE": F(
+        "原图判图最小分", "最佳掩模 NCC 低于该值判为未命中，不切图。",
+        min=0.3, max=0.99, step=0.01),
+    "MAP_IMAGE_MATCH_MARGIN": F(
+        "原图判图分差", "最佳与次佳候选的分差下限；图面相同的图分差不足时保守不切。",
+        min=0.01, max=0.5, step=0.01),
+    "MAP_IMAGE_MATCH_TOP_K": F(
+        "原图粗筛候选数", "地形直方图粗筛后进入掩模 NCC 精比的候选地图数量。",
+        min=1, max=50, step=1, unit="张"),
+    "MAP_IMAGE_MATCH_FULL_SEARCH": F(
+        "原图全库粗检", "粗筛候选未命中时再对全库做一次低成本粗检（较慢，适合低频兜底）。",
+        risk={"level": "low", "text": "开启后未命中帧会更慢；默认关闭。"}),
 
     # 玩家丢失状态机（P0-1）
     "PLAYER_LOST_SEC": S("判 lost 阈值", "超过该时长仍找不到本体就判 lost。",

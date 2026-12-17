@@ -274,9 +274,11 @@ def test_edge_clamp_and_reject():
     ]
     res = convert_map_data(data, screen_width=1200)
     edges = (res.get("data") or {}).get("edges") or []
+    ladders = [e for e in edges if e["type"] == "ladder"]
     check("容差内梯子仍能连边且落点被夹到平台边界",
-          res["ok"] and edges and all(e["x"] == 1200.0 for e in edges),
-          f"ok={res['ok']} edges={edges} reason={res['reason']}")
+          res["ok"] and ladders
+          and all(e["x"] == 1200.0 for e in ladders),
+          f"ok={res['ok']} ladders={ladders} reason={res['reason']}")
 
     bad = make_synthetic()
     bad["miniMap"]["canvasHeight"] = 400  # canvas_y=350*400/500=280 → band 1093 越界

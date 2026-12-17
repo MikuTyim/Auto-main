@@ -106,6 +106,8 @@ NAV_STATE_VERSION = 1
 DEFAULT_NAV_STATE_FILENAME = "nav_state.json"
 # sidecar 首次 poll 的哨兵：与“文件不存在（None）”区分，保证 attach 后立刻读一次。
 _UNPOLLED = object()
+# 位置感知寻路里平台内 X 的合并精度（像素）：避免浮点噪声把状态数放大。
+_X_PRECISION = 2
 
 
 def edge_instance_key(action, from_id, to_id, walk_x):
@@ -370,6 +372,17 @@ class PlatformNode:
     y_band: int
     x_min: float
     x_max: float
+    # ── 阶段 C：原始 foothold 世界坐标（地图库坐标系，Y 向下为正）──────────
+    # raw_lines 是合并进该平台的原始 foothold 线段 (x1, y1, x2, y2) 世界坐标，
+    # 斜坡在这里保留；surface_y_at(world_x) 用线性插值求真实表面高度。
+    # 旧拓扑没有这些字段时全部为空，保持既有行为。
+    raw_lines: tuple = ()
+    world_x_min: float | None = None
+    world_x_max: float | None = None
+    world_y: float | None = None
+    world_y_min: float | None = None
+    world_y_max: float | None = None
+    foothold_ids: tuple = ()
 
     @property
     def center_x(self):
@@ -377,6 +390,65 @@ class PlatformNode:
 
     def contains_x(self, x, margin=0.0):
         return (self.x_min + margin) <= float(x) <= (self.x_max - margin)
+
+    @property
+    def has_surface(self) -> bool:
+        return bool(self.raw_lines) or self.world_y is not None
+
+    def world_bounds(self):
+        """平台的世界坐标 X 范围；没有世界坐标数据时返回 None。"""
+        if self.world_x_min is not None and self.world_x_max is not None:
+            lo, hi = float(self.world_x_min), float(self.world_x_max)
+            return (lo, hi) if lo <= hi else (hi, lo)
+        xs = []
+        for x1, _y1, x2, _y2 in self.raw_lines:
+            xs.extend((float(x1), float(x2)))
+        if not xs:
+            return None
+        return (min(xs), max(xs))
+
+    def clamp_world_x(self, x):
+        bounds = self.world_bounds()
+        if bounds is None:
+            return float(x)
+        return min(bounds[1], max(bounds[0], float(x)))
+
+    def line_points(self):
+        """原始线段列表；无原始数据时退回单条水平线（世界坐标未知则空）。"""
+        if self.raw_lines:
+            return list(self.raw_lines)
+        if self.world_bounds() is not None and self.world_y is not None:
+            lo, hi = self.world_bounds()
+            return [(lo, float(self.world_y), hi, float(self.world_y))]
+        return []
+
+    def surface_y_at(self, world_x):
+        """平台在指定世界 X 处的真实表面高度（斜坡按 raw_lines 插值）。
+
+        在同一 X 命中多条线段时，用平台基准高度 world_y 选出最贴近的一条，
+        避免重叠台阶串到别的斜段；不在任何线段上时退回 world_y（缺失则 0）。
+        """
+        x = float(world_x)
+        candidates = []
+        for x1, y1, x2, y2 in self.raw_lines:
+            x1, y1, x2, y2 = float(x1), float(y1), float(x2), float(y2)
+            dx = x2 - x1
+            if abs(dx) < 1e-9:
+                continue
+            if min(x1, x2) <= x <= max(x1, x2):
+                ratio = (x - x1) / dx
+                candidates.append(y1 + ratio * (y2 - y1))
+        if candidates:
+            anchor = (float(self.world_y) if self.world_y is not None
+                      else candidates[0])
+            return min(candidates, key=lambda value: abs(value - anchor))
+        if self.world_y is not None:
+            return float(self.world_y)
+        return 0.0
+
+    def surface_y_at_clamped(self, world_x):
+        """超出世界平台范围时先夹到端点再求表面高度。"""
+        return self.surface_y_at(self.clamp_world_x(world_x))
 
 
 @dataclass(frozen=True)
@@ -440,7 +512,7 @@ class MapTopology:
     """平台节点 + 有向连通边；空拓扑 active=False，调用方应回退纯分层模式。"""
 
     def __init__(self, platforms=None, edges=None, errors=None, source="",
-                 sample=False, map_name=""):
+                 sample=False, map_name="", conversion=None):
         self.platforms = list(platforms or ())
         self.edges = list(edges or ())
         self.errors = list(errors or ())
@@ -448,6 +520,9 @@ class MapTopology:
         # JSON 里的 map_name 只用于显示（控制台快照的 map.name）；索引键仍是文件名。
         # 以前它在解析时被丢掉，快照只能拿到路径，人工核对“这是哪张图”很费劲。
         self.map_name = str(map_name or "").strip()
+        # 转换工具写入的投影/坐标元数据（conversion.projection）：运行时把
+        # map_data 的世界坐标门/刷新点映射回屏幕拓扑时要用；旧拓扑没有就是 {}。
+        self.conversion = dict(conversion) if isinstance(conversion, dict) else {}
         # 示例/模板拓扑（JSON 里 "sample": true）：能解析、能当文档看，但绝不能
         # 被 F5/F6 或自动识图激活去挂机——示例坐标全是编的，按它走只会掉台。
         self.sample = bool(sample)
@@ -511,13 +586,65 @@ class MapTopology:
         pid = int(platform_id)
         return [e for e in self.edges if e.from_id == pid]
 
+    # ── 阶段 C：原始世界坐标 / 斜坡表面查询 ──────────────────────────
+    def projection_meta(self):
+        conv = self.conversion if isinstance(self.conversion, dict) else {}
+        projection = conv.get("projection")
+        return projection if isinstance(projection, dict) else None
+
+    def world_to_screen_x(self, world_x):
+        """世界 X → 屏幕拓扑 X；缺 conversion.projection 时返回 None。"""
+        projection = self.projection_meta()
+        try:
+            scale = float(projection["x_scale"])
+            offset = float(projection.get("x_offset", 0.0))
+            value = float(world_x) * scale + offset
+        except (KeyError, TypeError, ValueError):
+            return None
+        if not math.isfinite(value) or not math.isfinite(scale) \
+                or abs(scale) < 1e-12:
+            return None
+        return value
+
+    def screen_to_world_x(self, screen_x):
+        """屏幕拓扑 X → 世界 X；缺 conversion.projection 时返回 None。"""
+        projection = self.projection_meta()
+        try:
+            scale = float(projection["x_scale"])
+            offset = float(projection.get("x_offset", 0.0))
+            value = (float(screen_x) - offset) / scale
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            return None
+        if not math.isfinite(value) or not math.isfinite(scale) \
+                or abs(scale) < 1e-12:
+            return None
+        return value
+
+    def surface_y_at(self, platform_id, world_x):
+        """按世界 X 查平台真实表面高度；平台不存在返回 None。"""
+        node = self.get(platform_id)
+        if node is None:
+            return None
+        return node.surface_y_at(world_x)
+
+    def surface_y_at_screen(self, platform_id, screen_x):
+        """按屏幕拓扑 X 查平台真实表面高度；缺投影/平台返回 None。"""
+        world_x = self.screen_to_world_x(screen_x)
+        if world_x is None:
+            return None
+        return self.surface_y_at(platform_id, world_x)
+
     def choose_goal(self, current_id, avoid_until=None, now=0.0, exclude=None,
-                    planner=None):
+                    planner=None, score_fn=None):
         """挑下一个目标平台：按 (层差, platform_id) 排序后依次尝试。
 
         planner 是可选 callable(node)->bool：给了就按 score 依次试候选，返回
         第一个 planner 为真的——这样“最近的平台实际不可达”不会把整次换台
         卡死在 plan() 返回空上。不传时与旧行为完全一致（只取 score 最小者）。
+
+        score_fn 是可选 callable(node)->可比较键：给了就用它替代默认的
+        (层差) 作为排序主键（platform_id 仍作末位保证确定性），用于阶段 B
+        刷新点模型预测值参与换台目标排序；不传时与旧行为完全一致。
         """
         current = self.get(current_id) if current_id is not None else None
         candidates = []
@@ -528,7 +655,9 @@ class MapTopology:
                 continue
             if exclude and exclude.get(node.platform_id, 0.0) > now:
                 continue
-            if current is None:
+            if score_fn is not None:
+                score = (score_fn(node), node.platform_id)
+            elif current is None:
                 score = (0, node.platform_id)
             else:
                 score = (abs(node.y_band - current.y_band), node.platform_id)
@@ -552,6 +681,42 @@ class MapTopology:
         if bool(getattr(cfg, "NAV_EDGE_PENALTY_ENABLED", False)):
             penalty = int(self.edge_penalties.get(edge.instance_key(), 0))
         return 1.0 + float(penalty)
+
+    def _action_time(self, action):
+        """单段动作的固定时间代价（秒）；未列动作兜底 1.0（不应命中可执行边）。"""
+        if action == "ladder":
+            return float(getattr(cfg, "NAV_LADDER_COST_SEC", 1.5))
+        if action == "drop":
+            return float(getattr(cfg, "NAV_DROP_COST_SEC", 0.45))
+        if action == "jump":
+            return float(getattr(cfg, "NAV_JUMP_COST_SEC", 0.6))
+        return 1.0
+
+    def edge_time_cost(self, edge):
+        """真实时间代价（秒）= 动作本身 + 失败惩罚折算秒数（位置感知时用）。
+
+        惩罚沿用 2^n-1 阶梯（0/1/3/7…），乘 NAV_EDGE_PENALTY_SECONDS 换算成秒；
+        关闭 NAV_EDGE_PENALTY_ENABLED 时惩罚项为 0。走位距离不在这里算——它
+        依赖“从当前落点 X 到触发点 X”的距离，由 _plan_position_aware 逐状态累加。
+        """
+        base = self._action_time(edge.action)
+        penalty = 0.0
+        if bool(getattr(cfg, "NAV_EDGE_PENALTY_ENABLED", False)):
+            penalty = float(self.edge_penalties.get(edge.instance_key(), 0)) \
+                * float(getattr(cfg, "NAV_EDGE_PENALTY_SECONDS", 1.0))
+        return base + penalty
+
+    def _clamp_x(self, pid, x):
+        """把 X 夹进目标平台的 x 区间；平台不存在时原样返回。"""
+        node = self.get(pid)
+        if node is None:
+            return float(x)
+        return min(node.x_max, max(node.x_min, float(x)))
+
+    @staticmethod
+    def _pos_key(pid, x):
+        """位置感知状态键：(平台, X)，X 按 _X_PRECISION 合并，避免状态数放大。"""
+        return (int(pid), round(float(x), _X_PRECISION))
 
     def _penalty_cap(self, cap=None):
         raw = getattr(cfg, "NAV_EDGE_PENALTY_CAP", 7) if cap is None else cap
@@ -712,13 +877,18 @@ class MapTopology:
         self.state_errors.extend(store.last_errors)
 
     # ── 规划 ────────────────────────────────────────────────────────
-    def plan(self, start_id, goal_id, policy=None, heuristic=0):
+    def plan(self, start_id, goal_id, policy=None, heuristic=0,
+             start_x=None, goal_x=None):
         """Dijkstra 最短路径；返回 as_step() 列表，不可达返回 [].
 
         policy / heuristic 是给后续策略层留的形参，当前不参与计算（heuristic
-        恒按 0 处理），调用方签名保持不变。边代价 = 1 + 失败惩罚，且只走
-        executable 边、跳过 disabled 边——禁用整条通路时返回 []，让上层按
-        “不可达”走保底逻辑，而不是硬闯。
+        恒按 0 处理），调用方签名保持不变。只走 executable 边、跳过 disabled
+        边——禁用整条通路时返回 []，让上层按“不可达”走保底逻辑，而不是硬闯。
+
+        NAV_POSITION_AWARE_ENABLED=False 时走平台级 Dijkstra，边代价 =
+        1 + 失败惩罚（与改造前逐字段一致）；True 时走位置感知 Dijkstra：
+        状态含平台内落点 X，代价 = 走位秒 + 动作秒 + 惩罚秒。start_x / goal_x
+        是角色/目标的平台内 X（不传则退化为平台中点，保持旧口径）。
         """
         self._pump_nav_state()
         if not self.active or start_id is None or goal_id is None:
@@ -726,7 +896,12 @@ class MapTopology:
         start, goal = int(start_id), int(goal_id)
         if start == goal:
             return []
+        if bool(getattr(cfg, "NAV_POSITION_AWARE_ENABLED", False)):
+            return self._plan_position_aware(start, goal, start_x, goal_x)
+        return self._plan_legacy(start, goal)
 
+    def _plan_legacy(self, start, goal):
+        """平台级 Dijkstra：边代价 = 1 + 失败惩罚（位置感知关闭时的旧行为）。"""
         dist = {start: 0.0}
         prev = {}
         done = set()
@@ -756,18 +931,88 @@ class MapTopology:
             return []
         return _steps_from(prev, goal)
 
+    def _plan_position_aware(self, start, goal, start_x, goal_x):
+        """位置感知 Dijkstra：状态 = (平台, 落点 X)，代价 = 真实秒。
+
+        同一平台上有多个落点时，走位距离不同，必须把 X 带进状态——否则会把
+        “从哪个位置走向下一段触发点”的距离漏算，低估整条路线的代价。落点 X
+        由 edge.walk_x 夹到目标平台得到；goal_x 不传时到达目标平台任意 X 都算
+        到（换台场景），传了才把“落地后走到目标 X”的距离计入总代价。
+        """
+        start_node = self.get(start)
+        goal_node = self.get(goal)
+        if start_node is None or goal_node is None:
+            return []
+        walk_speed = max(1.0, float(getattr(cfg, "NAV_WALK_SPEED_PX", 180.0)))
+        sx = (self._clamp_x(start, start_x)
+              if start_x is not None else start_node.center_x)
+        gx = self._clamp_x(goal, goal_x) if goal_x is not None else None
+
+        start_key = self._pos_key(start, sx)
+        dist = {start_key: 0.0}
+        prev = {}
+        done = set()
+        heap = [(0.0, 0, start, sx)]
+        seq = 1
+        best_goal = None            # (总代价, 目标状态键)
+        while heap:
+            cost, _order, pid, x = heapq.heappop(heap)
+            key = self._pos_key(pid, x)
+            if key in done:
+                continue
+            done.add(key)
+            if pid == goal:
+                approach = 0.0 if gx is None else abs(x - gx) / walk_speed
+                total = cost + approach
+                if best_goal is None or total < best_goal[0]:
+                    best_goal = (total, key)
+                continue
+            for edge in self.neighbors(pid):
+                if not edge.executable or self.edge_disabled(edge):
+                    continue
+                walk = abs(float(edge.walk_x) - float(x)) / walk_speed
+                new_cost = cost + walk + self.edge_time_cost(edge)
+                landing = self._clamp_x(edge.to_id, edge.walk_x)
+                nkey = self._pos_key(edge.to_id, landing)
+                if nkey in done:
+                    continue
+                old_cost = dist.get(nkey)
+                if old_cost is None or new_cost < old_cost - 1e-9:
+                    dist[nkey] = new_cost
+                    prev[nkey] = (key, edge)
+                    heapq.heappush(heap, (new_cost, seq, edge.to_id, landing))
+                    seq += 1
+        if best_goal is None:
+            return []
+        return _pos_steps_from(prev, start_key, best_goal[1])
+
     def as_dict(self):
         """画布/审计数据：平台 + 全部边（含非 executable，带标记），可回灌解析。"""
-        data = {"platforms": [
-            {"platform_id": node.platform_id, "y_band": node.y_band,
-             "x_min": node.x_min, "x_max": node.x_max}
-            for node in self.platforms],
-            "edges": [edge.as_dict() for edge in self.edges]}
+        platforms = []
+        for node in self.platforms:
+            item = {"platform_id": node.platform_id, "y_band": node.y_band,
+                    "x_min": node.x_min, "x_max": node.x_max}
+            if node.raw_lines:
+                item["raw_lines"] = [[float(x1), float(y1),
+                                      float(x2), float(y2)]
+                                     for x1, y1, x2, y2 in node.raw_lines]
+            for key in ("world_x_min", "world_x_max", "world_y",
+                        "world_y_min", "world_y_max"):
+                value = getattr(node, key)
+                if value is not None:
+                    item[key] = float(value)
+            if node.foothold_ids:
+                item["foothold_ids"] = [int(v) for v in node.foothold_ids]
+            platforms.append(item)
+        data = {"platforms": platforms,
+                "edges": [edge.as_dict() for edge in self.edges]}
         if self.sample:
             data["sample"] = True
         # 只有真的填了才写回，空拓扑的 as_dict 保持原有结构（旧调用方直接比字典）
         if self.map_name:
             data["map_name"] = self.map_name
+        if self.conversion:
+            data["conversion"] = dict(self.conversion)
         return data
 
 
@@ -781,6 +1026,23 @@ def _steps_from(prev, goal):
         parent, edge = item
         steps.append(edge.as_step())
         cursor = parent
+    steps.reverse()
+    return steps
+
+
+def _pos_steps_from(prev, start_key, goal_key):
+    """位置感知寻路的前驱反推：prev 键是 (平台, X)，逐条收集边并倒序。"""
+    steps = []
+    cursor = goal_key
+    guard = 0
+    while cursor is not None and cursor != start_key and guard < 10000:
+        item = prev.get(cursor)
+        if item is None:
+            break
+        parent_key, edge = item
+        steps.append(edge.as_step())
+        cursor = parent_key
+        guard += 1
     steps.reverse()
     return steps
 
@@ -878,6 +1140,34 @@ def _validate_frame(platforms, edges, errors):
     return fatal
 
 
+def _opt_float(value):
+    """可选数值字段：非法/非有限返回 None（不把旧拓扑判坏）。"""
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return None
+    return result if math.isfinite(result) else None
+
+
+def _parse_raw_lines(raw):
+    """解析平台原始 foothold 线段（世界坐标）；坏线段忽略，不影响主拓扑。"""
+    if not isinstance(raw, (list, tuple)):
+        return ()
+    lines = []
+    for seg in raw:
+        try:
+            if isinstance(seg, dict):
+                values = (seg["x1"], seg["y1"], seg["x2"], seg["y2"])
+            else:
+                values = (seg[0], seg[1], seg[2], seg[3])
+            x1, y1, x2, y2 = (float(v) for v in values)
+        except (KeyError, IndexError, TypeError, ValueError):
+            continue
+        if all(math.isfinite(v) for v in (x1, y1, x2, y2)):
+            lines.append((x1, y1, x2, y2))
+    return tuple(lines)
+
+
 def parse_topology(data, source=""):
     """把 dict 解析成 MapTopology；坏条目丢弃并记 errors，绝不抛异常。
 
@@ -905,7 +1195,23 @@ def parse_topology(data, source=""):
             errors.append(f"platforms[{index}] platform_id={pid} 重复，已丢弃")
             continue
         seen_ids.add(pid)
-        platforms.append(PlatformNode(pid, band, x_min, x_max))
+        raw_ids = item.get("foothold_ids")
+        foothold_ids = []
+        if isinstance(raw_ids, (list, tuple)):
+            for value in raw_ids:
+                try:
+                    foothold_ids.append(int(value))
+                except (TypeError, ValueError):
+                    continue
+        platforms.append(PlatformNode(
+            pid, band, x_min, x_max,
+            raw_lines=_parse_raw_lines(item.get("raw_lines")),
+            world_x_min=_opt_float(item.get("world_x_min")),
+            world_x_max=_opt_float(item.get("world_x_max")),
+            world_y=_opt_float(item.get("world_y")),
+            world_y_min=_opt_float(item.get("world_y_min")),
+            world_y_max=_opt_float(item.get("world_y_max")),
+            foothold_ids=tuple(sorted(set(foothold_ids)))))
 
     edges = []
     raw_edges = data.get("edges") if isinstance(data, dict) else None
@@ -945,11 +1251,12 @@ def parse_topology(data, source=""):
     # map_name 只保留在内存里给日志/控制台看；索引键仍由文件名决定。
     map_name = str((data.get("map_name") if isinstance(data, dict) else "")
                    or "").strip()
+    conversion = data.get("conversion") if isinstance(data, dict) else None
     if _validate_frame(platforms, edges, errors):
         return MapTopology(errors=errors, source=source, sample=sample,
-                           map_name=map_name)
+                           map_name=map_name, conversion=conversion)
     return MapTopology(platforms, edges, errors, source, sample=sample,
-                       map_name=map_name)
+                       map_name=map_name, conversion=conversion)
 
 
 def load_topology(path=None, data=None):

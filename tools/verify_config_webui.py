@@ -3,7 +3,7 @@
 """配置面板语义一致性自检（纯离线，不需要浏览器）。
 
 覆盖：
-  · 键集合与 src/config.py 完全相等、无重复、共 295 个，且语义表无漏项；
+  · 键集合与 src/config.py 完全相等、无重复、共 314 个，且语义表无漏项；
   · 控件都在模板白名单内；
   · number / range / size 的上下界与默认值自洽；
   · select / key 的默认值在 options 内（空键位 allowEmpty 例外）；
@@ -39,7 +39,7 @@ SPEC_PATH = ROOT / "src" / "custom_config.py"
 SCHEMA_PATH = ROOT / "webui" / "config_schema.json"
 HTML_PATH = ROOT / "webui" / "config_panel.html"
 
-EXPECTED_FIELDS = 295
+EXPECTED_FIELDS = 314
 EXPECTED_GROUPS = 36
 EXPECTED_SPEC_FIELDS = 96
 EXPECTED_UNKNOWN = 93

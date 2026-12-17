@@ -226,6 +226,9 @@ class CombatFSM:
         self._blocked_goals = {}      # 受阻目标平台 -> 暂时避让到期
         self._replan_at = 0.0
         self._ladder_fail_count = 0   # 爬梯/换台累计失败次数（看门狗输入）
+        # 阶段 B 接线：刷新点模型预测的 {拓扑 platform_id: 预计怪数}，由主循环
+        # 每帧写入；为空时 choose_goal 走原 (层差, id) 排序，行为逐字段不变。
+        self.spawn_predictions = {}
         # node_for 未命中的一次性告警已覆盖的 layer key（避免每帧刷屏）
         self._node_miss_warned = set()
         # 最近一次卡死脱困的现场（事件日志用；None=本次运行还没触发过）
@@ -612,6 +615,7 @@ class CombatFSM:
         self.state = "idle"
         self.target = None
         self.target_dist = None
+        self.spawn_predictions = {}
         # 快照用的航点进度：换图后旧索引毫无意义，必须归零。
         # 拓扑真的换了才从新图的 sidecar 重读航点；同图换线只回退进度，
         # 不能把控制台刚用 set_route 设好（但未落盘）的航点悄悄清掉。
@@ -999,7 +1003,8 @@ class CombatFSM:
         if px is not None:
             candidates.sort(key=lambda n: abs(n.center_x - float(px)))
         for goal in candidates:
-            steps = self.topology.plan(node.platform_id, goal.platform_id)
+            steps = self.topology.plan(node.platform_id, goal.platform_id,
+                                       start_x=px)
             if not steps:
                 continue
             self._switch_until = now + float(cfg.PLATFORM_SWITCH_TIMEOUT)
@@ -1418,17 +1423,32 @@ class CombatFSM:
         if node is None:
             self._warn_node_miss(px)
             return False
+        score_fn = None
+        if self.spawn_predictions:
+            predictions = self.spawn_predictions
+            current_band = node.y_band
+
+            def score_fn(cand):
+                # 有预测怪的平台优先，其次层差近，再按预测怪数多、platform_id
+                predicted = float(predictions.get(cand.platform_id, 0.0))
+                has_monsters = 0 if predicted > 0.05 else 1
+                return (has_monsters, abs(int(cand.y_band) - int(current_band)),
+                        -predicted)
+
         goal = self.topology.choose_goal(
             node.platform_id, self._avoid_until, now, self._blocked_goals,
             planner=lambda cand: bool(
-                self.topology.plan(node.platform_id, cand.platform_id)))
+                self.topology.plan(node.platform_id, cand.platform_id,
+                                   start_x=px)),
+            score_fn=score_fn)
         if goal is None:
             # 不是“没有候选”，就是“所有候选都 plan 不出来”。若本节点所有
             # 可执行出边都被人工禁用，属于配置把路全堵死：必须明确告警并
             # fail-open 回退巡逻，不能静默地每帧白算一遍。
             self._warn_failopen(node)
             return False
-        steps = self.topology.plan(node.platform_id, goal.platform_id)
+        steps = self.topology.plan(node.platform_id, goal.platform_id,
+                                   start_x=px)
         if not steps:
             return False
         self._path = steps

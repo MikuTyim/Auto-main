@@ -1,13 +1,13 @@
 {
-  "html": "/workspace/Auto-main-w5hopzpq/webui/config_panel.html",
+  "html": "/workspace/webui/config_panel.html",
   "total": 39,
   "passed": 39,
   "failed": 0,
-  "duration_sec": 7.505,
+  "duration_sec": 6.286,
   "fatal": null,
   "checks": [
     {
-      "name": "渲染 295 个字段卡片",
+      "name": "渲染 314 个字段卡片",
       "ok": true,
       "actual": "",
       "expected": ""
@@ -187,7 +187,7 @@
       "expected": ""
     },
     {
-      "name": "可编辑筛选 267 项",
+      "name": "可编辑筛选 286 项",
       "ok": true,
       "actual": "",
       "expected": ""
@@ -199,13 +199,13 @@
       "expected": ""
     },
     {
-      "name": "启动时读取筛选 208 项",
+      "name": "启动时读取筛选 226 项",
       "ok": true,
       "actual": "",
       "expected": ""
     },
     {
-      "name": "需重启筛选 82 项",
+      "name": "需重启筛选 83 项",
       "ok": true,
       "actual": "",
       "expected": ""
