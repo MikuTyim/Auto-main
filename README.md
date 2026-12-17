@@ -17,6 +17,7 @@
 - 推理结果缓存：跳帧时继续使用最近一次检测，不再出现“玩家/目标突然消失”
 - 日志：FPS、推理耗时、检测数量、玩家/目标位置、忽略路人数、异常限频
 - 异常释放所有按键，窗口丢失自动重找，连续错误过多才退出
+- 过图自动识图：小地图指纹 + 可选地图名 OCR 兜底，命中后热切拓扑
 
 ## 快速开始
 
@@ -68,6 +69,22 @@ start_webui.bat --port 24911   :: 换端口
 python -m tools.verify_start_webui
 ```
 
+### 控制台导航与跟随 OCR
+
+- 默认打开控制台 `/`，顶部可前往 `拓扑编辑器`、`配置面板`；配置面板与拓扑编辑器
+  都提供返回控制台/配置面板的导航。
+- 控制台右侧「跟随 OCR」开关默认关闭，勾选后主循环运行时启用地图名 OCR 兜底：
+  过图稳定后先比对小地图指纹，未命中再用 RapidOCR 识别小地图标题区地图名，并按
+  拓扑索引键 / 拓扑 `map_name` / `map_data/maps` 的 `mapName` 别名解析后热切拓扑。
+- OCR 依赖可选包，本机如未安装会显示不可用原因：
+
+```bash
+pip install rapidocr-onnxruntime
+```
+
+- 也可以在 `config_custom.yaml` 设 `MAP_OCR_ENABLED: true` 启动即开启；控制台开关
+  只改运行态，重启后恢复为配置默认值。
+
 ## 按键后端（Interception）
 
 默认走 **Interception 1.0.1 驱动注入**（`vendor/interception/`），游戏把按键当成真实键盘；
@@ -109,6 +126,7 @@ Auto-MapleStory/
 ├── tools/
 │   ├── convert_map_library.py # 地图库 → 平台拓扑转换工具
 │   ├── verify_yolo_logic.py   # 离线自检（无需游戏/不按键）
+│   ├── verify_map_ocr.py      # 地图名 OCR / 拓扑别名解析自检
 │   ├── verify_keyboard_backend.py
 │   └── verify_map_converter.py
 ├── docs/                     # 灰度清单/体检/审查文档

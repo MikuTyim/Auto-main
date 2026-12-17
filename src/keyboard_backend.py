@@ -36,6 +36,10 @@ INTERCEPTION_KEY_E0 = 0x02
 # 一个进程最多 10 个键盘设备（interception.h: INTERCEPTION_MAX_KEYBOARD）
 _INTERCEPTION_MAX_KEYBOARD = 10
 
+# 硬件 ID 是 UTF-16 宽字符串，实测可达 300+ 字节；缓冲区不足时
+# interception_get_hardware_id 会返回 0，导致误判为“枚举不到设备”
+_HARDWARE_ID_BUF_SIZE = 1024
+
 # 这些键名来自配置/宏，允许几种常见写法，统一成 pydirectinput 也认识的名字
 _ALIASES = {
     "arrowleft": "left",
@@ -297,7 +301,7 @@ class InterceptionBackend(_KeyBackend):
     def _find_keyboard(self, context):
         # 键盘设备号固定是 1..10；用硬件 ID 长度判断设备是否真实存在，
         # 只按 is_keyboard 会把不存在的号也当成可用。
-        buf = ctypes.create_string_buffer(256)
+        buf = ctypes.create_string_buffer(_HARDWARE_ID_BUF_SIZE)
         for device in range(1, _INTERCEPTION_MAX_KEYBOARD + 1):
             if not self._dll.interception_is_keyboard(device):
                 continue
@@ -571,7 +575,7 @@ def _probe_driver(dll_path):
     if not context:
         return False, 0, "驱动未安装或未加载（create_context 返回 NULL），需要安装后重启"
     try:
-        buf = ctypes.create_string_buffer(256)
+        buf = ctypes.create_string_buffer(_HARDWARE_ID_BUF_SIZE)
         devices = 0
         for device in range(1, _INTERCEPTION_MAX_KEYBOARD + 1):
             if not dll.interception_is_keyboard(device):

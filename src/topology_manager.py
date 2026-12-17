@@ -14,7 +14,9 @@
     感知哈希 + 块灰度均值。不引 torch/OCR 依赖，指纹库是普通 JSON；
   · 指纹库 = 拓扑目录下的 <地图名>.fp.json（用 tools/collect_map_fingerprint.py
     采集）。目录不存在/为空/JSON 损坏一律安全失效，只记警告；
-  · 预留地图名 OCR 回调：cfg.MAP_OCR_ENABLED=False 或未注入回调时直接跳过。
+  · 地图名 OCR 兜底：cfg.MAP_OCR_ENABLED / 控制台开关开启且注入回调时，指纹
+    未命中再用 OCR 识别小地图标题，并按索引键 / 拓扑 map_name / 地图库 mapName
+    解析到拓扑索引；未启用或未注入回调时直接跳过。
 
 为什么指纹不放在每帧主循环：块中位数降采样是纯 Python 遍历（约 6 万像素），
 只在“过图稳定后”触发一次，没必要也不应该每帧跑。
@@ -40,6 +42,11 @@ from .minimap_tracker import minimap_roi_points
 
 FINGERPRINT_SUFFIX = ".fp.json"
 FINGERPRINT_VERSION = 1
+
+
+def _normalize_ocr_text(text):
+    """OCR 文本归一化：只保留文字/数字并转小写，忽略空格与标点。"""
+    return "".join(ch.lower() for ch in str(text or "") if ch.isalnum())
 
 
 # ── 小地图指纹 ──────────────────────────────────────────────────────
@@ -250,9 +257,9 @@ def save_fingerprint(directory, name, frame, roi=None, size=None):
 def map_name_ocr_stub(_frame=None):
     """地图名 OCR 回调占位：未注入真实现时永远返回 None。
 
-    仓库不引 OCR/Paddle/torch，接入方（拓野或第三方插件）只要给
-    AutoMapleStory.map_ocr 赋一个 ``callable(frame) -> str|None`` 并把
-    cfg.MAP_OCR_ENABLED 打开，就会在指纹未命中时自动走 OCR 兜底。
+    主程序默认用 src/map_ocr.MapNameOCR（RapidOCR 可选依赖）作为实现；
+    测试或第三方插件也可以给 AutoMapleStory.map_ocr 注入任意
+    ``callable(frame) -> str|None``，并在开启 OCR 后于指纹未命中时兜底。
     """
     return None
 
@@ -435,6 +442,7 @@ class TopologyManager:
             else fingerprint_dir_of(self.directory))
         self.fingerprints = {}     # 地图名 -> 指纹 dict
         self.fp_errors = []
+        self._ocr_aliases = None   # 归一化 OCR 文本 -> 拓扑索引键（懒构建）
         self.scan()
 
     # ── 索引 ────────────────────────────────────────────────────────
@@ -469,6 +477,7 @@ class TopologyManager:
                     continue
                 stem = os.path.splitext(name)[0]
                 self.index[stem] = os.path.join(self.directory, name)
+        self._ocr_aliases = None
         self.scan_fingerprints()
         return self.index
 
@@ -583,11 +592,98 @@ class TopologyManager:
         return None, f"{name} 加载失败：{reason}"
 
     # ── 过图识图（第八阶段）──────────────────────────────────────────
-    def recognize(self, frame, ocr=None, roi=None, size=None):
+    def _build_ocr_aliases(self):
+        """构建 OCR 文本别名表：拓扑 map_name / 地图库 mapName -> 索引键。
+
+        只读取目录里的 JSON 元数据（不解析完整拓扑），并按需扫描一次后缓存；
+        scan() 重新扫描目录时清空缓存。
+        """
+        aliases = {}
+        metadata = {}
+        for name, path in self.index.items():
+            key = _normalize_ocr_text(name)
+            if key:
+                aliases.setdefault(key, name)
+            try:
+                with open(path, "r", encoding="utf-8") as fh:
+                    obj = json.load(fh)
+            except Exception:                                    # noqa: BLE001
+                continue
+            if not isinstance(obj, dict):
+                continue
+            metadata[name] = obj
+            map_name = obj.get("map_name")
+            if isinstance(map_name, str) and map_name.strip():
+                aliases.setdefault(_normalize_ocr_text(map_name), name)
+            extra = obj.get("ocr_aliases")
+            if isinstance(extra, (list, tuple)):
+                for alias in extra:
+                    if isinstance(alias, str) and alias.strip():
+                        aliases.setdefault(_normalize_ocr_text(alias), name)
+        # 地图库（与拓扑目录同级的 maps/）：mapName -> mapId，再映射到同名拓扑键。
+        maps_dir = os.path.join(os.path.dirname(os.path.abspath(self.directory)),
+                                "maps")
+        if os.path.isdir(maps_dir):
+            for name, obj in metadata.items():
+                ids = [str(name)]
+                for key in ("map_id", "mapId"):
+                    value = obj.get(key)
+                    if value is not None and str(value).strip():
+                        ids.append(str(value).strip())
+                for map_id in ids:
+                    path = os.path.join(maps_dir, map_id + ".json")
+                    if not os.path.isfile(path):
+                        continue
+                    try:
+                        with open(path, "r", encoding="utf-8") as fh:
+                            record = json.load(fh)
+                    except Exception:                            # noqa: BLE001
+                        continue
+                    if not isinstance(record, dict):
+                        continue
+                    map_name = record.get("mapName") or record.get("map_name")
+                    if isinstance(map_name, str) and map_name.strip():
+                        aliases.setdefault(_normalize_ocr_text(map_name), name)
+        return {key: value for key, value in aliases.items() if key}
+
+    def _ocr_alias_map(self):
+        aliases = getattr(self, "_ocr_aliases", None)
+        if aliases is None:
+            aliases = self._build_ocr_aliases()
+            self._ocr_aliases = aliases
+        return aliases
+
+    def resolve_ocr_text(self, text):
+        """把 OCR 文本解析成拓扑索引键；支持逐行/整句与别名模糊包含。"""
+        raw = str(text or "").strip()
+        if not raw:
+            return ""
+        index_norm = {_normalize_ocr_text(name): name for name in self.index}
+        lines = [line.strip() for line in raw.splitlines() if line.strip()]
+        candidates = [raw] + lines
+        for candidate in candidates:
+            norm = _normalize_ocr_text(candidate)
+            if not norm:
+                continue
+            if norm in index_norm:
+                return index_norm[norm]
+            aliases = self._ocr_alias_map()
+            if norm in aliases:
+                return aliases[norm]
+            for alias, name in sorted(aliases.items(),
+                                      key=lambda item: len(item[0]),
+                                      reverse=True):
+                if len(alias) >= 2 and alias in norm:
+                    return name
+        return ""
+
+    def recognize(self, frame, ocr=None, roi=None, size=None,
+                  ocr_enabled=None):
         """对当前帧认地图：先小地图指纹，未命中且有 OCR 回调时再走 OCR。
 
         只返回拓扑索引里存在的名字（否则 load() 也用不了）；未命中时把
         候选与分数留在结果的 candidates 里，供日志/HUD/diagnose 打印。
+        ocr_enabled=None 时沿用 cfg.MAP_OCR_ENABLED；主循环传入运行时开关。
         """
         names = set(self.index)
         if not names:
@@ -635,7 +731,9 @@ class TopologyManager:
                 best_reason = (f"候选打平 {best_score:.2f} vs {second:.2f}"
                                f"（需差 {float(cfg.MAP_FP_MARGIN):.2f}）")
 
-        if bool(cfg.MAP_OCR_ENABLED):
+        ocr_on = bool(cfg.MAP_OCR_ENABLED if ocr_enabled is None
+                      else ocr_enabled)
+        if ocr_on:
             # 未注入回调时用占位实现（返回 None），所以这里不需要判空
             handler = ocr if ocr is not None else map_name_ocr_stub
             text = ""
@@ -643,10 +741,13 @@ class TopologyManager:
                 text = str(handler(frame) or "").strip()
             except Exception as e:                               # noqa: BLE001
                 best_reason = f"{best_reason}；OCR 回调异常: {e}".strip("；")
-            if text and text in names:
-                return MapRecognition(name=text, score=1.0, source="ocr",
-                                      candidates=candidates)
             if text:
+                matched = self.resolve_ocr_text(text)
+                if matched:
+                    return MapRecognition(name=matched, score=1.0,
+                                          source="ocr",
+                                          candidates=candidates,
+                                          reason=f"OCR 命中 {text!r}")
                 best_reason = f"OCR 得到 {text!r}，不在拓扑索引里"
             elif ocr is None:
                 best_reason = f"{best_reason}；OCR 未注入回调".strip("；")

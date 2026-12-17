@@ -10,7 +10,7 @@ webui → 主循环的命令文件（第二步）：前端原子写 `logs/ui_com
   · ts 超过 COMMAND_MAX_AGE_SEC 的命令直接丢弃，避免“脚本没启动时点的暂停”
     在几分钟后启动时突然生效。
 
-命令只做白名单里的七件事，参数也只接受固定字段；任何越界都写进 ack.error，
+命令只做白名单里的固定几件事，参数也只接受固定字段；任何越界都写进 ack.error，
 不抛异常到主循环。
 """
 
@@ -39,8 +39,10 @@ CMD_SWITCH_MAP = "switch_map"
 CMD_SET_DISABLED = "set_disabled"
 CMD_CLEAR_PENALTIES = "clear_penalties"
 CMD_SET_ROUTE = "set_route"
+CMD_SET_OCR_FOLLOW = "set_ocr_follow"
 COMMANDS = (CMD_PAUSE, CMD_RESUME, CMD_STOP, CMD_SWITCH_MAP,
-            CMD_SET_DISABLED, CMD_CLEAR_PENALTIES, CMD_SET_ROUTE)
+            CMD_SET_DISABLED, CMD_CLEAR_PENALTIES, CMD_SET_ROUTE,
+            CMD_SET_OCR_FOLLOW)
 
 _ALLOWED_KEYS = ("seq", "ts", "cmd", "args")
 
@@ -157,6 +159,8 @@ def normalize_command(payload):
         }
     elif cmd == CMD_CLEAR_PENALTIES:
         args = {}
+    elif cmd == CMD_SET_OCR_FOLLOW:
+        args = {"enabled": _bool(args.get("enabled"), "enabled")}
     elif cmd == CMD_SET_ROUTE:
         waypoints = args.get("waypoints")
         if waypoints is None:
@@ -274,7 +278,7 @@ class CommandRouter:
     def __init__(self, *, fsm=None, topology=None, clock=time.time,
                  pause=None, resume=None, stop=None, switch_map=None,
                  set_disabled=None, clear_penalties=None, set_route=None,
-                 logger=logger):
+                 set_ocr_follow=None, logger=logger):
         self.fsm = fsm
         self._topology = topology
         self._clock = clock
@@ -287,6 +291,7 @@ class CommandRouter:
             CMD_SET_DISABLED: set_disabled,
             CMD_CLEAR_PENALTIES: clear_penalties,
             CMD_SET_ROUTE: set_route,
+            CMD_SET_OCR_FOLLOW: set_ocr_follow,
         }
         self.last_seq = -1
         self.last_ack = {"seq": None, "ok": None, "error": None}
@@ -358,6 +363,8 @@ class CommandRouter:
             return False, "未接线停机链路（main 必须注入 stop）"
         if cmd == CMD_SWITCH_MAP:
             return False, "未接线地图切换（main 必须注入 switch_map）"
+        if cmd == CMD_SET_OCR_FOLLOW:
+            return False, "未接线 OCR 跟随（main 必须注入 set_ocr_follow）"
         if cmd == CMD_SET_DISABLED:
             topo = self.topology()
             if topo is None:

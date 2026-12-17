@@ -94,6 +94,7 @@ from .diagnose import (
 from .line_switch import ChannelAction
 from .login_guard import LoginGuard
 from .low_hp_guard import LowHPGuard
+from .map_ocr import MapNameOCR
 from .minimap_tracker import LayerResolver
 from .monitor import AnomalyMonitor, CrowdGuard, other_player_list
 from .monster_state import MonsterTracker
@@ -322,6 +323,9 @@ class AutoMapleStory:
         self._session_started = event_mark()
         self.topology_source = "manual"
         self.topology_score = None
+        self._ocr_follow_enabled = bool(getattr(cfg, "MAP_OCR_ENABLED", False))
+        self.map_ocr = None
+        self.map_ocr_engine = None
         self._map_blocked_reason = ""
         self._map_blocked_at = 0.0
         self._override_event_at = 0.0
@@ -438,6 +442,7 @@ class AutoMapleStory:
             stop=self._emergency_release,
             switch_map=self._ui_switch_map,
             set_route=self._ui_set_route,
+            set_ocr_follow=self._ui_set_ocr_follow,
             logger=logger)
 
         # 第八阶段：掉线守护 + 低血兜底（默认关闭；关闭时主循环整块跳过）
@@ -610,6 +615,15 @@ class AutoMapleStory:
         else:
             logger.info("🛰️ 过图自动识图已关闭（MAP_AUTO_SWITCH_ENABLED=False），"
                         "F5/F6 手动切换仍可用")
+        if getattr(self, "_ocr_follow_enabled", False):
+            ok, err = self._ensure_map_ocr()
+            if ok:
+                logger.info("🔤 跟随 OCR 已启用（RapidOCR，地图名标题区识别）")
+            else:
+                logger.error("🔤 跟随 OCR 已配置开启但初始化失败：%s", err)
+        else:
+            logger.info("🔤 跟随 OCR 默认关闭（控制台可随时开关；"
+                        "需已安装 rapidocr-onnxruntime）")
         if self.diag_mode:
             logger.warning("🩺 诊断模式：已强制 dry-run；每 %.0fs 打印"
                            "分层/梯子匹配/接管/录制热键/过图识图候选状态",
@@ -772,6 +786,51 @@ class AutoMapleStory:
         self._apply_topology(topo, f"webui 切换地图 {name}", source="webui")
         return True, None
 
+    def _ensure_map_ocr(self):
+        """按需初始化地图名 OCR 引擎；返回 (ok, error)。"""
+        engine = getattr(self, "map_ocr_engine", None)
+        if engine is None:
+            engine = MapNameOCR()
+            self.map_ocr_engine = engine
+        ok, err = engine.ensure_engine()
+        if not ok:
+            return False, err or "OCR 引擎不可用"
+        self.map_ocr = engine.recognize
+        return True, None
+
+    def _ui_set_ocr_follow(self, args):
+        """控制台「跟随 OCR」开关：运行时启用/关闭地图名 OCR 兜底识别。"""
+        enabled = bool((args or {}).get("enabled"))
+        if enabled:
+            ok, err = self._ensure_map_ocr()
+            if not ok:
+                logger.error("🔤 跟随 OCR 启用失败：%s", err)
+                return False, err or "OCR 引擎不可用"
+        self._ocr_follow_enabled = enabled
+        if enabled:
+            logger.warning("🔤 跟随 OCR 已启用：过图稳定后按 OCR 地图名自动切换")
+        else:
+            logger.warning("🔤 跟随 OCR 已关闭")
+        return True, None
+
+    def _ocr_view(self):
+        """遥测里的 OCR 状态：开关、引擎可用性、最近识别文本与错误。"""
+        engine = getattr(self, "map_ocr_engine", None)
+        available = MapNameOCR.available()
+        error = ""
+        last_text = ""
+        if engine is not None:
+            error = str(getattr(engine, "last_error", "") or "")
+            last_text = str(getattr(engine, "last_text", "") or "")
+        if not available:
+            error = error or "未安装 rapidocr-onnxruntime"
+        return {
+            "enabled": bool(getattr(self, "_ocr_follow_enabled", False)),
+            "available": bool(available),
+            "last_text": last_text,
+            "error": error,
+        }
+
     def _ui_set_route(self, args):
         """路线命令：交给 ui_command.apply_route 分发（set_route 缺失时回退 apply_command）。
 
@@ -834,6 +893,7 @@ class AutoMapleStory:
                 layer_source=self.layer_band_source,
                 map_name=self.topology_manager.current,
                 route=self.ui_route,
+                ocr=self._ocr_view(),
                 paused=(self._ui_paused or self.anomaly.paused
                         or bool(self.crowd_guard.pause_requested)
                         or self._crowd_escalated),
@@ -1440,10 +1500,11 @@ class AutoMapleStory:
           · 判定器属性缺失（旧分支/测试用 __new__ 构造的实例）→ 惰性补建。
         主循环每帧都调这里，任何异常都会让整轮挂机直接退出。
         """
-        if not cfg.MAP_AUTO_SWITCH_ENABLED:
-            return None
         manager = getattr(self, "topology_manager", None)
         if manager is None or not manager.names:
+            return None
+        ocr_follow = bool(getattr(self, "_ocr_follow_enabled", False))
+        if not (cfg.MAP_AUTO_SWITCH_ENABLED or ocr_follow):
             return None
         self._emit_map_block_events(wall)
         event = self._map_watcher().update(
@@ -1500,7 +1561,10 @@ class AutoMapleStory:
         stable_ms = round(float(self._map_watcher().stable_for) * 1000.0, 1)
         manager = self.topology_manager
         manager.scan_fingerprints()      # 采集中/新增指纹无需重启即可生效
-        result = manager.recognize(img, ocr=getattr(self, "map_ocr", None))
+        ocr_enabled = bool(getattr(self, "_ocr_follow_enabled",
+                                  bool(cfg.MAP_OCR_ENABLED)))
+        result = manager.recognize(img, ocr=getattr(self, "map_ocr", None),
+                                   ocr_enabled=ocr_enabled)
         self.map_recognition = result
         if not result.name:
             self._map_switch_note = (

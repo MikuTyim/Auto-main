@@ -178,11 +178,6 @@ a{color:var(--red2)}
   cursor:pointer;font-size:11px;line-height:1;padding:2px 0;
 }
 .wpRow .wpNote{grid-column:2 / span 3;font-size:9.5px;color:var(--muted)}
-.disabledPanel{opacity:.55;background:#efe8d8;filter:grayscale(.4)}
-.wipTag{
-  font-family:var(--mono);font-size:9.5px;color:#8f1d16;background:#ffe8e4;
-  border:1.5px solid var(--red);border-radius:999px;padding:0 6px;
-}
 .list.edgeToggles{max-height:180px}
 .edgeRow{display:grid;grid-template-columns:15px minmax(0,1fr) auto;gap:5px;align-items:center;padding:1px 0}
 .edgeRow span{word-break:break-all}
@@ -275,10 +270,14 @@ a{color:var(--red2)}
           </div>
           <div class="list" id="mapList"><span class="empty">尚未读取 /api/maps</span></div>
         </div>
-        <div class="panel disabledPanel" id="ocrPanel">
-          <h3>跟随 OCR <span class="wipTag">未实现</span></h3>
-          <label class="checkRow"><input type="checkbox" id="ocrFollow" disabled> 过图后按 OCR 地图名自动切换</label>
-          <div class="list" style="margin-top:5px"><span class="empty">后端只做小地图指纹识图，OCR 回调未接线，本开关灰显。</span></div>
+        <div class="panel" id="ocrPanel">
+          <h3>跟随 OCR <span id="ocrTag">—</span></h3>
+          <label class="checkRow"><input type="checkbox" id="ocrFollow"> 过图后按 OCR 地图名自动切换</label>
+          <div class="kv" style="margin-top:6px">
+            <span>引擎</span><b id="ocrEngine">—</b>
+            <span>最近识别</span><b id="ocrLastText">—</b>
+          </div>
+          <div class="list" style="margin-top:5px"><span class="empty" id="ocrNote">勾选后启用 RapidOCR 地图名识别，过图稳定后按地图名热切拓扑。</span></div>
         </div>
         <div class="panel">
           <h3>巡逻航点 <span id="routeTag">—</span></h3>
@@ -370,6 +369,7 @@ let routeLoadedFor = "";
 // 禁用边开关的本地期望值：命令到 cmd_ack 之间来回抖动会让复选框闪。
 const edgePending = new Map();
 let edgeRows = [];
+let ocrPending = null;
 let lastSeq = 0;
 
 const $ = (id) => document.getElementById(id);
@@ -421,6 +421,25 @@ function renderStatus(t) {
   text("routeWaypoints", route.waypoints);
   text("routeIndex", route.index);
   $("routeTag").textContent = route.enabled ? "启用" : "关闭";
+
+  const ocr = t.ocr || {};
+  const ocrBox = $("ocrFollow");
+  if (ocrBox) {
+    if (ocrPending !== null && !!ocr.enabled === ocrPending) ocrPending = null;
+    if (ocrPending !== null) ocrBox.checked = ocrPending;
+    else ocrBox.checked = !!ocr.enabled;
+    ocrBox.disabled = (ocr.available === false) && !ocr.enabled;
+  }
+  text("ocrTag", ocr.enabled ? "启用" : "关闭");
+  text("ocrEngine", ocr.available ? (ocr.error ? "异常" : "RapidOCR") : "不可用");
+  text("ocrLastText", ocr.last_text || null);
+  const ocrNote = $("ocrNote");
+  if (ocrNote) {
+    if (ocr.error) ocrNote.textContent = "OCR：" + ocr.error;
+    else if (!ocr.available) ocrNote.textContent = "未安装 rapidocr-onnxruntime；安装后刷新页面即可启用。";
+    else if (ocr.enabled) ocrNote.textContent = "已启用：过图稳定后识别小地图标题区地图名并自动切换拓扑。";
+    else ocrNote.textContent = "勾选后启用 RapidOCR 地图名识别，过图稳定后按地图名热切拓扑。";
+  }
 
   const ack = t.cmd_ack || {};
   text("ackSeq", ack.seq);
@@ -1080,6 +1099,15 @@ $("wpAdd").addEventListener("click", () => {
 });
 $("routeSave").addEventListener("click", saveRoute);
 $("routeEnabledInput").addEventListener("change", () => { routeDirty = true; });
+$("ocrFollow").addEventListener("change", () => {
+  if ($("ocrFollow").disabled) return;
+  const wanted = $("ocrFollow").checked;
+  ocrPending = wanted;
+  sendCommand("set_ocr_follow", {enabled: wanted});
+  setTimeout(() => {
+    if (ocrPending === wanted) ocrPending = null;
+  }, 2000);
+});
 $("penaltyClear").addEventListener("click", () => {
   if (!window.confirm("清空失败边惩罚？之后规划会重新尝试这些边。")) return;
   sendCommand("clear_penalties", {});

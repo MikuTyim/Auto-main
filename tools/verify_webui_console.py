@@ -11,7 +11,7 @@
   · HTTP：/api/telemetry（200 原样 / 503 空壳）、/api/command、
     /api/topology（as_dict 含 executable）、/api/nav_state、/api/maps；
   · 页面：console.html 含 250ms 轮询与 4Hz 提示；右侧编辑面板（切图下拉、
-    OCR 灰显、航点增删改/保存、惩罚表/清空、禁用边开关与不可执行灰显）；
+    跟随 OCR 开关与状态、航点增删改/保存、惩罚表/清空、禁用边开关与不可执行灰显）；
     顶部待命只显示不发命令；GET / 返回控制台。
 
 跑法：python -m tools.verify_webui_console
@@ -134,7 +134,9 @@ def test_schema():
     base = tm.empty_payload(ts=123.0)
     check("顶层字段齐全", set(base) == {
         "ts", "map", "state", "minimap", "player", "path",
-        "edge_state", "route", "cmd_ack"}, sorted(base))
+        "edge_state", "route", "ocr", "cmd_ack"}, sorted(base))
+    check("ocr 字段齐全", set(base["ocr"]) == {
+        "enabled", "available", "last_text", "error"}, sorted(base["ocr"]))
     check("minimap 字段齐全", set(base["minimap"]) == {
         "band", "source", "valid", "x", "y", "cost_ms",
         "latency_ms", "age"}, sorted(base["minimap"]))
@@ -153,6 +155,8 @@ def test_schema():
             "disabled": [{"action": "drop", "from": 2, "to": 3},
                          ("jump", 1, 3)]},
         "route": {"enabled": 1, "waypoints": [1, 2, 3], "index": 1},
+        "ocr": {"enabled": 1, "available": 0, "last_text": 123,
+                "error": None},
         "cmd_ack": {"seq": "5", "ok": 0, "error": 3},
     })
     check("ts 非法回退有限值", isinstance(bad["ts"], float)
@@ -177,6 +181,9 @@ def test_schema():
     check("cmd_ack seq 转整数", bad["cmd_ack"]["seq"] == 5)
     check("cmd_ack ok 转布尔", bad["cmd_ack"]["ok"] is False)
     check("cmd_ack error 转文本", bad["cmd_ack"]["error"] == "3")
+    check("ocr 字段归一化", bad["ocr"] == {
+        "enabled": True, "available": False, "last_text": "123",
+        "error": ""}, bad["ocr"])
 
 
 def test_build_payload():
@@ -356,6 +363,18 @@ def test_waypoints():
     check("恰好上限数量可用",
           len(limit["args"]["waypoints"]) == uc.ROUTE_MAX_WAYPOINTS)
 
+    ocr_cmd = uc.normalize_command({
+        "seq": 7, "cmd": "set_ocr_follow", "args": {"enabled": True}})
+    check("set_ocr_follow 归一化 enabled",
+          ocr_cmd["args"] == {"enabled": True}, ocr_cmd["args"])
+    for bad_ocr in ({}, {"enabled": "yes"}, {"enabled": 1}):
+        try:
+            uc.normalize_command({"seq": 8, "cmd": "set_ocr_follow",
+                                  "args": bad_ocr})
+            check(f"set_ocr_follow 非法 {bad_ocr!r} 被拒", False, "未抛错")
+        except ValueError:
+            check(f"set_ocr_follow 非法 {bad_ocr!r} 被拒", True)
+
 
 def test_route_wiring():
     print("\n【4c】set_route 接线：FSM 只有 apply_command 入口")
@@ -428,11 +447,13 @@ def test_router():
     print("\n【5】命令路由与 ack")
     fsm = FakeFSM()
     topo = fsm.topology
-    calls = {"stop": 0}
+    calls = {"stop": 0, "ocr": []}
     router = uc.CommandRouter(
         fsm=fsm, topology=topo,
         stop=lambda _args: calls.__setitem__("stop", calls["stop"] + 1),
-        set_route=None)
+        set_route=None,
+        set_ocr_follow=lambda args: (
+            calls["ocr"].append(args) or (True, None)))
 
     ack = router.apply({"seq": 10, "ts": time.time(),
                         "cmd": "pause", "args": {}}, now=1.0)
@@ -470,10 +491,20 @@ def test_router():
     ack = router.apply({"seq": 15, "ts": time.time(), "cmd": "stop", "args": {}})
     check("stop 重复 seq 不重复调用", calls["stop"] == 1, calls)
 
+    ack = router.apply({"seq": 16, "ts": time.time(), "cmd": "set_ocr_follow",
+                        "args": {"enabled": True}})
+    check("set_ocr_follow 走注入处理器",
+          ack["ok"] is True and calls["ocr"] == [{"enabled": True}],
+          calls["ocr"])
+
     bare = uc.CommandRouter(fsm=FakeFSM())
     ack = bare.apply({"seq": 1, "ts": time.time(), "cmd": "stop", "args": {}})
     check("未接线 stop 明确失败", ack["ok"] is False and "停机" in ack["error"],
           ack)
+    ack = bare.apply({"seq": 2, "ts": time.time(), "cmd": "set_ocr_follow",
+                      "args": {"enabled": False}})
+    check("未接线 set_ocr_follow 明确失败",
+          ack["ok"] is False and "OCR" in ack["error"], ack)
 
 
 # ───────────────────────── 6. HTTP 数据面 ─────────────────────────
@@ -661,9 +692,10 @@ def test_http():
         check("切图下拉读 /api/maps",
               'id="mapSelect"' in text and '"/api/maps"' in text
               and 'switch_map", {name' in text)
-        check("跟随 OCR 灰显并标注未实现",
-              "未实现" in text and 'id="ocrFollow" disabled' in text
-              and "disabledPanel" in text)
+        check("跟随 OCR 开关可操作并接线命令",
+              'id="ocrFollow"' in text and "disabledPanel" not in text
+              and "未实现" not in text
+              and 'sendCommand("set_ocr_follow"' in text)
         check("航点编辑：增删改 + 保存走命令文件",
               all(x in text for x in ('id="wpAdd"', 'id="wpList"',
                                       'id="routeSave"', "collectWaypoints",

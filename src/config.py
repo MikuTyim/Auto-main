@@ -466,7 +466,9 @@ MAP_STABLE_DIFF = 1.2
 MAP_CHANGE_SETTLE_MAX_SEC = 20.0
 # 两次自动切图的最小间隔：读图动画可能引起二次突变，避免来回抖动
 MAP_SWITCH_COOLDOWN_SEC = 6.0
-# 预留地图名区域 OCR：默认关闭。接入方给 main 注入回调即可，不引入 OCR 依赖
+# 地图名区域 OCR：默认关闭；开启后使用内置 RapidOCR（可选依赖，按需导入）在指纹
+# 未命中时识别小地图标题区地图名，并按拓扑索引/map_name/地图库别名兜底切图。
+# 控制台「跟随 OCR」开关可在运行时启停，无需重启进程。
 MAP_OCR_ENABLED = False
 
 # ----- 玩家本体识别/跟踪 -----

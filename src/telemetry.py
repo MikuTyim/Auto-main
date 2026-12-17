@@ -99,6 +99,8 @@ def empty_payload(ts=None):
         "path": {"goal": None, "steps": 0, "index": 0},
         "edge_state": {"penalties": [], "disabled": []},
         "route": {"enabled": False, "waypoints": 0, "index": 0},
+        "ocr": {"enabled": False, "available": False,
+                "last_text": "", "error": ""},
         "cmd_ack": {"seq": None, "ok": None, "error": None},
     }
 
@@ -217,6 +219,14 @@ def normalize_payload(payload):
         "enabled": bool(raw_route.get("enabled")),
         "waypoints": max(0, _int_or_none(waypoints) or 0),
         "index": max(0, _int_or_none(raw_route.get("index")) or 0),
+    }
+
+    raw_ocr = _section(src.get("ocr"))
+    base["ocr"] = {
+        "enabled": bool(raw_ocr.get("enabled")),
+        "available": bool(raw_ocr.get("available")),
+        "last_text": _text(raw_ocr.get("last_text")),
+        "error": _text(raw_ocr.get("error")),
     }
 
     raw_ack = _section(src.get("cmd_ack"))
@@ -385,7 +395,7 @@ def state_view(fsm=None, running=True, paused=False, explicit=None):
 def build_payload(*, running=True, fsm=None, topology=None, minimap=None,
                   minimap_cost_ms=None, player=None, layer_band=None,
                   layer_source="screen", map_name="", map_id=None,
-                  route=None, paused=False, cmd_ack=None, ts=None,
+                  route=None, ocr=None, paused=False, cmd_ack=None, ts=None,
                   velocity=None, snapshot=None):
     """主循环每帧可调用的组包入口；真正的 4Hz 节流在 TelemetryWriter 里。"""
     snap = snapshot if isinstance(snapshot, dict) else fsm_snapshot(fsm)
@@ -441,6 +451,11 @@ def build_payload(*, running=True, fsm=None, topology=None, minimap=None,
 
     route_block = _section(snap.get("route"))
     base["route"] = route_block or route_state(fsm, route)
+
+    ocr_block = _section(ocr)
+    if not ocr_block:
+        ocr_block = _section(snap.get("ocr"))
+    base["ocr"] = ocr_block
 
     # cmd_ack 只由主循环知道（snapshot_state 不参与命令执行），显式传入优先。
     ack_block = _section(cmd_ack)
