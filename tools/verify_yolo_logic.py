@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import os
 import random
+import re
 import sys
 import types
 
@@ -45,7 +46,8 @@ from src.controller import (  # noqa: E402
 from src.detector import (  # noqa: E402
     LEGACY_CLASS_NAMES, Detection, FrameDetections, YoloDetector,
     parse_data_yaml_names_text, read_classes_txt, read_data_yaml_names,
-    resolve_class_ids, resolve_name_table, resolve_roles, usable_names,
+    resolve_class_ids, resolve_name_table, resolve_roles, reuse_detections,
+    usable_names,
 )
 from src.hp_bar_detector import (  # noqa: E402
     MonsterHPBarDetector, hp_ratio_from_width, is_dying_ratio, monster_hp_roi,
@@ -59,7 +61,7 @@ from src.custom_config import (  # noqa: E402
 )
 from src.dash import DashSkill  # noqa: E402
 from src.diagnose import (  # noqa: E402
-    build_diagnose_lines, minimap_log_text, player_detect_text,
+    build_diagnose_lines, frame_age_text, minimap_log_text, player_detect_text,
 )
 from src.line_switch import ChannelAction  # noqa: E402
 from src.login_guard import LoginGuard  # noqa: E402
@@ -5725,6 +5727,108 @@ def test_topology_ladder_without_ladder_class():
         restore()
 
 
+# ─────────────── 抓帧时间戳贯穿 / 沿用帧不当新观测 ───────────────
+
+def test_frame_timestamps():
+    print("\n【75】抓帧时间戳贯穿 / 沿用帧不当新观测")
+    main_mod, import_error = _import_main_for_test()
+    if main_mod is None:
+        check("可导入 src.main（pywin32/mss 齐全）", False, import_error)
+        return
+    rect = {"left": 0, "top": 0, "width": 4, "height": 3}
+    frames = [np.zeros((3, 4, 3), dtype=np.uint8) for _ in range(3)]
+    feed = iter(frames)
+    cap = main_mod.ScreenCapture(grabber=lambda _r: next(feed))
+    metas = []
+    for ts in (10.0, 10.033, 10.071):
+        img, meta = cap.capture_frame(rect, ts=ts)
+        metas.append(meta)
+    check("抓帧成功返回图像与元数据",
+          all(m.ok for m in metas) and all(m.frame_id for m in metas))
+    ids = [m.frame_id for m in metas]
+    check("帧号严格递增且不重复",
+          ids == [1, 2, 3] and len(set(ids)) == 3, ids)
+    stamps = [m.captured_at for m in metas]
+    check("采集时刻单调递增",
+          all(b > a for a, b in zip(stamps, stamps[1:])), stamps)
+    check("元数据记录墙钟与尺寸",
+          all(m.captured_wall > 0 and (m.width, m.height) == (4, 3)
+              for m in metas), (metas[-1].captured_wall, metas[-1].width))
+
+    fail_cap = main_mod.ScreenCapture(grabber=lambda _r: None)
+    img, meta = fail_cap.capture_frame(rect, ts=9.0)
+    check("抓帧失败：返回 None 且原因可见",
+          img is None and meta.ok is False and "empty" in meta.reason,
+          (img, meta.reason))
+    small_cap = main_mod.ScreenCapture(
+        grabber=lambda _r: np.zeros((2, 2, 3), dtype=np.uint8))
+    img, meta = small_cap.capture_frame(rect, ts=9.5)
+    check("尺寸不一致要标记 size_mismatch",
+          img is not None and meta.reason == "size_mismatch", meta.reason)
+    check("失败帧同样占用帧号（保证不重复）", meta.frame_id == 1, meta.frame_id)
+
+    frame = FrameDetections(width=4, height=3, capture_ts=1.0,
+                            capture_wall=50.0, frame_id=7)
+    reused = reuse_detections(frame)
+    check("沿用帧复制并标 same_frame",
+          reused.same_frame is True and frame.same_frame is False)
+    check("沿用帧保留原帧号/采集时刻",
+          reused.frame_id == 7 and reused.capture_ts == 1.0, reused.frame_id)
+    check("复用次数累加", reuse_detections(reused).reuse_count == 2)
+
+    text = frame_age_text(
+        FrameDetections(capture_ts=100.0, detect_ts=100.04, frame_id=3), 100.05)
+    check("帧龄格式固定（采集→检测→决策）",
+          re.fullmatch(r"帧龄 cap_det=40\.0ms det_dec=10\.0ms "
+                       r"total=50\.0ms id=3 same=0", text) is not None, text)
+    reused_text = frame_age_text(reused, 2.0)
+    check("沿用帧年龄带 same=1 且 id 不变",
+          "same=1" in reused_text and "id=7" in reused_text, reused_text)
+
+    d = YoloDetector.__new__(YoloDetector)
+    d.model = lambda _img, **_kwargs: []
+    d.class_filter = None
+    d.last_frame = FrameDetections()
+    blank = np.zeros((6, 8, 3), dtype=np.uint8)
+    f1 = d.detect(blank, capture_ts=10.0, frame_id=1, capture_wall=100.0)
+    f2 = d.detect(blank, capture_ts=10.033, frame_id=2, capture_wall=100.033)
+    check("检测结果携带采集时刻/帧号/墙钟",
+          f1.capture_ts == 10.0 and f1.frame_id == 1
+          and f1.capture_wall == 100.0, f1.capture_ts)
+    check("帧号不重复且检测完成时刻不早于采集",
+          f2.frame_id == 2 and f2.same_frame is False
+          and f2.detect_ts >= f2.capture_ts, f2.detect_ts)
+
+    clock = FakeClock(0.0)
+    tracker = PlayerLostTracker(clock=clock, grace_sec=0.45, lost_sec=2.0,
+                                retry_interval_sec=10.0, warn_interval_sec=10.0)
+    tracker.select_player = lambda frame, _last=None: (
+        frame.players[0] if frame.players else None)
+    dets = FrameDetections(width=1000, height=600, capture_wall=0.0)
+    dets.players = [det("Player", 500, 400, 50, 80, 0.9, 4)]
+    player, pick = tracker.update(dets, 0.0)
+    check("真实帧记为新观测",
+          player is not None and pick == "ok" and tracker.last_seen == 0.0,
+          (pick, tracker.last_seen))
+
+    same = reuse_detections(dets)
+    states = []
+    for step in range(1, 12):
+        clock.set(step * 0.1)
+        player, pick = tracker.update(same, clock.t,
+                                      obs_ts=same.capture_wall)
+        states.append((pick, tracker.state))
+    check("沿用帧不刷新最后观测时刻", tracker.last_seen == 0.0,
+          tracker.last_seen)
+    check("沿用帧仍给位置但状态按时变老",
+          states[0][0] == "same" and states[-1][1] in ("retry", "lost"),
+          states[-1])
+    clock.set(2.5)
+    tracker.update(same, clock.t, obs_ts=same.capture_wall)
+    check("沿用帧超过 lost 阈值最终判 lost", tracker.state == "lost",
+          tracker.state)
+
+
 def main():
     test_parse_excludes_player()
     test_select_player()
@@ -5786,6 +5890,7 @@ def main():
     test_map_switch_integration()
     test_map_switch_no_topology()
     test_foreign_map_json_rejected()
+    test_frame_timestamps()
     test_apply_topology_signature()
     test_hotkey_failure_visible()
     test_event_format()

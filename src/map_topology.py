@@ -70,6 +70,9 @@ y_band 怎么填：
     文件缺失/半截内容只降级为空表并记 state_errors，不影响主循环；
   · sidecar 按地图名分组（maps.<地图名>.disabled_edges）：同一目录里多张图的
     platform_id 都从 1 开始，平铺会互相污染。
+  · 同一分组里的 maps.<地图名>.route 是巡逻航点（第二步控制台用）：
+    {"enabled": bool, "waypoints": [[x, band], ...]}，与禁用边共用一份 sidecar
+    与同一套原子写，但两块内容互不覆盖——写禁用边不能把航点冲掉（反之亦然）。
 
 示例文件：map_data/topology_example.json 与 map_data/topologies/example_map.json
 带 "sample": true，只能当模板复制，TopologyManager.load / preflight 会拒绝把
@@ -156,6 +159,56 @@ def _disabled_entries(block, errors, where):
     return out
 
 
+def normalize_route(data, errors=None):
+    """把 sidecar/控制台命令里的 route 块规整成 {"enabled", "waypoints"}。
+
+    航点格式 [x, band]：x 必填（画面像素），band 可空（None=不限定层）。
+    坏航点只丢这一条并记 errors，绝不抛异常——nav_state.json 是人工也会改的
+    文件，半截数据不能把整段巡逻打断；返回值一定是可直接快照的纯数据，
+    不含 tuple/自定义对象，控制台拿去序列化不会踩类型。
+    """
+    out = {"enabled": False, "waypoints": []}
+    if not isinstance(data, dict):
+        if errors is not None and data:
+            errors.append("route 不是 JSON 对象，已忽略")
+        return out
+    out["enabled"] = bool(data.get("enabled"))
+    raw = data.get("waypoints")
+    if raw is None:
+        return out
+    if not isinstance(raw, (list, tuple)):
+        if errors is not None:
+            errors.append("route.waypoints 不是列表，已忽略")
+        return out
+    for index, item in enumerate(raw):
+        try:
+            if isinstance(item, dict):
+                x = float(item["x"])
+                band = item.get("band")
+            else:
+                x = float(item[0])
+                band = item[1] if len(item) > 1 else None
+        except Exception as e:                                   # noqa: BLE001
+            if errors is not None:
+                errors.append(f"route.waypoints[{index}] 字段非法: {e}")
+            continue
+        if not math.isfinite(x):
+            if errors is not None:
+                errors.append(f"route.waypoints[{index}] x 不是有限数，已忽略")
+            continue
+        if band is None:
+            band_value = None
+        else:
+            try:
+                band_value = int(band)
+            except Exception as e:                               # noqa: BLE001
+                if errors is not None:
+                    errors.append(f"route.waypoints[{index}] band 非法: {e}")
+                continue
+        out["waypoints"].append([x, band_value])
+    return out
+
+
 class NavStateFile:
     """一张地图的导航状态 sidecar（nav_state.json）读写。
 
@@ -211,6 +264,29 @@ class NavStateFile:
         # 兼容手写的平铺格式：{"disabled_edges": [...]}
         return _disabled_entries(data, self.last_errors, self.map_key)
 
+    def read_route(self):
+        """读当前地图的 route 块；没有/损坏返回 {}（原因进 last_errors）。
+
+        只认分组格式 maps.<地图名>.route：平铺格式没有“这张图的航点”语义，
+        拿别的图/整份文件的 route 去巡逻会走到完全不相干的坐标。
+        """
+        self.last_errors = []
+        try:
+            with open(self.path, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+        except FileNotFoundError:
+            return {}
+        except Exception as e:                                   # noqa: BLE001
+            self.last_errors.append(f"读取导航状态 {self.path} 失败: {e}")
+            return {}
+        if not isinstance(data, dict):
+            self.last_errors.append(f"导航状态 {self.path} 不是 JSON 对象，已忽略")
+            return {}
+        maps = data.get("maps")
+        block = maps.get(self.map_key) if isinstance(maps, dict) else None
+        route = block.get("route") if isinstance(block, dict) else None
+        return route if isinstance(route, dict) else {}
+
     # ── 写 ──────────────────────────────────────────────────────────
     def _read_raw(self):
         try:
@@ -223,26 +299,9 @@ class NavStateFile:
             return {}
         return data if isinstance(data, dict) else {}
 
-    def write(self, entries):
-        """原子写当前地图的禁用边；返回 (ok, 路径或原因)。
-
-        保留文件里其它地图的分组：同一拓扑目录通常有多张图，整份覆盖会把
-        别的图刚拉黑的边清掉。
-        """
+    def _write_payload(self, payload):
+        """先写 .tmp 再 os.replace 的原子落盘（禁用边与航点共用）。"""
         try:
-            maps = self._read_raw().get("maps")
-            maps = dict(maps) if isinstance(maps, dict) else {}
-            maps[self.map_key] = {
-                "disabled_edges": [
-                    {"action": action, "from": int(from_id), "to": int(to_id)}
-                    for action, from_id, to_id in sorted(entries)
-                ],
-            }
-            payload = {
-                "version": NAV_STATE_VERSION,
-                "updated": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                "maps": maps,
-            }
             directory = os.path.dirname(self.path)
             if directory:
                 os.makedirs(directory, exist_ok=True)
@@ -261,6 +320,48 @@ class NavStateFile:
                 pass
             return False, f"写导航状态 {self.path} 失败: {e}"
         return True, self.path
+
+    def _payload_with(self, key, value):
+        """读整份文件 → 只替换当前地图 block 里的一个键 → 返回待写 payload。
+
+        保留文件里其它地图的分组与当前地图的其它键：同一拓扑目录通常有多张图，
+        整份覆盖会把别的图刚拉黑的边/刚设的航点一起清掉。
+        """
+        maps = self._read_raw().get("maps")
+        maps = dict(maps) if isinstance(maps, dict) else {}
+        block = maps.get(self.map_key)
+        block = dict(block) if isinstance(block, dict) else {}
+        block[key] = value
+        maps[self.map_key] = block
+        return {
+            "version": NAV_STATE_VERSION,
+            "updated": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "maps": maps,
+        }
+
+    def write(self, entries):
+        """原子写当前地图的禁用边；返回 (ok, 路径或原因)。
+
+        只替换 disabled_edges 这一块，航点 route 与其它地图分组原样保留。
+        """
+        payload = self._payload_with("disabled_edges", [
+            {"action": action, "from": int(from_id), "to": int(to_id)}
+            for action, from_id, to_id in sorted(entries)
+        ])
+        return self._write_payload(payload)
+
+    def write_route(self, enabled, waypoints):
+        """原子写当前地图的巡逻航点；返回 (ok, 路径或原因)。
+
+        waypoints 由 normalize_route 规整过，这里只做最后一层数值固化
+        （x 转 float、band 转 int/None），保证落盘 JSON 里没有 tuple。
+        """
+        payload = self._payload_with("route", {
+            "enabled": bool(enabled),
+            "waypoints": [[float(x), None if band is None else int(band)]
+                          for x, band in (waypoints or ())],
+        })
+        return self._write_payload(payload)
 
 
 @dataclass(frozen=True)
@@ -339,11 +440,14 @@ class MapTopology:
     """平台节点 + 有向连通边；空拓扑 active=False，调用方应回退纯分层模式。"""
 
     def __init__(self, platforms=None, edges=None, errors=None, source="",
-                 sample=False):
+                 sample=False, map_name=""):
         self.platforms = list(platforms or ())
         self.edges = list(edges or ())
         self.errors = list(errors or ())
         self.source = str(source or "")
+        # JSON 里的 map_name 只用于显示（控制台快照的 map.name）；索引键仍是文件名。
+        # 以前它在解析时被丢掉，快照只能拿到路径，人工核对“这是哪张图”很费劲。
+        self.map_name = str(map_name or "").strip()
         # 示例/模板拓扑（JSON 里 "sample": true）：能解析、能当文档看，但绝不能
         # 被 F5/F6 或自动识图激活去挂机——示例坐标全是编的，按它走只会掉台。
         self.sample = bool(sample)
@@ -661,6 +765,9 @@ class MapTopology:
             "edges": [edge.as_dict() for edge in self.edges]}
         if self.sample:
             data["sample"] = True
+        # 只有真的填了才写回，空拓扑的 as_dict 保持原有结构（旧调用方直接比字典）
+        if self.map_name:
+            data["map_name"] = self.map_name
         return data
 
 
@@ -835,9 +942,14 @@ def parse_topology(data, source=""):
             errors.append(f"edges[{index}] 坐标缺失/非法: {e}")
 
     sample = bool(isinstance(data, dict) and data.get("sample"))
+    # map_name 只保留在内存里给日志/控制台看；索引键仍由文件名决定。
+    map_name = str((data.get("map_name") if isinstance(data, dict) else "")
+                   or "").strip()
     if _validate_frame(platforms, edges, errors):
-        return MapTopology(errors=errors, source=source, sample=sample)
-    return MapTopology(platforms, edges, errors, source, sample=sample)
+        return MapTopology(errors=errors, source=source, sample=sample,
+                           map_name=map_name)
+    return MapTopology(platforms, edges, errors, source, sample=sample,
+                       map_name=map_name)
 
 
 def load_topology(path=None, data=None):

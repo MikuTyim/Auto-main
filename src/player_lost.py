@@ -30,6 +30,7 @@ PICK_RETRY = "retry"
 PICK_RETRY_HIT = "retry_ok"
 PICK_LOST = "lost"
 PICK_NONE = "none"
+PICK_SAME = "same"      # 沿用帧：位置可用，但不是新观测，不刷新 last_seen
 
 
 class PlayerLostTracker:
@@ -84,26 +85,37 @@ class PlayerLostTracker:
         self._hook_ok = False
 
     # ── 对外主入口 ──────────────────────────────────────────────────
-    def update(self, frame, now, retry_detect=None):
+    def update(self, frame, now, retry_detect=None, obs_ts=None):
         """喂一帧检测结果，返回 (player, pick)。
 
         retry_detect(roi, conf) 由 main 注入（内部走 detector 的 ROI/低阈值
         推理）；为 None 时只做 grace 与 lost 判定，不发起局部重试。
+
+        obs_ts：这帧检测结果的**采集时刻**（墙钟）。主循环推理节流时会沿用
+        上一帧 FrameDetections（same_frame=True），此时必须传旧帧的采集时刻，
+        否则沿用帧会被反复当成新观测，玩家丢了也永远进不了 grace/lost。
         """
         now = float(now)
+        obs_ts = now if obs_ts is None else float(obs_ts)
+        same_frame = bool(getattr(frame, "same_frame", False))
         self._remember_size(frame)
         player = self._pick(frame, now)
-        if player is not None:
-            self._mark_found(player, now)
+        if player is not None and not same_frame:
+            self._mark_found(player, obs_ts)
             return player, PICK_OK
 
         if self.last_detection is None or self.last_seen is None:
             self.state = "no_player"
+            if same_frame:
+                return player, (PICK_SAME if player is not None
+                                else PICK_NONE)
             return None, self._fallback_pick(frame)
 
         age = max(0.0, now - self.last_seen)
         if age <= self.grace_sec:
             self.state = "grace"
+            if same_frame:
+                return player or self.last_detection, PICK_SAME
             return self.last_detection, PICK_CARRY
 
         if age <= self.lost_sec:
@@ -197,11 +209,12 @@ class PlayerLostTracker:
             "👤 玩家仍丢失 %.1fs：已抬键暂停，未配置恢复钩子，等待人工/客户端恢复",
             age)
 
-    def _mark_found(self, player, now):
+    def _mark_found(self, player, seen_at):
+        """记一次**真实观测**：last_seen 用采集时刻，不用处理时刻。"""
         recovered = self._lost_fired
         self.last_detection = player
         self.last_pos = player.center
-        self.last_seen = now
+        self.last_seen = seen_at
         self.lost_since = None
         self.state = "ok"
         self._lost_fired = False
@@ -212,7 +225,7 @@ class PlayerLostTracker:
             self.log.info("✅ 玩家重新出现，丢失状态解除")
             if self.on_recover is not None:
                 try:
-                    self.on_recover(now)
+                    self.on_recover(seen_at)
                 except Exception:                                # noqa: BLE001
                     self.log.exception("👤 玩家恢复回调异常（不影响主循环）")
 
