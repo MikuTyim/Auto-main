@@ -18,6 +18,17 @@
     GET  /api/nav_state         返回当前地图的 nav_state.json sidecar 快照
     GET  /api/maps              返回拓扑目录里可用地图（索引键 + 展示名）
 
+第三步·拓扑编辑器（/editor，写入面，安全边界比只读接口更严）：
+
+    GET  /editor                拓扑编辑页（?map=<name> 载入对应拓扑）
+    GET  /api/topology?name=&raw=1
+                                编辑器加载：绕过 sample/未激活的挂机门禁，
+                                但仍只允许拓扑目录索引里的文件名
+    POST /api/topology/validate 用真实 parse_topology 校验，返回可展示的错误
+    POST /api/topology/save     校验通过后 .tmp + os.replace 原子写 <name>.json
+    POST /api/topology/route    按拓扑生成巡逻航点；save=true 时原子写
+                                nav_state.json 的 maps.<map>.route
+
 页面每 250ms（4Hz）轮询 /api/telemetry；命令结果由主循环写回 telemetry 的
 cmd_ack，页面无需长连接。
 
@@ -65,6 +76,7 @@ import errno
 import http.client
 import json
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -89,7 +101,9 @@ if str(ROOT) not in sys.path:
 from src import config as cfg                                    # noqa: E402
 from src import telemetry as telemetry_mod                       # noqa: E402
 from src import ui_command as ui_command_mod                     # noqa: E402
-from src.map_topology import nav_state_path                      # noqa: E402
+from src.map_topology import (                                  # noqa: E402
+    NavStateFile, nav_state_path, parse_topology,
+)
 
 TELEMETRY_PATH = telemetry_mod.TELEMETRY_PATH
 COMMAND_PATH = ui_command_mod.COMMAND_PATH
@@ -123,6 +137,23 @@ HARD_KILL_WAIT = 5.0            # 强杀后等回收的上限（秒）
 POLL_INTERVAL = 0.2             # 轮询子进程是否退出的间隔
 
 MAX_BODY_BYTES = 4096           # 请求体上限：参数就三个，不需要更大
+# 拓扑编辑器的请求体是一条完整拓扑，4KB 明显不够；仍然要有上限，
+# 防止有人把整个目录塞进一次 POST。平台/边数量另有独立上限。
+MAX_TOPOLOGY_BODY_BYTES = 256 * 1024
+MAX_EDITOR_PLATFORMS = 200
+MAX_EDITOR_EDGES = 600
+
+# 地图名白名单：字母/数字/下划线/短横线/中文，不含点与路径分隔符。
+# 白名单而不是“过滤 ..”，是因为反斜杠、URL 编码、Unicode 等价字符都能绕过
+# 黑名单；只放行这些字符才能从源头断开路径穿越。
+TOPOLOGY_NAME_RE = re.compile(r"^[A-Za-z0-9_\-\u4e00-\u9fff]{1,64}$")
+# example_map 是仓库模板；nav_state 会和 sidecar 同名互撞。两者一律不许写。
+PROTECTED_TOPOLOGY_NAMES = frozenset({"example_map", "nav_state"})
+
+# 编辑器载荷只认这些字段；未知字段直接拒绝，避免“看起来保存了但其实没生效”。
+_EDITOR_PAYLOAD_KEYS = frozenset(
+    {"name", "topology", "platforms", "edges", "map_name", "sample"})
+_EDITOR_NESTED_KEYS = frozenset({"platforms", "edges", "map_name", "sample"})
 
 # 允许的启动参数：新增参数必须同时改这里、build_argv 与页面
 ALLOWED_OPTIONS = ("dry_run", "no_window", "debug_save")
@@ -155,11 +186,14 @@ CONTENT_TYPES = {
 class ActionError(Exception):
     """带 HTTP 状态与机器可读 code 的动作错误，交给 Handler 直接回 JSON。"""
 
-    def __init__(self, message, code="bad_request", http_status=400):
+    def __init__(self, message, code="bad_request", http_status=400, payload=None):
         super().__init__(message)
         self.message = message
         self.code = code
         self.http_status = http_status
+        # 额外字段（编辑器把 errors/warnings 一起回给页面直接展示）；
+        # 不允许覆盖 ok/error/message，避免错误响应自相矛盾。
+        self.payload = dict(payload or {})
 
 
 def _format_number(value):
@@ -407,6 +441,412 @@ def nav_state_snapshot(directory=None, name=None, telemetry_path=TELEMETRY_PATH)
     return {"ok": True, "map": key, "path": _rel(path),
             "disabled": disabled, "errors": errors,
             "raw": raw if isinstance(raw, dict) else {}}
+
+
+# ── 第三步·拓扑编辑器：校验 / 原子保存 / 航点生成 ────────────────────
+def _editor_directory(directory=None):
+    """编辑器写盘目录；显式注入优先，否则用 cfg.MAP_TOPOLOGY_DIR。"""
+    path = Path(directory) if directory is not None else default_topology_dir()
+    try:
+        return path.resolve()
+    except OSError:
+        return path
+
+
+def _editor_name(raw):
+    """校验地图名（文件名 stem）：白名单之外一律拒绝，挡死路径穿越。"""
+    name = str(raw or "").strip()
+    if not name:
+        raise ActionError("缺少地图名 name（拓扑文件名，不带 .json）",
+                          "bad_name", 400)
+    if not TOPOLOGY_NAME_RE.fullmatch(name):
+        raise ActionError(
+            "地图名只允许字母、数字、下划线、短横线与中文，长度 1~64；"
+            "不能包含点、空格或路径分隔符", "bad_name", 400)
+    if name.lower() in PROTECTED_TOPOLOGY_NAMES:
+        raise ActionError(
+            f"{name} 是保留名（示例模板或导航 sidecar），禁止覆盖；"
+            f"请换一个地图名另存", "protected_name", 403)
+    return name
+
+
+def _editor_target(directory, name):
+    """返回 (目录, 目标文件)；resolve 后必须仍在拓扑目录内（双保险）。"""
+    directory = _editor_directory(directory)
+    target = (directory / f"{name}.json").resolve()
+    if target.parent != directory:
+        raise ActionError(f"拓扑路径越出目录：{target}", "bad_path", 403)
+    if target.suffix.lower() != ".json":
+        raise ActionError(f"拓扑文件必须是 .json：{target}", "bad_path", 403)
+    return directory, target
+
+
+def _dedupe(items):
+    seen = set()
+    out = []
+    for item in items or ():
+        text = str(item)
+        if text and text not in seen:
+            seen.add(text)
+            out.append(text)
+    return out
+
+
+def _editor_payload(payload, require_name):
+    """解析编辑器请求体；只认白名单字段，返回 (name, 待保存数据)。
+
+    允许两种写法：直接 {name, platforms, edges}，或 {name, topology:{...}}
+    （页面用后者，方便把“画布数据”整体提交）。sample 永远写 False：
+    编辑器只能产出可挂机拓扑，示例模板必须另存为新名字。
+    """
+    if not isinstance(payload, dict):
+        raise ActionError("请求体必须是 JSON 对象", "bad_request", 400)
+    unknown = sorted(set(payload) - _EDITOR_PAYLOAD_KEYS)
+    if unknown:
+        raise ActionError("不支持的字段：%s（只接受 %s）" % (
+            ", ".join(unknown), " / ".join(sorted(_EDITOR_PAYLOAD_KEYS))),
+            "bad_request", 400)
+
+    name = (_editor_name(payload.get("name")) if require_name
+            else str(payload.get("name") or "").strip())
+
+    nested = payload.get("topology")
+    if nested is not None:
+        if not isinstance(nested, dict):
+            raise ActionError("topology 必须是 JSON 对象", "bad_request", 400)
+        unknown = sorted(set(nested) - _EDITOR_NESTED_KEYS)
+        if unknown:
+            raise ActionError("topology 里不支持的字段：%s" % ", ".join(unknown),
+                              "bad_request", 400)
+        platforms = nested.get("platforms")
+        edges = nested.get("edges")
+        map_name = nested.get("map_name", payload.get("map_name"))
+        sample = nested.get("sample", payload.get("sample"))
+    else:
+        platforms = payload.get("platforms")
+        edges = payload.get("edges")
+        map_name = payload.get("map_name")
+        sample = payload.get("sample")
+
+    if sample not in (None, False):
+        raise ActionError("保存的拓扑固定 sample:false；示例模板请另存为新名字",
+                          "sample_not_allowed", 400)
+    if not isinstance(platforms, list):
+        raise ActionError("platforms 必须是数组", "bad_request", 400)
+    if edges is None:
+        edges = []
+    if not isinstance(edges, list):
+        raise ActionError("edges 必须是数组", "bad_request", 400)
+    if len(platforms) > MAX_EDITOR_PLATFORMS:
+        raise ActionError(f"平台最多 {MAX_EDITOR_PLATFORMS} 个（收到 "
+                          f"{len(platforms)} 个）", "too_many", 400)
+    if len(edges) > MAX_EDITOR_EDGES:
+        raise ActionError(f"边最多 {MAX_EDITOR_EDGES} 条（收到 {len(edges)} 条）",
+                          "too_many", 400)
+
+    map_label = str(map_name or "").strip()
+    if len(map_label) > 80 or any(ord(ch) < 32 for ch in map_label):
+        raise ActionError("map_name 必须是不含控制字符的字符串（≤80 字）",
+                          "bad_request", 400)
+
+    data = {"sample": False, "platforms": platforms, "edges": edges}
+    if map_label:
+        data["map_name"] = map_label
+    return name, data
+
+
+def _validate_editor_data(data):
+    """用真实 parse_topology 解析并区分“拒绝”与“仅告警”。
+
+    计数必须与提交一致：parse_topology 对坏平台/坏边是“丢弃 + 记 error”，
+    只看 errors 会把“丢弃后剩下的拓扑仍然合法”误判为可保存。数量对不上就
+    说明有条目被丢了，必须拒绝并把 parser 的原话带给页面定位。
+    非 executable 边的坐标问题只记 warning（画布灰显，不参与规划）。
+    """
+    topo = parse_topology(data, source="editor")
+    problems, warnings = [], []
+    if not topo.active:
+        problems.extend(topo.errors)
+        if not topo.platforms:
+            problems.append("platforms 不能为空：至少需要一个平台")
+    else:
+        errors = list(topo.errors)
+        warnings = [e for e in errors if "仅告警" in e]
+        problems = [e for e in errors if "仅告警" not in e]
+        if len(topo.platforms) != len(data["platforms"]) and not problems:
+            problems.append(
+                f"平台条目被丢弃：提交 {len(data['platforms'])} 个，"
+                f"解析后 {len(topo.platforms)} 个")
+        if len(topo.edges) != len(data["edges"]) and not problems:
+            problems.append(
+                f"边条目被丢弃：提交 {len(data['edges'])} 条，"
+                f"解析后 {len(topo.edges)} 条")
+    return topo, _dedupe(problems), _dedupe(warnings)
+
+
+def _editor_validation(directory, payload, require_name):
+    name, data = _editor_payload(payload, require_name)
+    topo, problems, warnings = _validate_editor_data(data)
+    return name, data, topo, problems, warnings
+
+
+def validate_editor_topology(directory, payload):
+    """POST /api/topology/validate：只校验不落盘，错误原样回给页面。"""
+    name, data, topo, problems, warnings = _editor_validation(
+        directory, payload, require_name=False)
+    body = {
+        "ok": not problems,
+        "name": name,
+        "platforms": len(data["platforms"]),
+        "edges": len(data["edges"]),
+        "executable_edges": sum(1 for edge in topo.edges if edge.executable),
+        "errors": problems,
+        "warnings": warnings,
+    }
+    if topo.active:
+        body["topology"] = topo.as_dict()
+        body["space"] = topology_space(topo)
+    return body
+
+
+def _existing_sample(path):
+    """已存在文件是否带 sample:true；文件缺失/损坏/非对象都返回 False。
+
+    损坏文件允许覆盖：用户已经没有可保护的内容，再拒绝只会让人卡死；
+    但正常解析出的 sample 模板必须挡住（坐标是编的，覆盖等于毁模板）。
+    """
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return False
+    return bool(isinstance(data, dict) and data.get("sample"))
+
+
+def _atomic_write_json(path, payload):
+    """先写 .tmp + fsync 再 os.replace：读方永远看不到半截 JSON。"""
+    path = Path(path)
+    tmp = Path(str(path) + ".tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, ensure_ascii=False, indent=2)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except OSError as exc:
+        try:
+            if tmp.exists():
+                tmp.unlink()
+        except OSError:
+            pass
+        raise ActionError(f"写入拓扑 {path} 失败：{exc}", "write_failed", 500)
+    return path
+
+
+def _canonical_topology(topo):
+    """把解析结果固化成落盘 JSON：只留 schema 字段，数值统一成数字。
+
+    为什么不直接写请求体：编辑器允许用户手输 "100" 这类数字字符串，
+    parse_topology 能接受，但落盘再被别的工具读到时类型就不一致了。
+    这里用解析后的 PlatformNode/TopoEdge 重建，顺手丢掉 executable 这类
+    只用于画布的派生字段。
+    """
+    data = {
+        "sample": False,
+        "platforms": [
+            {"platform_id": int(node.platform_id),
+             "y_band": int(node.y_band),
+             "x_min": float(node.x_min),
+             "x_max": float(node.x_max)}
+            for node in topo.platforms
+        ],
+        "edges": [],
+    }
+    for edge in topo.edges:
+        item = {"from": int(edge.from_id), "to": int(edge.to_id),
+                "type": str(edge.action)}
+        if edge.action == "drop":
+            item["x_min"] = float(edge.x_min)
+            item["x_max"] = float(edge.x_max)
+        else:
+            item["x"] = float(edge.x)
+        data["edges"].append(item)
+    if topo.map_name:
+        data["map_name"] = topo.map_name
+    return data
+
+
+def save_editor_topology(directory, payload):
+    """POST /api/topology/save：校验通过才原子写 <name>.json。"""
+    name, data, topo, problems, warnings = _editor_validation(
+        directory, payload, require_name=True)
+    if problems:
+        raise ActionError("拓扑校验失败，未写入文件：" + "；".join(problems[:3]),
+                          "invalid_topology", 400,
+                          payload={"name": name, "errors": problems,
+                                   "warnings": warnings})
+    _dir, target = _editor_target(directory, name)
+    if _existing_sample(target):
+        raise ActionError(
+            f"{target.name} 是示例模板（sample=true），禁止覆盖；"
+            f"请换一个地图名另存", "protected_sample", 403,
+            payload={"name": name})
+    _atomic_write_json(target, _canonical_topology(topo))
+    return {
+        "ok": True,
+        "saved": True,
+        "name": name,
+        "path": _rel(target),
+        "platforms": len(topo.platforms),
+        "edges": len(topo.edges),
+        "executable_edges": sum(1 for edge in topo.edges if edge.executable),
+        "errors": [],
+        "warnings": warnings,
+        "topology": topo.as_dict(),
+    }
+
+
+def generate_route_waypoints(topo, max_waypoints=None):
+    """按拓扑生成确定性巡逻航点 [[x, band], ...]。
+
+    规则（写死、可复现）：
+      1. 平台按 (y_band, x_min, x_max, platform_id) 升序，即“层从高到低、
+         同层从左到右”；
+      2. 同层平台直接按 x 顺序各取中心点——同层走路由 FSM 的航点走位完成；
+      3. 跨层必须用拓扑 plan() 证明可达，plan 为空就跳过该平台并记录原因；
+      4. 平台数超过航点上限时，多出来的平台同样进 skipped，不静默截断。
+    航点只写 [x, band]：跨层动作仍由运行时 _start_route_switch 现场规划，
+    本工具不新增任何运行时逻辑。
+    """
+    limit = int(max_waypoints or ui_command_mod.ROUTE_MAX_WAYPOINTS)
+    nodes = sorted(
+        topo.platforms,
+        key=lambda node: (int(node.y_band), float(node.x_min),
+                          float(node.x_max), int(node.platform_id)))
+    waypoints, skipped, transitions = [], [], []
+    anchor = None
+    for node in nodes:
+        if len(waypoints) >= limit:
+            skipped.append({
+                "platform_id": int(node.platform_id),
+                "y_band": int(node.y_band),
+                "reason": f"超过航点上限 {limit}，未生成",
+            })
+            continue
+        x = round(float(node.center_x), 1)
+        if anchor is None or int(node.y_band) == int(anchor.y_band):
+            waypoints.append([x, int(node.y_band)])
+            anchor = node
+            continue
+        steps = topo.plan(anchor.platform_id, node.platform_id)
+        if not steps:
+            skipped.append({
+                "platform_id": int(node.platform_id),
+                "y_band": int(node.y_band),
+                "reason": (f"从 P{anchor.platform_id} 出发没有可执行边能到达"
+                           f"（band {anchor.y_band} → {node.y_band}）"),
+            })
+            continue
+        waypoints.append([x, int(node.y_band)])
+        transitions.append({
+            "from": int(anchor.platform_id),
+            "to": int(node.platform_id),
+            "steps": [
+                {"action": str(step.get("action") or ""),
+                 "x": round(float(step.get("x") or 0.0), 1),
+                 "to": int(step.get("to") or 0)}
+                for step in steps
+            ],
+        })
+        anchor = node
+    return waypoints, skipped, transitions
+
+
+def _normalize_editor_route(waypoints, enabled):
+    """复用 ui_command 的 set_route 校验，保证与运行时同一套边界。"""
+    if not isinstance(waypoints, (list, tuple)):
+        raise ActionError("waypoints 必须是数组", "bad_route", 400)
+    try:
+        command = ui_command_mod.normalize_command({
+            "seq": 0, "ts": time.time(), "cmd": ui_command_mod.CMD_SET_ROUTE,
+            "args": {"enabled": bool(enabled), "waypoints": list(waypoints)},
+        })
+    except ValueError as exc:
+        raise ActionError(f"航点非法：{exc}", "bad_route", 400,
+                          payload={"errors": [str(exc)]})
+    return command["args"]["waypoints"]
+
+
+def _load_route_topology(directory, name):
+    """路由生成只读已落盘的拓扑；示例模板/损坏文件明确拒绝。"""
+    _dir, target = _editor_target(directory, name)
+    if not target.is_file():
+        raise ActionError(f"拓扑文件不存在：{_rel(target)}；请先保存拓扑",
+                          "not_found", 404)
+    try:
+        with open(target, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ActionError(f"读取拓扑失败：{exc}", "load_failed", 400)
+    if not isinstance(data, dict):
+        raise ActionError("拓扑文件不是 JSON 对象", "load_failed", 400)
+    if data.get("sample"):
+        raise ActionError("示例拓扑（sample=true）不能生成路线；请另存为"
+                          "自己的地图名", "protected_sample", 403)
+    topo = parse_topology(data, source=str(target))
+    if not topo.active:
+        raise ActionError("拓扑不可用：" + (topo.error_text() or "没有平台"),
+                          "invalid_topology", 400,
+                          payload={"errors": list(topo.errors)})
+    return target, topo
+
+
+def editor_route(directory, payload):
+    """POST /api/topology/route：生成巡逻航点；save=true 时写 sidecar。"""
+    if not isinstance(payload, dict):
+        raise ActionError("请求体必须是 JSON 对象", "bad_request", 400)
+    unknown = sorted(set(payload) - {"name", "save", "enabled", "waypoints"})
+    if unknown:
+        raise ActionError("不支持的字段：%s（只接受 name / save / enabled / "
+                          "waypoints）" % ", ".join(unknown), "bad_request", 400)
+    name = _editor_name(payload.get("name"))
+    save = payload.get("save", False)
+    if not isinstance(save, bool):
+        raise ActionError("save 必须是布尔值", "bad_request", 400)
+    enabled = payload.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise ActionError("enabled 必须是布尔值", "bad_request", 400)
+
+    target, topo = _load_route_topology(directory, name)
+    generated, skipped, transitions = generate_route_waypoints(topo)
+    if payload.get("waypoints") is not None:
+        waypoints = _normalize_editor_route(payload.get("waypoints"), enabled)
+        generated_flag = False
+    else:
+        waypoints = generated
+        generated_flag = True
+
+    result = {
+        "ok": True,
+        "name": name,
+        "generated": generated_flag,
+        "enabled": enabled,
+        "saved": False,
+        "path": None,
+        "count": len(waypoints),
+        "waypoints": waypoints,
+        "skipped": skipped,
+        "transitions": transitions,
+    }
+    if save:
+        store = NavStateFile(target, getattr(cfg, "NAV_STATE_FILENAME", None))
+        ok, detail = store.write_route(enabled, waypoints)
+        if not ok:
+            raise ActionError(detail, "write_failed", 500)
+        result["saved"] = True
+        result["path"] = _rel(store.path)
+    return result
 
 
 def _default_spawn(argv, log_path):
@@ -892,6 +1332,10 @@ class ControlHandler(BaseHTTPRequestHandler):
                 # 第二步起控制台是主视图；配置面板仍保留在 /config。
                 self._serve_static("/console.html")
                 return
+            if path in ("/editor", "/editor/"):
+                # 拓扑编辑器：只读写拓扑目录与 nav_state.json，不碰游戏。
+                self._serve_static("/editor.html")
+                return
             if path in ("/config", "/config/"):
                 self._serve_static("/config_panel.html")
                 return
@@ -905,24 +1349,40 @@ class ControlHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         try:
-            if path not in ("/api/start", "/api/stop", "/api/command"):
+            if path not in ("/api/start", "/api/stop", "/api/command",
+                            "/api/topology/validate", "/api/topology/save",
+                            "/api/topology/route"):
                 raise ActionError(
-                    "未知接口：只提供 /api/start、/api/stop 与 /api/command",
+                    "未知接口：只提供 /api/start、/api/stop、/api/command "
+                    "与 /api/topology/{validate,save,route}",
                     "not_found", 404)
             if not self._origin_allowed():
                 raise ActionError("拒绝跨站请求（Origin 不是本机控制页）",
                                   "forbidden_origin", 403)
-            payload = self._read_json_body()
+            # 拓扑编辑器要收整张拓扑，单独放宽上限；其它接口仍按 4KB 卡死。
+            if path.startswith("/api/topology/"):
+                payload = self._read_json_body(MAX_TOPOLOGY_BODY_BYTES)
+            else:
+                payload = self._read_json_body()
             if path == "/api/start":
                 result = self.server.supervisor.start(payload)
             elif path == "/api/stop":
                 result = self.server.supervisor.stop()
+            elif path == "/api/topology/validate":
+                result = validate_editor_topology(
+                    self.server.topology_dir, payload)
+            elif path == "/api/topology/save":
+                result = save_editor_topology(self.server.topology_dir, payload)
+            elif path == "/api/topology/route":
+                result = editor_route(self.server.topology_dir, payload)
             else:
                 result = self._write_command(payload)
             self._send_json(200, result)
         except ActionError as exc:
-            self._send_json(exc.http_status,
-                            {"ok": False, "error": exc.code, "message": exc.message})
+            body = dict(exc.payload)
+            body.update({"ok": False, "error": exc.code,
+                         "message": exc.message})
+            self._send_json(exc.http_status, body)
         except Exception as exc:                                  # noqa: BLE001
             self._server_error(exc)
 
@@ -942,13 +1402,38 @@ class ControlHandler(BaseHTTPRequestHandler):
 
     def _serve_topology(self):
         query = parse_qs(urlparse(self.path).query)
-        name = str((query.get("name") or [""])[0] or "").strip()
+        # name 是历史参数；编辑器页面用 ?map=，两者等价，避免页面多一套逻辑。
+        name = str((query.get("name") or query.get("map") or [""])[0]
+                   or "").strip()
         if not name:
-            raise ActionError("缺少查询参数 name", "bad_request", 400)
+            raise ActionError("缺少查询参数 name（或 map）", "bad_request", 400)
+        # raw=1：编辑器加载，绕过“示例/未激活不可挂机”的门禁，但仍只认索引里的
+        # 文件名（路径穿越依旧 404）。普通控制台不传 raw，行为完全不变。
+        raw_flag = str((query.get("raw") or ["0"])[0]).lower() in (
+            "1", "true", "yes")
         manager = _topology_manager(self.server.topology_dir)
         # 只认索引里的名字：不允许通过 ?name=../../etc/passwd 读任意文件。
         if name not in manager.index:
             raise ActionError(f"拓扑目录里没有 {name!r}", "not_found", 404)
+        path = manager.index.get(name)
+        if raw_flag:
+            try:
+                with open(path, "r", encoding="utf-8") as fh:
+                    raw = json.load(fh)
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ActionError(f"{name}: 读取失败（{exc}）", "load_failed", 400)
+            topo = parse_topology(raw, source=str(path))
+            self._send_json(200, {
+                "ok": True,
+                "name": name,
+                "source": _rel(path),
+                "sample": bool(getattr(topo, "sample", False)),
+                "active": bool(getattr(topo, "active", False)),
+                "errors": list(getattr(topo, "errors", ()) or ()),
+                "space": topology_space(topo),
+                "topology": topo.as_dict(),
+            })
+            return
         topo = manager.load(name)
         if topo is None:
             detail = "；".join(list(manager.errors)[-3:]) or "加载失败"
@@ -986,7 +1471,7 @@ class ControlHandler(BaseHTTPRequestHandler):
         }
 
     # ── 请求处理 ────────────────────────────────────────────────────
-    def _read_json_body(self):
+    def _read_json_body(self, max_bytes=MAX_BODY_BYTES):
         raw_len = self.headers.get("Content-Length")
         if raw_len is None:
             return {}
@@ -994,10 +1479,11 @@ class ControlHandler(BaseHTTPRequestHandler):
             length = int(raw_len)
         except ValueError:
             raise ActionError("Content-Length 非法")
-        if length < 0 or length > MAX_BODY_BYTES:
+        if length < 0 or length > max_bytes:
             # 不读超大请求体，直接断开，避免 keep-alive 把剩余字节当成下一个请求
             self.close_connection = True
-            raise ActionError("请求体过大")
+            raise ActionError(f"请求体过大（上限 {max_bytes} 字节）",
+                              "too_large", 413)
         if length == 0:
             return {}
         raw = self.rfile.read(length)

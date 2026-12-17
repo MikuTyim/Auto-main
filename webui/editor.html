@@ -1,0 +1,1400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auto-main 拓扑编辑器</title>
+<style>
+:root{
+  --ink:#241d18;
+  --ink2:#3b2f27;
+  --paper:#f7f1e3;
+  --paper2:#efe4cd;
+  --card:#fffdf6;
+  --red:#d63a2f;
+  --red2:#b32b22;
+  --gold:#e8b64c;
+  --green:#3f8f3f;
+  --blue:#2f5d9e;
+  --muted:#7c6b57;
+  --line:#cdbfa6;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;height:100vh;overflow:hidden;color:var(--ink);
+  background-color:#15333f;
+  background-image:
+    radial-gradient(circle at 18% 8%,rgba(255,255,255,.10),transparent 45%),
+    linear-gradient(45deg,rgba(255,255,255,.035) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.035) 75%),
+    linear-gradient(45deg,rgba(255,255,255,.035) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.035) 75%);
+  background-size:auto,26px 26px,26px 26px;
+  background-position:0 0,0 0,13px 13px;
+  font:14px/1.5 "Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",-apple-system,sans-serif;
+}
+code{font-family:var(--mono)}
+button{font:inherit;color:inherit}
+a{color:var(--red2)}
+.desktop{height:100vh;padding:16px;display:flex;justify-content:center}
+.app-window{
+  width:min(1680px,100%);height:100%;display:flex;flex-direction:column;
+  background:var(--paper);border:4px solid var(--ink);border-radius:14px;
+  box-shadow:10px 12px 0 rgba(8,6,5,.45),0 0 0 3px rgba(255,255,255,.06) inset;
+  overflow:hidden;
+}
+.topbar{
+  flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:9px 14px;
+  background:linear-gradient(180deg,#e04335,#c93328);color:#fff;
+  border-bottom:4px solid var(--ink);
+}
+.windowDots{display:flex;gap:6px;padding-right:9px;border-right:1px solid rgba(255,255,255,.28);flex:0 0 auto}
+.wd{width:11px;height:11px;border-radius:50%;border:2px solid var(--ink);background:#f7f1e3}
+.wd.gold{background:var(--gold)}
+.wd.green{background:#8fd08f}
+.brand{display:flex;align-items:center;gap:9px;min-width:0}
+.brandBall{width:38px;height:38px;flex:0 0 auto;filter:drop-shadow(2px 2px 0 rgba(0,0,0,.35))}
+.brand h1{margin:0;font-size:16px;letter-spacing:.7px;text-shadow:1px 1px 0 rgba(0,0,0,.35);white-space:nowrap}
+.brand p{margin:0;font-size:10px;letter-spacing:1.5px;color:rgba(255,255,255,.78);font-family:var(--mono);white-space:nowrap}
+.titleMeta{display:flex;gap:6px;flex:1;flex-wrap:wrap}
+.titleChip{font-size:10.5px;padding:3px 8px;border:1.5px solid rgba(255,255,255,.55);border-radius:999px;background:rgba(0,0,0,.12);white-space:nowrap}
+.actions{display:flex;gap:8px;flex:0 0 auto;align-items:center}
+.topbar a{color:#fff;font-weight:700;text-decoration:none;border-bottom:2px solid rgba(255,255,255,.5);white-space:nowrap}
+.btn{
+  border:2px solid var(--ink);background:var(--card);color:var(--ink);
+  border-radius:7px;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:600;
+  box-shadow:2px 2px 0 rgba(36,29,24,.35);transition:transform .08s,box-shadow .08s;
+  white-space:nowrap;
+}
+.btn:hover{background:#fff}
+.btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 rgba(36,29,24,.35)}
+.btn.primary{background:var(--gold);border-color:var(--ink)}
+.btn.danger{background:#ffd9d4;border-color:var(--red2);color:#8f1d16}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.btn.sm{padding:4px 9px;font-size:11px;border-radius:6px}
+.topbar .btn{box-shadow:2px 2px 0 rgba(0,0,0,.4)}
+.statusbar{
+  flex:0 0 auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:7px 13px;background:#f3e8cf;border-bottom:3px solid var(--ink);
+}
+.metric{
+  display:flex;align-items:baseline;gap:6px;border:2px solid var(--line);border-radius:8px;
+  background:var(--card);padding:3px 9px;font-size:11px;color:var(--muted);
+  box-shadow:1px 1px 0 rgba(36,29,24,.12);
+}
+.metric b{font-family:var(--mono);font-size:12px;color:var(--ink)}
+.stateChip{
+  display:inline-flex;align-items:center;gap:7px;border:2px solid var(--ink);border-radius:999px;
+  padding:4px 11px;font-weight:800;font-size:12px;background:var(--card);
+  box-shadow:2px 2px 0 rgba(36,29,24,.18);
+}
+.stateDot{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--ink);background:#cdbfa6}
+.stateChip.dirty .stateDot{background:var(--gold)}
+.stateChip.saved .stateDot{background:var(--green)}
+.stateChip.error .stateDot{background:var(--red)}
+.statusSpacer{flex:1}
+.layout{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 410px}
+.canvasWrap{
+  min-width:0;min-height:0;padding:12px;display:flex;flex-direction:column;gap:8px;
+  background-image:radial-gradient(rgba(36,29,24,.06) 1px,transparent 1px);
+  background-size:14px 14px;
+}
+.canvasHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+.canvasHead b{color:var(--ink);font-size:12.5px}
+.canvasBox{
+  flex:1;min-height:0;border:2px solid var(--ink);border-radius:10px;background:var(--card);
+  box-shadow:4px 4px 0 rgba(36,29,24,.2);overflow:hidden;position:relative;
+}
+#topoSvg{width:100%;height:100%;display:block;touch-action:none;user-select:none;background:
+  linear-gradient(rgba(36,29,24,.045) 1px,transparent 1px) 0 0/100% 24px,
+  linear-gradient(90deg,rgba(36,29,24,.045) 1px,transparent 1px) 0 0/24px 100%}
+.canvasHint{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  color:var(--muted);font-size:12.5px;text-align:center;line-height:1.8;pointer-events:none;
+}
+.sidebar{
+  min-height:0;overflow:auto;padding:11px;display:flex;flex-direction:column;gap:9px;
+  background:linear-gradient(180deg,#f3e9d3,#eadfc5);border-left:3px solid var(--ink);
+}
+.panel{
+  border:2px solid var(--ink);background:var(--card);border-radius:9px;padding:8px 9px;
+  box-shadow:2px 2px 0 rgba(36,29,24,.18);
+}
+.panel h3{margin:0 0 6px;font-size:11.5px;letter-spacing:.6px;display:flex;justify-content:space-between;gap:6px}
+.panel h3 span{font-family:var(--mono);font-size:10px;color:var(--muted);font-weight:400}
+.rowline{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.rowline label{font-size:10.5px;color:var(--muted);white-space:nowrap}
+input[type=text],input[type=number],select{
+  font:inherit;font-size:11.5px;padding:3px 5px;min-width:0;
+  border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);
+}
+input[type=text]:focus,input[type=number]:focus,select:focus{outline:2px solid rgba(214,58,47,.35);border-color:var(--red)}
+input.wide{flex:1}
+input.num{width:70px}
+.checkRow{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);cursor:pointer}
+.checkRow input{accent-color:var(--red)}
+.list{font-family:var(--mono);font-size:10.5px;line-height:1.7;color:var(--ink2);max-height:150px;overflow:auto;word-break:break-all}
+.list .empty{color:var(--muted);font-family:inherit;font-size:11px}
+.list .row{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:2px 0;border-bottom:1px dashed rgba(123,107,87,.22)}
+.list .row:last-child{border-bottom:none}
+.list .row.sel{background:#fff3d6;border-radius:4px}
+.list .row .tag{font-size:9px;color:var(--muted);white-space:nowrap}
+.list .row .tag.bad{color:#8f1d16}
+.list .row .grow{flex:1;min-width:0}
+.list button{border:1.5px solid var(--line);background:var(--card);border-radius:5px;cursor:pointer;font-size:11px;line-height:1;padding:2px 5px}
+.list button:hover{border-color:var(--red);color:var(--red2)}
+.err{font-size:10.5px;line-height:1.55;color:#8f1d16;background:#ffe8e4;border:1.5px solid var(--red);border-radius:6px;padding:5px 6px;word-break:break-word;margin-top:6px}
+.warn{font-size:10.5px;line-height:1.55;color:#7a5a12;background:#fff6dc;border:1.5px solid var(--gold);border-radius:6px;padding:5px 6px;word-break:break-word;margin-top:6px}
+.okbox{font-size:10.5px;line-height:1.55;color:#245c24;background:#eaf6e6;border:1.5px solid var(--green);border-radius:6px;padding:5px 6px;word-break:break-word;margin-top:6px}
+.hint{font-size:10px;color:var(--muted);line-height:1.55;margin-top:5px}
+.legend{display:grid;gap:5px;font-size:10.5px;color:var(--muted)}
+.legend .row{display:flex;align-items:center;gap:7px}
+.legend .sw{width:18px;height:0;border-top:3px solid #999;flex:0 0 auto}
+.legend .sw.ladder{border-top-color:#3f8f3f}
+.legend .sw.drop{border-top-color:#d68a2f}
+.legend .sw.jump{border-top-color:#2f5d9e}
+.legend .sw.vertical{border-top-color:#2f7f7a;border-top-style:dashed}
+.legend .sw.bad{border-top-color:#a89b88;border-top-style:dashed}
+.legend .sw.route{border-top-color:var(--green);border-top-style:dotted}
+.legend .sw.skipped{border-top-color:var(--red);border-top-style:dashed}
+.wpList{display:flex;flex-direction:column;gap:3px;margin-top:6px;max-height:150px;overflow:auto}
+.wpRow{display:grid;grid-template-columns:18px minmax(0,1fr) minmax(0,1fr);gap:5px;align-items:center;font-family:var(--mono);font-size:10.5px}
+.wpRow .idx{color:var(--muted);text-align:right}
+.wpRow b{font-weight:600}
+.footer{
+  flex:0 0 auto;padding:6px 13px;border-top:3px solid var(--ink);background:#f3e8cf;
+  font-size:10.5px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+}
+.footer code{color:var(--red2)}
+.pill{font-family:var(--mono);font-size:10px;border:1.5px solid var(--line);border-radius:999px;padding:1px 7px;background:var(--card)}
+.sampleTag{display:none;font-family:var(--mono);font-size:9.5px;color:#8f1d16;background:#ffe8e4;border:1.5px solid var(--red);border-radius:999px;padding:0 6px}
+.sampleTag.on{display:inline-block}
+@media(max-width:1150px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .sidebar{border-left:none;border-top:3px solid var(--ink);max-height:46vh}
+}
+</style>
+</head>
+<body>
+<div class="desktop">
+  <div class="app-window">
+    <header class="topbar">
+      <div class="windowDots"><span class="wd"></span><span class="wd gold"></span><span class="wd green"></span></div>
+      <div class="brand">
+        <svg class="brandBall" viewBox="0 0 40 40" aria-hidden="true">
+          <circle cx="20" cy="20" r="18" fill="#f7f1e3" stroke="#241d18" stroke-width="3"/>
+          <path d="M2 20a18 18 0 0 1 36 0Z" fill="#d63a2f" stroke="#241d18" stroke-width="3"/>
+          <circle cx="20" cy="20" r="6" fill="#fffdf6" stroke="#241d18" stroke-width="3"/>
+        </svg>
+        <div>
+          <h1>拓扑编辑器</h1>
+          <p>PLATFORM · EDGE · ROUTE</p>
+        </div>
+      </div>
+      <div class="titleMeta">
+        <span class="titleChip" id="chipMap">地图 —</span>
+        <span class="titleChip" id="chipCounts">0 平台 / 0 边</span>
+        <span class="titleChip" id="chipDirty">未修改</span>
+      </div>
+      <div class="actions">
+        <button class="btn sm" id="newBtn" title="清空画布，用左侧地图名另存为新文件">新建</button>
+        <button class="btn sm" id="validateBtn">校验</button>
+        <button class="btn sm primary" id="saveBtn">保存拓扑</button>
+        <a href="/console">返回控制台</a>
+      </div>
+    </header>
+
+    <section class="statusbar" aria-label="编辑器状态">
+      <span class="stateChip saved" id="stateChip"><span class="stateDot"></span><span id="stateText">就绪</span></span>
+      <span class="metric">地图名 <b id="nameTag">—</b></span>
+      <span class="metric">文件 <b id="sourceTag">—</b></span>
+      <span class="metric">坐标空间 <b id="spaceTag">—</b></span>
+      <span class="metric">可执行边 <b id="execTag">—</b></span>
+      <span class="statusSpacer"></span>
+      <span class="pill" id="lastAction">尚未操作</span>
+    </section>
+
+    <main class="layout">
+      <section class="canvasWrap">
+        <div class="canvasHead">
+          <b>band 空间画布</b>
+          <span id="canvasMeta">横向 = 窗口像素，纵向 = y_band</span>
+          <span class="sampleTag" id="sampleTag">示例模板只读</span>
+          <span class="pill" id="routeMeta">未生成路线</span>
+        </div>
+        <div class="canvasBox">
+          <svg id="topoSvg" viewBox="0 0 1366 768" preserveAspectRatio="none" role="img" aria-label="平台拓扑编辑画布"></svg>
+          <div class="canvasHint" id="canvasHint">左侧面板新增平台，或在上方选择地图载入<br>拖动平台两端的圆点改 x_min / x_max</div>
+        </div>
+      </section>
+
+      <aside class="sidebar">
+        <div class="panel">
+          <h3>地图与文件 <span id="dirTag">map_data/topologies</span></h3>
+          <div class="rowline">
+            <select id="mapSelect" aria-label="载入已有拓扑">
+              <option value="">— 选择已有地图 —</option>
+            </select>
+            <button class="btn sm" id="loadBtn">载入</button>
+            <button class="btn sm" id="refreshBtn" title="重新扫描拓扑目录">刷新</button>
+          </div>
+          <div class="rowline">
+            <label>文件名</label>
+            <input type="text" class="wide" id="nameInput" placeholder="例如 henesys_1" maxlength="64">
+            <span class="pill">.json</span>
+          </div>
+          <div class="rowline">
+            <label>展示名</label>
+            <input type="text" class="wide" id="mapNameInput" placeholder="可空，例如 射手村" maxlength="80">
+          </div>
+          <div class="hint">文件名白名单：字母/数字/下划线/短横线/中文；<code>example_map</code> 与 <code>nav_state</code> 禁止覆盖。</div>
+          <div class="err" id="messageBox" style="display:none"></div>
+          <div class="warn" id="warningBox" style="display:none"></div>
+        </div>
+
+        <div class="panel">
+          <h3>平台 <span id="platformTag">0 个</span></h3>
+          <div class="rowline">
+            <label>band</label><input type="number" class="num" id="newBand" step="1">
+            <label>x_min</label><input type="number" class="num" id="newXMin" step="1">
+            <label>x_max</label><input type="number" class="num" id="newXMax" step="1">
+            <button class="btn sm primary" id="addPlatform">+ 新增平台</button>
+          </div>
+          <div class="list" id="platformList"><span class="empty">还没有平台</span></div>
+        </div>
+
+        <div class="panel">
+          <h3>边 / 绳梯 <span id="edgeTag">0 条</span></h3>
+          <div class="rowline">
+            <select id="edgeAction" aria-label="动作">
+              <option value="ladder">ladder 爬梯</option>
+              <option value="drop">drop 下跳</option>
+              <option value="jump">jump 跳跃</option>
+              <option value="fall">fall 下落（不可执行）</option>
+              <option value="climb_down">climb_down 下爬（不可执行）</option>
+              <option value="rope">rope 抓绳（不可执行）</option>
+            </select>
+            <label>from</label><select id="edgeFrom"></select>
+            <label>to</label><select id="edgeTo"></select>
+          </div>
+          <div class="rowline" id="pointRow">
+            <label id="xLabel">x（绳梯/跳跃点）</label>
+            <input type="number" class="wide" id="edgeX" step="1" placeholder="窗口像素 x">
+          </div>
+          <div class="rowline" id="dropRow" style="display:none">
+            <label>x_min</label><input type="number" class="num" id="edgeXMin" step="1">
+            <label>x_max</label><input type="number" class="num" id="edgeXMax" step="1">
+          </div>
+          <div class="rowline">
+            <button class="btn sm primary" id="addEdge">+ 新增边</button>
+            <span class="hint" style="margin:0">不可执行动作可以画，保存后会灰显并标「不可执行」。</span>
+          </div>
+          <div class="list" id="edgeList"><span class="empty">还没有边</span></div>
+        </div>
+
+        <div class="panel">
+          <h3>路线生成 <span id="routeTag">—</span></h3>
+          <div class="rowline">
+            <button class="btn sm" id="generateRoute">生成路线</button>
+            <label class="checkRow"><input type="checkbox" id="routeEnabledInput"> 启用巡逻</label>
+            <button class="btn sm primary" id="writeRoute">写入 nav_state.json</button>
+          </div>
+          <div class="hint">规则：层从高到低、同层按 x 排序；跨层必须用 plan() 可达，不可达平台会跳过并列在下方。</div>
+          <div class="wpList" id="routeList"></div>
+          <div class="err" id="routeError" style="display:none"></div>
+          <div class="warn" id="routeWarn" style="display:none"></div>
+          <div class="okbox" id="routeOk" style="display:none"></div>
+        </div>
+
+        <div class="panel">
+          <h3>图例</h3>
+          <div class="legend">
+            <div class="row"><span class="sw ladder"></span>ladder 爬梯 / 绳梯</div>
+            <div class="row"><span class="sw drop"></span>drop 下跳</div>
+            <div class="row"><span class="sw jump"></span>jump 跳跃</div>
+            <div class="row"><span class="sw vertical"></span>rope / fall / climb_down</div>
+            <div class="row"><span class="sw bad"></span>不可执行（灰显虚线）</div>
+            <div class="row"><span class="sw route"></span>生成路线</div>
+            <div class="row"><span class="sw skipped"></span>不可达平台</div>
+          </div>
+          <div class="hint">平台两端圆点可拖动改 x_min/x_max；点击平台或边后按 Delete 删除。</div>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <span>保存走 <code>POST /api/topology/save</code>，后端用真实 <code>parse_topology</code> 校验后 <code>.tmp</code> + <code>os.replace</code> 原子写。</span>
+      <span>路线写 <code>nav_state.json</code> 的 <code>maps.&lt;map&gt;.route</code>；不新增运行时逻辑。</span>
+    </footer>
+  </div>
+</div>
+
+<script>
+"use strict";
+const SVG_NS = "http://www.w3.org/2000/svg";
+const EDGE_COLORS = {
+  ladder: "#3f8f3f",
+  drop: "#d68a2f",
+  jump: "#2f5d9e",
+  fall: "#6f8f4a",
+  climb_down: "#2f7f7a",
+  rope: "#2f7f7a",
+};
+const KNOWN_ACTIONS = ["ladder", "drop", "jump", "fall", "climb_down", "rope"];
+const EXECUTABLE_ACTIONS = ["ladder", "drop", "jump"];
+const DEFAULT_SPACE = {
+  mode: "minimap", width: 1366, height: 768,
+  roi_width: 147.5, roi_height: 188.2, bands: [], band_px: 3, y_offset: 1000,
+};
+
+const state = {
+  name: "",
+  mapName: "",
+  source: "",
+  sample: false,
+  dirty: false,
+  space: Object.assign({}, DEFAULT_SPACE),
+  platforms: [],
+  edges: [],
+  selected: null,
+  route: null,
+};
+
+const $ = (id) => document.getElementById(id);
+
+function toast(message, kind) {
+  $("lastAction").textContent = message || "—";
+  const chip = $("stateChip");
+  chip.className = "stateChip " + (kind || (state.dirty ? "dirty" : "saved"));
+  $("stateText").textContent = kind === "error" ? "出错"
+    : (state.dirty ? "未保存" : "就绪");
+}
+
+function showMessage(text) {
+  const box = $("messageBox");
+  box.style.display = text ? "block" : "none";
+  box.textContent = text || "";
+}
+
+function showWarnings(items) {
+  const box = $("warningBox");
+  const list = (items || []).filter(Boolean);
+  box.style.display = list.length ? "block" : "none";
+  box.textContent = list.length ? ("仅告警：" + list.join("；")) : "";
+}
+
+function showErrors(items, fallback) {
+  const list = (items || []).filter(Boolean);
+  if (!list.length && fallback) list.push(fallback);
+  showMessage(list.length ? ("校验失败：" + list.join("；")) : "");
+}
+
+function markDirty() {
+  state.dirty = true;
+  $("chipDirty").textContent = "未保存";
+  toast("已修改，尚未保存", "dirty");
+}
+
+function refreshDirty() {
+  if (!state.dirty) {
+    $("chipDirty").textContent = "已保存";
+    $("stateChip").className = "stateChip saved";
+    $("stateText").textContent = "就绪";
+  }
+}
+
+function fixed(value, digits) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toFixed(digits) : null;
+}
+
+function bands() {
+  const out = [];
+  state.platforms.forEach((item) => {
+    const band = Number(item.y_band);
+    if (Number.isFinite(band) && !out.includes(band)) out.push(band);
+  });
+  out.sort((a, b) => a - b);
+  return out;
+}
+
+function space() {
+  const sp = state.space || DEFAULT_SPACE;
+  return {
+    width: Math.max(1, Number(sp.width) || 1366),
+    height: Math.max(1, Number(sp.height) || 768),
+    mode: sp.mode || "minimap",
+    y_offset: Number(sp.y_offset) || 0,
+    band_px: Number(sp.band_px) || 3,
+  };
+}
+
+function yOf(band) {
+  const sp = space();
+  const list = bands();
+  const value = Number(band);
+  if (!list.length) return sp.height / 2;
+  if (list.length === 1) return sp.height / 2;
+  let index = list.indexOf(value);
+  if (index < 0) {
+    let best = Infinity;
+    list.forEach((item, i) => {
+      const dist = Math.abs(Number(item) - value);
+      if (dist < best) { best = dist; index = i; }
+    });
+  }
+  const pad = Math.max(34, sp.height * 0.10);
+  return pad + index * (sp.height - 2 * pad) / (list.length - 1);
+}
+
+function defaultBand() {
+  const list = bands();
+  if (list.length) return list[list.length - 1];
+  return space().mode === "minimap" ? (space().y_offset + 1) : 0;
+}
+
+function svgEl(name, attrs) {
+  const node = document.createElementNS(SVG_NS, name);
+  Object.entries(attrs || {}).forEach(([key, value]) => node.setAttribute(key, value));
+  return node;
+}
+
+function markerId(color) {
+  return "arrow-" + String(color).replace("#", "");
+}
+
+function ensureMarker(defs, color) {
+  const id = markerId(color);
+  if (defs.querySelector("#" + id)) return id;
+  const marker = svgEl("marker", {
+    id: id, viewBox: "0 0 10 10", refX: "9", refY: "5",
+    markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse",
+  });
+  marker.appendChild(svgEl("path", {d: "M0,0 L10,5 L0,10 z", fill: color}));
+  defs.appendChild(marker);
+  return id;
+}
+
+function edgeKey(edge) {
+  return edge.type + ":" + edge.from + ">" + edge.to;
+}
+
+function edgeWalkX(edge) {
+  if (edge.type === "drop") {
+    return (Number(edge.x_min || 0) + Number(edge.x_max || 0)) / 2;
+  }
+  return Number(edge.x || 0);
+}
+
+function nextPlatformId() {
+  let maxId = 0;
+  state.platforms.forEach((item) => {
+    maxId = Math.max(maxId, Number(item.platform_id) || 0);
+  });
+  return maxId + 1;
+}
+
+function platformById(id) {
+  return state.platforms.find((item) => Number(item.platform_id) === Number(id));
+}
+
+function selectItem(kind, index) {
+  state.selected = {kind: kind, index: index};
+  render();
+}
+
+function deleteSelected() {
+  if (!state.selected) return;
+  const sel = state.selected;
+  if (sel.kind === "platform") {
+    const node = state.platforms[sel.index];
+    if (!node) return;
+    const before = state.edges.length;
+    state.edges = state.edges.filter((edge) => Number(edge.from) !== Number(node.platform_id)
+      && Number(edge.to) !== Number(node.platform_id));
+    state.platforms.splice(sel.index, 1);
+    toast("已删除 P" + node.platform_id + "，同时删除 "
+      + (before - state.edges.length) + " 条关联边", "dirty");
+  } else if (sel.kind === "edge") {
+    state.edges.splice(sel.index, 1);
+    toast("已删除一条边", "dirty");
+  }
+  state.selected = null;
+  state.route = null;
+  markDirty();
+  render();
+}
+
+// ── 画布 ────────────────────────────────────────────────────────
+function renderPlatforms(svg) {
+  const sp = space();
+  state.platforms.forEach((node, index) => {
+    const y = yOf(node.y_band);
+    const selected = state.selected
+      && state.selected.kind === "platform" && state.selected.index === index;
+    const group = svgEl("g", {class: "platform"});
+    const line = svgEl("line", {
+      x1: node.x_min, y1: y, x2: node.x_max, y2: y,
+      stroke: selected ? "#d63a2f" : "#3b2f27",
+      "stroke-width": selected ? "6" : "4", "stroke-linecap": "round",
+      style: "cursor:pointer",
+    });
+    line.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      selectItem("platform", index);
+    });
+    group.appendChild(line);
+    // 两端拖拽手柄：只改端点，不整条平移，避免误改同层另一段平台。
+    ["min", "max"].forEach((side) => {
+      const cx = Number(side === "min" ? node.x_min : node.x_max);
+      const handle = svgEl("circle", {
+        cx: cx, cy: y, r: "7",
+        fill: selected ? "#d63a2f" : "#fffdf6",
+        stroke: "#241d18", "stroke-width": "2",
+        style: "cursor:ew-resize",
+      });
+      handle.addEventListener("pointerdown", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        startDrag(index, side, ev);
+      });
+      group.appendChild(handle);
+    });
+    const label = svgEl("text", {
+      x: Math.max(4, Number(node.x_min) + 4), y: y - 8,
+      fill: selected ? "#8f1d16" : "#3b2f27",
+      "font-size": "11", "font-family": "monospace",
+    });
+    label.textContent = "P" + node.platform_id + " · band " + node.y_band
+      + " · " + Math.round(node.x_min) + "~" + Math.round(node.x_max);
+    group.appendChild(label);
+    group.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      selectItem("platform", index);
+    });
+    svg.appendChild(group);
+  });
+}
+
+function renderEdges(svg, defs) {
+  state.edges.forEach((edge, index) => {
+    const from = platformById(edge.from);
+    const to = platformById(edge.to);
+    if (!from || !to) return;
+    const x = edgeWalkX(edge);
+    const y1 = yOf(from.y_band);
+    const y2 = yOf(to.y_band);
+    const selected = state.selected
+      && state.selected.kind === "edge" && state.selected.index === index;
+    const executable = EXECUTABLE_ACTIONS.includes(edge.type);
+    let color = EDGE_COLORS[edge.type] || "#7c6b57";
+    if (!executable) color = "#a89b88";
+    if (selected) color = "#d63a2f";
+    const width = selected ? 3.6 : (executable ? 2.4 : 1.8);
+    const marker = ensureMarker(defs, color);
+    const group = svgEl("g", {style: "cursor:pointer"});
+    group.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      selectItem("edge", index);
+    });
+
+    const common = {
+      stroke: color,
+      "stroke-width": String(width),
+      "stroke-linecap": "round",
+      "marker-end": "url(#" + marker + ")",
+      opacity: executable ? "1" : ".6",
+    };
+    if (edge.type === "ladder") {
+      group.appendChild(svgEl("line", Object.assign({}, common, {
+        x1: x, y1: y1, x2: x, y2: y2,
+      })));
+      const step = y2 >= y1 ? 12 : -12;
+      for (let y = y1 + step, i = 0;
+           (step > 0 ? y < y2 : y > y2) && i < 30;
+           y += step, i += 1) {
+        group.appendChild(svgEl("line", {
+          x1: x - 6, y1: y, x2: x + 6, y2: y,
+          stroke: color, "stroke-width": "1.4", opacity: ".8",
+        }));
+      }
+    } else if (edge.type === "jump") {
+      const midY = (y1 + y2) / 2;
+      group.appendChild(svgEl("path", Object.assign({}, common, {
+        d: "M" + x + "," + y1 + " Q" + x + "," + (midY - 36)
+          + " " + x + "," + y2,
+        fill: "none",
+      })));
+    } else {
+      const dashed = ["rope", "fall", "climb_down", "drop"].includes(edge.type);
+      const attrs = Object.assign({}, common, {
+        x1: x, y1: y1, x2: x, y2: y2,
+      });
+      if (dashed) attrs["stroke-dasharray"] = edge.type === "drop" ? "3 4" : "7 5";
+      if (edge.type === "drop") {
+        group.appendChild(svgEl("line", {
+          x1: Number(edge.x_min || x), y1: y1,
+          x2: Number(edge.x_max || x), y2: y1,
+          stroke: color, "stroke-width": "2", opacity: ".75",
+        }));
+      }
+      group.appendChild(svgEl("line", attrs));
+    }
+
+    const tag = svgEl("text", {
+      x: x + 7, y: (y1 + y2) / 2,
+      fill: color, "font-size": "9", "font-family": "monospace",
+      opacity: executable ? ".85" : ".65",
+    });
+    tag.textContent = edge.type + (executable ? "" : " · 不可执行");
+    group.appendChild(tag);
+    svg.appendChild(group);
+  });
+}
+
+function renderSkipped(svg) {
+  const skipped = ((state.route || {}).skipped || []);
+  if (!skipped.length) return;
+  skipped.forEach((item) => {
+    const node = platformById(item.platform_id);
+    if (!node) return;
+    const y = yOf(node.y_band);
+    svg.appendChild(svgEl("line", {
+      x1: node.x_min, y1: y, x2: node.x_max, y2: y,
+      stroke: "#d63a2f", "stroke-width": "5", "stroke-dasharray": "9 6",
+      opacity: ".75", "stroke-linecap": "round",
+    }));
+    const label = svgEl("text", {
+      x: Math.max(4, Number(node.x_min) + 4), y: y + 18,
+      fill: "#8f1d16", "font-size": "10", "font-family": "monospace",
+    });
+    label.textContent = "P" + item.platform_id + " 不可达";
+    svg.appendChild(label);
+  });
+}
+
+function renderRoute(svg) {
+  const route = state.route;
+  if (!route || !Array.isArray(route.waypoints) || !route.waypoints.length) return;
+  const points = route.waypoints.map((item) => ({
+    x: Number(item[0]), y: yOf(item[1]), band: item[1],
+  })).filter((item) => Number.isFinite(item.x) && Number.isFinite(item.y));
+  if (!points.length) return;
+  const path = points.map((item, index) => (index ? "L" : "M") + item.x + "," + item.y)
+    .join(" ");
+  svg.appendChild(svgEl("path", {
+    d: path, fill: "none", stroke: "#3f8f3f", "stroke-width": "2",
+    "stroke-dasharray": "5 5", opacity: ".85",
+  }));
+  points.forEach((item, index) => {
+    svg.appendChild(svgEl("circle", {
+      cx: item.x, cy: item.y, r: "8",
+      fill: "rgba(63,143,63,.16)", stroke: "#3f8f3f", "stroke-width": "1.5",
+    }));
+    const label = svgEl("text", {
+      x: item.x + 9, y: item.y - 9,
+      fill: "#245c24", "font-size": "10", "font-family": "monospace",
+    });
+    label.textContent = (index + 1) + ":(" + Math.round(item.x) + ", band "
+      + item.band + ")";
+    svg.appendChild(label);
+  });
+}
+
+function renderBands(svg) {
+  const list = bands();
+  const sp = space();
+  list.forEach((band) => {
+    const y = yOf(band);
+    svg.appendChild(svgEl("line", {
+      x1: 0, y1: y, x2: sp.width, y2: y,
+      stroke: "rgba(36,29,24,.12)", "stroke-width": "1",
+      "stroke-dasharray": "4 8",
+    }));
+    const label = svgEl("text", {
+      x: 6, y: y - 6, fill: "#a89b88",
+      "font-size": "10", "font-family": "monospace",
+    });
+    label.textContent = "band " + band;
+    svg.appendChild(label);
+  });
+  [0, 0.25, 0.5, 0.75, 1].forEach((ratio) => {
+    const x = sp.width * ratio;
+    svg.appendChild(svgEl("line", {
+      x1: x, y1: 0, x2: x, y2: sp.height,
+      stroke: "rgba(36,29,24,.06)", "stroke-width": "1",
+    }));
+    const label = svgEl("text", {
+      x: Math.min(sp.width - 30, x + 3), y: sp.height - 6,
+      fill: "#c9bfae", "font-size": "9", "font-family": "monospace",
+    });
+    label.textContent = Math.round(x);
+    svg.appendChild(label);
+  });
+}
+
+function render() {
+  const svg = $("topoSvg");
+  const sp = space();
+  svg.setAttribute("viewBox", "0 0 " + sp.width + " " + sp.height);
+  svg.textContent = "";
+  $("canvasHint").style.display = state.platforms.length ? "none" : "block";
+  $("chipCounts").textContent = state.platforms.length + " 平台 / "
+    + state.edges.length + " 边";
+  $("platformTag").textContent = state.platforms.length + " 个";
+  $("edgeTag").textContent = state.edges.length + " 条";
+  $("chipMap").textContent = "地图 " + (state.name || "（未命名）");
+  $("nameTag").textContent = state.name || "—";
+  $("sourceTag").textContent = state.source || "—";
+  $("spaceTag").textContent = sp.mode + " · " + Math.round(sp.width)
+    + "×" + Math.round(sp.height);
+  const executable = state.edges.filter((edge) => EXECUTABLE_ACTIONS.includes(edge.type)).length;
+  $("execTag").textContent = executable + " / " + state.edges.length;
+  $("sampleTag").classList.toggle("on", !!state.sample);
+  if (!state.route) {
+    $("routeTag").textContent = "—";
+    $("routeMeta").textContent = "未生成路线";
+  }
+
+  const defs = svgEl("defs");
+  svg.appendChild(defs);
+  renderBands(svg);
+  renderSkipped(svg);
+  renderEdges(svg, defs);
+  renderPlatforms(svg);
+  renderRoute(svg);
+  renderSidebar();
+}
+
+// ── 拖动端点 ────────────────────────────────────────────────────
+let drag = null;
+
+function eventPoint(ev) {
+  const svg = $("topoSvg");
+  const rect = svg.getBoundingClientRect();
+  const sp = space();
+  if (!rect.width || !rect.height) return null;
+  return {
+    x: (ev.clientX - rect.left) * sp.width / rect.width,
+    y: (ev.clientY - rect.top) * sp.height / rect.height,
+  };
+}
+
+function startDrag(index, side, ev) {
+  state.selected = {kind: "platform", index: index};
+  drag = {index: index, side: side};
+  window.addEventListener("pointermove", onDragMove);
+  window.addEventListener("pointerup", stopDrag, {once: true});
+  render();
+}
+
+function onDragMove(ev) {
+  if (!drag) return;
+  const point = eventPoint(ev);
+  if (!point) return;
+  const node = state.platforms[drag.index];
+  if (!node) return;
+  const sp = space();
+  let x = Math.round(point.x);
+  x = Math.max(0, Math.min(sp.width, x));
+  if (drag.side === "min") {
+    node.x_min = Math.max(0, Math.min(x, Number(node.x_max) - 10));
+  } else {
+    node.x_max = Math.min(sp.width, Math.max(x, Number(node.x_min) + 10));
+  }
+  state.dirty = true;
+  render();
+}
+
+function stopDrag() {
+  drag = null;
+  window.removeEventListener("pointermove", onDragMove);
+  markDirty();
+}
+
+// ── 侧栏列表 ────────────────────────────────────────────────────
+function renderSidebar() {
+  renderPlatformList();
+  renderEdgeList();
+  renderRouteList();
+  renderEdgeSelects();
+}
+
+function renderPlatformList() {
+  const host = $("platformList");
+  host.textContent = "";
+  if (!state.platforms.length) {
+    const empty = document.createElement("span");
+    empty.className = "empty";
+    empty.textContent = "还没有平台";
+    host.appendChild(empty);
+    return;
+  }
+  state.platforms.forEach((node, index) => {
+    const row = document.createElement("div");
+    row.className = "row" + (state.selected && state.selected.kind === "platform"
+      && state.selected.index === index ? " sel" : "");
+    const name = document.createElement("span");
+    name.className = "grow";
+    name.textContent = "P" + node.platform_id;
+    const band = document.createElement("input");
+    band.type = "number"; band.step = "1"; band.className = "num";
+    band.value = String(node.y_band);
+    band.title = "y_band（运行时 layer key）";
+    band.addEventListener("change", () => {
+      const value = Number(band.value);
+      if (!Number.isFinite(value) || !Number.isInteger(value)) {
+        band.value = String(node.y_band);
+        toast("y_band 必须是整数", "error");
+        return;
+      }
+      node.y_band = value;
+      state.route = null;
+      markDirty();
+      render();
+    });
+    const xmin = document.createElement("input");
+    xmin.type = "number"; xmin.step = "1"; xmin.className = "num";
+    xmin.value = String(node.x_min);
+    xmin.title = "x_min";
+    xmin.addEventListener("change", () => {
+      const value = Number(xmin.value);
+      if (!Number.isFinite(value)) { xmin.value = String(node.x_min); return; }
+      if (value >= Number(node.x_max)) {
+        xmin.value = String(node.x_min);
+        toast("x_min 必须小于 x_max", "error");
+        return;
+      }
+      node.x_min = value;
+      state.route = null;
+      markDirty();
+      render();
+    });
+    const xmax = document.createElement("input");
+    xmax.type = "number"; xmax.step = "1"; xmax.className = "num";
+    xmax.value = String(node.x_max);
+    xmax.title = "x_max";
+    xmax.addEventListener("change", () => {
+      const value = Number(xmax.value);
+      if (!Number.isFinite(value)) { xmax.value = String(node.x_max); return; }
+      if (value <= Number(node.x_min)) {
+        xmax.value = String(node.x_max);
+        toast("x_max 必须大于 x_min", "error");
+        return;
+      }
+      node.x_max = value;
+      state.route = null;
+      markDirty();
+      render();
+    });
+    const del = document.createElement("button");
+    del.type = "button"; del.textContent = "×"; del.title = "删除平台及其关联边";
+    del.addEventListener("click", () => {
+      state.selected = {kind: "platform", index: index};
+      deleteSelected();
+    });
+    row.append(name, band, xmin, xmax, del);
+    row.addEventListener("click", () => selectItem("platform", index));
+    host.appendChild(row);
+  });
+}
+
+function edgeText(edge) {
+  if (edge.type === "drop") {
+    return "P" + edge.from + "→P" + edge.to + " · x " + Math.round(edge.x_min)
+      + "~" + Math.round(edge.x_max);
+  }
+  return "P" + edge.from + "→P" + edge.to + " · x " + Math.round(edge.x);
+}
+
+function renderEdgeList() {
+  const host = $("edgeList");
+  host.textContent = "";
+  if (!state.edges.length) {
+    const empty = document.createElement("span");
+    empty.className = "empty";
+    empty.textContent = "还没有边";
+    host.appendChild(empty);
+    return;
+  }
+  state.edges.forEach((edge, index) => {
+    const row = document.createElement("div");
+    row.className = "row" + (state.selected && state.selected.kind === "edge"
+      && state.selected.index === index ? " sel" : "");
+    const label = document.createElement("span");
+    label.className = "grow";
+    label.textContent = edge.type + " · " + edgeText(edge);
+    const tag = document.createElement("span");
+    const executable = EXECUTABLE_ACTIONS.includes(edge.type);
+    tag.className = "tag" + (executable ? "" : " bad");
+    tag.textContent = executable ? "可执行" : "不可执行";
+    const del = document.createElement("button");
+    del.type = "button"; del.textContent = "×"; del.title = "删除这条边";
+    del.addEventListener("click", () => {
+      state.selected = {kind: "edge", index: index};
+      deleteSelected();
+    });
+    row.append(label, tag, del);
+    row.addEventListener("click", () => selectItem("edge", index));
+    host.appendChild(row);
+  });
+}
+
+function renderRouteList() {
+  const host = $("routeList");
+  host.textContent = "";
+  const route = state.route;
+  if (!route) return;
+  $("routeTag").textContent = route.count + " 点";
+  $("routeMeta").textContent = "路线 " + route.count + " 点"
+    + (route.skipped.length ? " / 跳过 " + route.skipped.length : "");
+  (route.waypoints || []).forEach((item, index) => {
+    const row = document.createElement("div");
+    row.className = "wpRow";
+    const idx = document.createElement("span");
+    idx.className = "idx";
+    idx.textContent = String(index + 1);
+    const x = document.createElement("b");
+    x.textContent = "x=" + item[0];
+    const band = document.createElement("b");
+    band.textContent = "band=" + (item[1] === null ? "—" : item[1]);
+    row.append(idx, x, band);
+    host.appendChild(row);
+  });
+  (route.skipped || []).forEach((item) => {
+    const row = document.createElement("div");
+    row.className = "wpRow";
+    const idx = document.createElement("span");
+    idx.className = "idx";
+    idx.textContent = "!";
+    const text = document.createElement("span");
+    text.style.gridColumn = "2 / span 2";
+    text.textContent = "跳过 P" + item.platform_id + "（band " + item.y_band
+      + "）：" + item.reason;
+    row.append(idx, text);
+    host.appendChild(row);
+  });
+}
+
+function renderEdgeSelects() {
+  ["edgeFrom", "edgeTo"].forEach((id) => {
+    const select = $(id);
+    const previous = select.value;
+    select.textContent = "";
+    state.platforms.forEach((node) => {
+      const option = document.createElement("option");
+      option.value = String(node.platform_id);
+      option.textContent = "P" + node.platform_id + " (band " + node.y_band + ")";
+      select.appendChild(option);
+    });
+    if (previous && state.platforms.some((node) =>
+      String(node.platform_id) === previous)) {
+      select.value = previous;
+    }
+  });
+}
+
+// ── 新增 / 删除 ─────────────────────────────────────────────────
+function addPlatform() {
+  const band = Number($("newBand").value);
+  const xMin = Number($("newXMin").value);
+  const xMax = Number($("newXMax").value);
+  if (!Number.isInteger(band)) { toast("band 必须是整数", "error"); return; }
+  if (!Number.isFinite(xMin) || !Number.isFinite(xMax) || xMax <= xMin) {
+    toast("x_min / x_max 必须是数字且 x_max > x_min", "error");
+    return;
+  }
+  const sp = space();
+  if (xMin < 0 || xMax > sp.width) {
+    toast("x 必须在 0~" + Math.round(sp.width) + " 内", "error");
+    return;
+  }
+  const node = {
+    platform_id: nextPlatformId(),
+    y_band: band,
+    x_min: Math.round(xMin),
+    x_max: Math.round(xMax),
+  };
+  state.platforms.push(node);
+  state.selected = {kind: "platform", index: state.platforms.length - 1};
+  state.route = null;
+  $("newBand").value = String(band);
+  markDirty();
+  render();
+}
+
+function syncEdgeFields() {
+  const action = $("edgeAction").value;
+  const isDrop = action === "drop";
+  $("dropRow").style.display = isDrop ? "flex" : "none";
+  $("pointRow").style.display = isDrop ? "none" : "flex";
+  $("xLabel").textContent = action === "ladder"
+    ? "x（绳梯/上下层）" : "x（跳跃/落点）";
+}
+
+function addEdge() {
+  const action = $("edgeAction").value;
+  if (!KNOWN_ACTIONS.includes(action)) { toast("未知动作", "error"); return; }
+  const from = Number($("edgeFrom").value);
+  const to = Number($("edgeTo").value);
+  if (!platformById(from) || !platformById(to)) {
+    toast("from/to 必须是已存在的平台", "error");
+    return;
+  }
+  if (from === to) { toast("不能连接平台自身", "error"); return; }
+  let edge;
+  if (action === "drop") {
+    const xMin = Number($("edgeXMin").value);
+    const xMax = Number($("edgeXMax").value);
+    if (!Number.isFinite(xMin) || !Number.isFinite(xMax) || xMax <= xMin) {
+      toast("drop 需要 x_max > x_min", "error");
+      return;
+    }
+    edge = {from: from, to: to, type: action,
+            x_min: Math.round(xMin), x_max: Math.round(xMax)};
+  } else {
+    const x = Number($("edgeX").value);
+    if (!Number.isFinite(x)) { toast("x 必须是数字", "error"); return; }
+    edge = {from: from, to: to, type: action, x: Math.round(x)};
+  }
+  state.edges.push(edge);
+  state.selected = {kind: "edge", index: state.edges.length - 1};
+  state.route = null;
+  markDirty();
+  render();
+}
+
+// ── 序列化 / 载入 / 保存 ────────────────────────────────────────
+function topologyPayload() {
+  const platforms = state.platforms.map((node) => ({
+    platform_id: Number(node.platform_id),
+    y_band: Number(node.y_band),
+    x_min: Number(node.x_min),
+    x_max: Number(node.x_max),
+  }));
+  const edges = state.edges.map((edge) => {
+    if (edge.type === "drop") {
+      return {from: Number(edge.from), to: Number(edge.to), type: edge.type,
+              x_min: Number(edge.x_min), x_max: Number(edge.x_max)};
+    }
+    return {from: Number(edge.from), to: Number(edge.to), type: edge.type,
+            x: Number(edge.x)};
+  });
+  const topology = {platforms: platforms, edges: edges};
+  const mapLabel = $("mapNameInput").value.trim();
+  if (mapLabel) topology.map_name = mapLabel;
+  return topology;
+}
+
+function applyLoaded(data, name) {
+  state.name = String(name || data.name || "");
+  state.mapName = String((data.topology || {}).map_name || "");
+  state.source = String(data.source || "");
+  state.sample = !!data.sample;
+  state.space = Object.assign({}, DEFAULT_SPACE, data.space || {});
+  state.platforms = ((data.topology || {}).platforms || []).map((node) => ({
+    platform_id: Number(node.platform_id),
+    y_band: Number(node.y_band),
+    x_min: Number(node.x_min),
+    x_max: Number(node.x_max),
+  }));
+  state.edges = ((data.topology || {}).edges || []).map((edge) => {
+    if (edge.type === "drop") {
+      return {from: Number(edge.from), to: Number(edge.to), type: edge.type,
+              x_min: Number(edge.x_min), x_max: Number(edge.x_max)};
+    }
+    return {from: Number(edge.from), to: Number(edge.to), type: edge.type,
+            x: Number(edge.x)};
+  });
+  state.selected = null;
+  state.route = null;
+  state.dirty = false;
+  $("nameInput").value = state.name;
+  $("mapNameInput").value = state.mapName;
+  $("newBand").value = String(defaultBand());
+  $("newXMin").value = "200";
+  $("newXMax").value = "1100";
+  $("routeEnabledInput").checked = false;
+  $("routeError").style.display = "none";
+  $("routeWarn").style.display = "none";
+  $("routeOk").style.display = "none";
+  showMessage((data.errors || []).join("；"));
+  showWarnings(data.warnings || []);
+  render();
+  refreshDirty();
+}
+
+async function loadMap(name) {
+  if (!name) {
+    newBlank();
+    return;
+  }
+  const resp = await fetch("/api/topology?name=" + encodeURIComponent(name)
+    + "&raw=1", {cache: "no-store"});
+  let data = {};
+  try { data = await resp.json(); } catch (err) { data = {}; }
+  if (!resp.ok) {
+    // 文件不存在：按需求空白新建；其它错误直接展示，避免假装加载成功。
+    if (resp.status === 404 && !String(data.error || "").includes("load_failed")) {
+      newBlank(name);
+      return;
+    }
+    showErrors(data.errors || [], data.message || ("HTTP " + resp.status));
+    toast("载入失败：" + (data.message || resp.status), "error");
+    return;
+  }
+  applyLoaded(data, name);
+  history.replaceState(null, "", "/editor?map=" + encodeURIComponent(name));
+  toast("已载入 " + name, "saved");
+}
+
+function newBlank(name) {
+  state.name = String(name || $("nameInput").value.trim() || "");
+  state.mapName = "";
+  state.source = "";
+  state.sample = false;
+  state.space = Object.assign({}, DEFAULT_SPACE);
+  state.platforms = [];
+  state.edges = [];
+  state.selected = null;
+  state.route = null;
+  state.dirty = false;
+  $("nameInput").value = state.name;
+  $("mapNameInput").value = "";
+  $("newBand").value = String(defaultBand());
+  $("newXMin").value = "200";
+  $("newXMax").value = "1100";
+  $("routeEnabledInput").checked = false;
+  showMessage("");
+  showWarnings([]);
+  $("routeError").style.display = "none";
+  $("routeWarn").style.display = "none";
+  $("routeOk").style.display = "none";
+  history.replaceState(null, "", "/editor");
+  render();
+  refreshDirty();
+  toast("空白新建：新增平台后保存", "saved");
+}
+
+async function postJson(path, body) {
+  try {
+    const resp = await fetch(path, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body),
+    });
+    let data = {};
+    try { data = await resp.json(); } catch (err) { data = {}; }
+    return {ok: resp.ok, status: resp.status, data: data};
+  } catch (err) {
+    return {ok: false, status: 0, data: {message: "请求失败：" + err}};
+  }
+}
+
+async function saveTopology() {
+  const name = $("nameInput").value.trim();
+  if (!name) {
+    showErrors([], "请先填写文件名（拓扑文件名，不带 .json）");
+    toast("缺少文件名", "error");
+    return;
+  }
+  const payload = Object.assign({name: name}, topologyPayload());
+  const result = await postJson("/api/topology/save", payload);
+  if (!result.ok || !result.data.ok) {
+    showErrors(result.data.errors || [], result.data.message
+      || ("HTTP " + result.status));
+    showWarnings(result.data.warnings || []);
+    toast("保存失败：" + (result.data.message || result.status), "error");
+    return;
+  }
+  showMessage("");
+  showWarnings(result.data.warnings || []);
+  applyLoaded({topology: result.data.topology, source: result.data.path,
+               space: state.space, errors: []}, result.data.name);
+  history.replaceState(null, "", "/editor?map=" + encodeURIComponent(result.data.name));
+  toast("已保存 " + result.data.path + "（" + result.data.platforms + " 平台 / "
+    + result.data.edges + " 边）", "saved");
+  loadMapList();
+}
+
+async function validateTopology() {
+  const payload = Object.assign({name: $("nameInput").value.trim()},
+    topologyPayload());
+  const result = await postJson("/api/topology/validate", payload);
+  if (!result.ok && !result.data.errors) {
+    showErrors([], result.data.message || ("HTTP " + result.status));
+    toast("校验失败", "error");
+    return;
+  }
+  if (result.data.ok) {
+    showMessage("校验通过：" + result.data.platforms + " 平台 / "
+      + result.data.edges + " 边（可执行 " + result.data.executable_edges + " 条）");
+    toast("校验通过", "saved");
+  } else {
+    showErrors(result.data.errors || [], result.data.message);
+    toast("校验失败", "error");
+  }
+  showWarnings(result.data.warnings || []);
+}
+
+async function generateRoute() {
+  const name = state.name || $("nameInput").value.trim();
+  if (!name) { showRouteError("请先填写文件名并保存拓扑"); return; }
+  if (state.dirty) {
+    showRouteError("拓扑有未保存修改；路线按磁盘文件生成，请先保存");
+    return;
+  }
+  const result = await postJson("/api/topology/route", {name: name});
+  if (!result.ok || !result.data.ok) {
+    showRouteError(result.data.message || ("HTTP " + result.status));
+    return;
+  }
+  state.route = result.data;
+  $("routeError").style.display = "none";
+  $("routeWarn").style.display = result.data.skipped.length ? "block" : "none";
+  $("routeWarn").textContent = result.data.skipped.length
+    ? ("不可达平台已跳过：" + result.data.skipped.map((item) =>
+        "P" + item.platform_id + "(" + item.reason + ")").join("；"))
+    : "";
+  $("routeOk").style.display = "none";
+  render();
+  toast("已生成 " + result.data.count + " 个航点"
+    + (result.data.skipped.length ? "，跳过 " + result.data.skipped.length
+      + " 个平台" : ""), "saved");
+}
+
+function showRouteError(message) {
+  $("routeError").style.display = message ? "block" : "none";
+  $("routeError").textContent = message || "";
+}
+
+async function writeRoute() {
+  const name = state.name || $("nameInput").value.trim();
+  if (!name) { showRouteError("请先填写文件名并保存拓扑"); return; }
+  if (state.dirty) {
+    showRouteError("拓扑有未保存修改；请先保存再写入路线");
+    return;
+  }
+  if (!state.route || !Array.isArray(state.route.waypoints)) {
+    showRouteError("请先生成路线");
+    return;
+  }
+  const result = await postJson("/api/topology/route", {
+    name: name,
+    save: true,
+    enabled: $("routeEnabledInput").checked,
+    waypoints: state.route.waypoints,
+  });
+  if (!result.ok || !result.data.ok) {
+    showRouteError(result.data.message || ("HTTP " + result.status));
+    return;
+  }
+  showRouteError("");
+  $("routeOk").style.display = "block";
+  $("routeOk").textContent = "已写入 " + result.data.path + "（enabled="
+    + (result.data.enabled ? "true" : "false") + "，" + result.data.count + " 个航点）";
+  state.route = Object.assign({}, state.route, result.data);
+  render();
+  toast("航点已写入 nav_state.json", "saved");
+}
+
+// ── 地图列表 ────────────────────────────────────────────────────
+async function loadMapList() {
+  const select = $("mapSelect");
+  const previous = select.value || state.name;
+  try {
+    const resp = await fetch("/api/maps", {cache: "no-store"});
+    const data = await resp.json();
+    select.textContent = "";
+    const blank = document.createElement("option");
+    blank.value = "";
+    blank.textContent = "— 选择已有地图 —";
+    select.appendChild(blank);
+    (data.maps || []).forEach((item) => {
+      const option = document.createElement("option");
+      option.value = item.name;
+      option.textContent = item.label && item.label !== item.name
+        ? item.label + "（" + item.name + "）" : item.name;
+      select.appendChild(option);
+    });
+    if (state.name && !(data.maps || []).some((item) => item.name === state.name)) {
+      const option = document.createElement("option");
+      option.value = state.name;
+      option.textContent = state.name + "（当前）";
+      select.appendChild(option);
+    }
+    if (previous) select.value = previous;
+    $("dirTag").textContent = data.dir || "map_data/topologies";
+  } catch (err) {
+    toast("读取 /api/maps 失败：" + err, "error");
+  }
+}
+
+// ── 事件绑定 ────────────────────────────────────────────────────
+$("saveBtn").addEventListener("click", saveTopology);
+$("validateBtn").addEventListener("click", validateTopology);
+$("newBtn").addEventListener("click", () => {
+  if (state.dirty && !window.confirm("当前拓扑有未保存修改，确定空白新建？")) return;
+  newBlank("");
+});
+$("loadBtn").addEventListener("click", () => {
+  const name = $("mapSelect").value;
+  if (!name) { newBlank(""); return; }
+  if (state.dirty && !window.confirm("当前拓扑有未保存修改，确定载入别的图？")) return;
+  loadMap(name);
+});
+$("refreshBtn").addEventListener("click", loadMapList);
+$("addPlatform").addEventListener("click", addPlatform);
+$("addEdge").addEventListener("click", addEdge);
+$("edgeAction").addEventListener("change", syncEdgeFields);
+$("generateRoute").addEventListener("click", generateRoute);
+$("writeRoute").addEventListener("click", writeRoute);
+$("nameInput").addEventListener("input", () => {
+  state.name = $("nameInput").value.trim();
+  markDirty();
+  render();
+});
+$("mapNameInput").addEventListener("input", () => {
+  state.mapName = $("mapNameInput").value.trim();
+  markDirty();
+});
+$("topoSvg").addEventListener("click", () => {
+  state.selected = null;
+  render();
+});
+document.addEventListener("keydown", (ev) => {
+  const tag = (document.activeElement && document.activeElement.tagName) || "";
+  if (["INPUT", "SELECT", "TEXTAREA"].includes(tag)) return;
+  if (ev.key === "Delete" || ev.key === "Backspace") {
+    if (state.selected) {
+      ev.preventDefault();
+      deleteSelected();
+    }
+  }
+});
+window.addEventListener("beforeunload", (ev) => {
+  if (!state.dirty) return;
+  ev.preventDefault();
+  ev.returnValue = "";
+});
+
+async function init() {
+  $("newBand").value = String(defaultBand());
+  $("newXMin").value = "200";
+  $("newXMax").value = "1100";
+  syncEdgeFields();
+  render();
+  await loadMapList();
+  const params = new URLSearchParams(window.location.search);
+  const name = (params.get("map") || "").trim();
+  if (name) {
+    await loadMap(name);
+  } else {
+    newBlank("");
+  }
+}
+
+init();
+</script>
+</body>
+</html>
