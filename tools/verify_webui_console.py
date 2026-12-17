@@ -647,6 +647,8 @@ def test_http():
         text = raw.decode("utf-8", errors="replace")
         check("GET / 是控制台", status == 200 and "AUTO-MAIN 控制台" in text,
               status)
+        check("控制台含拓扑编辑器入口按钮",
+              'href="/editor"' in text and "拓扑编辑器" in text)
         check("页面 4Hz 轮询常量", "POLL_MS = 250" in text)
         check("页面含四态按钮", all(x in text for x in
                                    ("恢复运行", "待命", "暂停", "急停")))
