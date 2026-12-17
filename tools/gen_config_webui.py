@@ -219,6 +219,18 @@ FEATURES = [
 ]
 
 # ── 字段语义表：只写名称/说明/控件/范围，默认值不在这里 ─────────────────
+# 全局热键（MAP_HOTKEY_*）由 main._install_stop_hotkey 用 pynput 监听：
+# getattr(pynput.keyboard.Key, 配置值) 取不到就直接跳过绑定，既不报错也不生效。
+# pynput 的 Key 只有功能键/方向键等命名键（f1~f12、esc、enter、space…），
+# 字母/数字是 KeyCode 而不是 Key 属性，所以这里只放真正能被绑定的子集，
+# 避免面板给出一选就静默失效的键名。
+HOTKEY_OPTIONS = [
+    "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12",
+    "esc", "enter", "space", "tab", "backspace", "delete", "insert",
+    "home", "end", "left", "right", "up", "down", "ctrl", "alt", "shift",
+]
+
+
 def F(label, desc, **kw):
     return {"label": label, "desc": desc, **kw}
 
@@ -252,7 +264,8 @@ FIELDS = {
     # YOLO 类别（只读）
     "CLASS_PLAYER_NAME": F("玩家类名", "模型 names 中代表玩家的类名，优先于兜底 ID 使用。",
                            lock="类别映射与 best.pt 绑定，本轮约束禁止修改。"),
-    "CLASS_MONSTER_NAMES": F("怪物类名列表", "模型 names 中被视为怪物的类名集合。",
+    "CLASS_MONSTER_NAMES": F("怪物类名列表（遗留）", "旧版兜底类名集合；当前通配规则只看 PLAYER/OTHER/IGNORED/LADDER 类名，"
+                                                "其余框一律算怪物，本键不再参与 ID 解析。",
                              lock="类别映射与 best.pt 绑定，本轮约束禁止修改。"),
     "CLASS_LADDER_NAME": F("梯子类名", "梯子单独识别，用于巡逻换层，不会进入怪物列表。",
                            lock="类别映射与 best.pt 绑定，本轮约束禁止修改。"),
@@ -367,7 +380,8 @@ FIELDS = {
                       control="range", min=0, max=1, step=0.005, unit="秒"),
     "JITTER_DISTRIBUTION": F("抖动分布", "uniform=均匀分布；normal=正态分布（截断在 0~抖动上限）。",
                              control="select", options=["uniform", "normal"]),
-    "ATTACK_COOLDOWN_JITTER": F("攻击冷却抖动", "在攻击间隔之上额外随机 0~该值，只增加不减少。",
+    "ATTACK_COOLDOWN_JITTER": F("攻击冷却抖动（遗留）", "早期实现的额外冷却抖动；当前攻击间隔抖动改由 "
+                                                      "ATTACK_INTERVAL_JITTER_RATIO 控制，本键不再被读取。",
                                 min=0, max=2, step=0.01, unit="秒"),
     "JUMP_COOLDOWN_JITTER": F("跳跃冷却抖动", "在跳跃间隔之上额外随机 0~该值。",
                               min=0, max=2, step=0.01, unit="秒"),
@@ -559,8 +573,11 @@ FIELDS.update({
 
     # 输入后端
     "INPUT_DRIVER": U(
-        "输入驱动名", "auto=交给 keyboard_backend；也可填 key_driver.register_driver() 注册的自定义驱动名。",
-        "_SPEC 未登记；取值取决于运行时注册的驱动名，无法给出固定范围。",
+        "输入驱动名（未接线）",
+        "auto=交给 keyboard_backend；自定义驱动只能由自检/扩展通过 "
+        "key_driver.register_driver() 注册后用 GameController(driver=...) 注入。"
+        "生产主循环不读取本键，实际后端由 INPUT_BACKEND 决定。",
+        "_SPEC 未登记；当前代码未读取该常量，填任何值都不会改变生产按键路径。",
         control="text", allowEmpty=True),
 
     # 怪物血条 CV 检测（第三阶段）
@@ -745,7 +762,8 @@ FIELDS.update({
     "MINIMAP_CANVAS_DARK_LEVEL": S(
         "暗像素灰度阈值", "灰度低于该值的像素算「暗像素」，参与画布暗像素占比统计。",
         min=0, max=128, step=1),
-    "PLATFORM_LAYER_SOURCE": S("层基准来源", "auto=小地图可用就用、无效回退屏幕；screen=强制屏幕 Y；minimap=优先小地图。",
+    "PLATFORM_LAYER_SOURCE": S("层基准来源", "auto=小地图可用就用、失效自动回退屏幕；screen=强制屏幕 Y；"
+                                            "minimap=强制只用小地图，不可信时暂停等待（不回退屏幕带号）。",
                                control="select", options=["auto", "screen", "minimap"]),
     # 状态估计消费点（第一步）：默认全关，关闭时 band() 仍走 LayerResolver。
     "POSE_ESTIMATOR_ENABLED": F(
@@ -859,7 +877,7 @@ FIELDS.update({
     "MAP_TOPOLOGY_REF_SIZE": F(
         "拓扑参考分辨率", "拓扑 JSON 的坐标参考（窗口客户区宽, 高）；"
         "y_band 与 edge.x 的校验都按它，窗口不是 1366×768 时必须同步改。",
-        control="size", min=0, max=4096, step=1, unit="px"),
+        control="size", min=1, max=4096, step=1, unit="px"),
 
     # 卡死看门狗（第五阶段）
     "STUCK_WATCHDOG_ENABLED": S("卡死看门狗开关", "小地图黄点长时间无位移或爬梯连续失败时脱困/暂停。"),
@@ -1028,13 +1046,15 @@ FIELDS.update({
         "_SPEC 未登记；是拓扑名，取决于目录内容。",
         control="text", allowEmpty=True),
     "MAP_HOTKEY_RELOAD": U(
-        "重载拓扑热键", "热键：重载当前地图拓扑并重置寻路。",
-        "_SPEC 未登记；键名需在键盘后端键表内，由用户按习惯选择。",
-        control="key"),
+        "重载拓扑热键", "热键：重载当前地图拓扑并重置寻路。只能选 pynput 能绑定的命名键；"
+                     "字母/数字键不会被热键监听绑定。",
+        "_SPEC 未登记；热键由 main 的 pynput 监听解析，只支持 Key 命名键（f1~f12/方向键等），不含字母数字。",
+        control="select", options=list(HOTKEY_OPTIONS)),
     "MAP_HOTKEY_NEXT": U(
-        "下一张图热键", "热键：切换到拓扑目录里的下一张图。",
-        "_SPEC 未登记；键名需在键盘后端键表内，由用户按习惯选择。",
-        control="key"),
+        "下一张图热键", "热键：切换到拓扑目录里的下一张图。只能选 pynput 能绑定的命名键；"
+                     "字母/数字键不会被热键监听绑定。",
+        "_SPEC 未登记；热键由 main 的 pynput 监听解析，只支持 Key 命名键（f1~f12/方向键等），不含字母数字。",
+        control="select", options=list(HOTKEY_OPTIONS)),
 
     # 真机联调诊断（第七阶段）
     "DIAGNOSE_INTERVAL_SEC": S("诊断日志间隔", "--diagnose 日志刷新间隔。",
@@ -1308,8 +1328,12 @@ def scan_refs(config_names):
                 if node.module in (".config", "src.config", "config"):
                     for alias in node.names:
                         if alias.name in refs:
+                            # 多行 from .config import (...) 时，node.lineno 指向
+                            # "from" 那行，跳过去看不到具体键名；alias.lineno
+                            # 才是键名所在行（3.10+ 才有，老版本回退到语句行）。
                             refs[alias.name].append({
-                                "file": path.name, "line": node.lineno,
+                                "file": path.name,
+                                "line": getattr(alias, "lineno", node.lineno),
                                 "func": stack[-1] if stack else "", "kind": "import",
                             })
                 self.generic_visit(node)
@@ -1562,7 +1586,8 @@ def build_schema(stamp=False):
             "当前没有热重载入口：所有配置改动都需重启进程生效。",
             "不改 models/best.pt 与类别映射（CLASS_* 字段只读，不参与导出）。",
             "不动按键释放链路（controller.release_all / keyboard_backend atexit）。",
-            "控制后端 tools/webui_control_server.py 只监听 127.0.0.1，只暴露 start/stop/status。",
+            "控制后端 tools/webui_control_server.py 只监听 127.0.0.1，接口只有 "
+            "start/stop/command/status/telemetry/topology/maps/nav_state。",
         ],
     }
     return schema

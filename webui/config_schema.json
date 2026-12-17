@@ -1225,7 +1225,7 @@
         "note": "窗口在启动时查找，只有窗口丢失后才会重新查找。"
       },
       "refs": [
-        "main.py:81",
+        "main.py:84",
         "window_manager.py:12"
       ],
       "refCount": 2,
@@ -1261,7 +1261,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:47"
+        "detector.py:48"
       ],
       "refCount": 1,
       "line": 16
@@ -1296,7 +1296,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:47"
+        "detector.py:49"
       ],
       "refCount": 1,
       "line": 17
@@ -1331,7 +1331,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:47"
+        "detector.py:50"
       ],
       "refCount": 1,
       "line": 18
@@ -1366,7 +1366,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:47"
+        "detector.py:48"
       ],
       "refCount": 1,
       "line": 19
@@ -1401,7 +1401,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:47"
+        "detector.py:48"
       ],
       "refCount": 1,
       "line": 20
@@ -1436,7 +1436,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:47"
+        "detector.py:48"
       ],
       "refCount": 1,
       "line": 21
@@ -1474,7 +1474,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:47"
+        "detector.py:50"
       ],
       "refCount": 1,
       "line": 22
@@ -1513,7 +1513,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:47"
+        "detector.py:48"
       ],
       "refCount": 1,
       "line": 23
@@ -1555,7 +1555,7 @@
     },
     {
       "key": "CLASS_MONSTER_NAMES",
-      "label": "怪物类名列表",
+      "label": "怪物类名列表（遗留）",
       "type": "tuple",
       "default": [
         "Mushroom",
@@ -1577,7 +1577,7 @@
       "allowEmpty": false,
       "suggestions": null,
       "placeholder": "",
-      "desc": "模型 names 中被视为怪物的类名集合。",
+      "desc": "旧版兜底类名集合；当前通配规则只看 PLAYER/OTHER/IGNORED/LADDER 类名，其余框一律算怪物，本键不再参与 ID 解析。",
       "inline": "",
       "locked": true,
       "lockReason": "类别映射与 best.pt 绑定，本轮约束禁止修改。",
@@ -1699,7 +1699,7 @@
       },
       "refs": [
         "detector.py:274",
-        "utils.py:15"
+        "utils.py:16"
       ],
       "refCount": 2,
       "line": 42
@@ -2005,7 +2005,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "controller.py:27"
+        "controller.py:30"
       ],
       "refCount": 1,
       "line": 71
@@ -2122,7 +2122,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "controller.py:27"
+        "controller.py:31"
       ],
       "refCount": 1,
       "line": 72
@@ -2239,7 +2239,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "controller.py:27"
+        "controller.py:30"
       ],
       "refCount": 1,
       "line": 73
@@ -2356,7 +2356,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "controller.py:27"
+        "controller.py:30"
       ],
       "refCount": 1,
       "line": 74
@@ -2590,7 +2590,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "controller.py:27"
+        "controller.py:30"
       ],
       "refCount": 1,
       "line": 76
@@ -2707,7 +2707,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "controller.py:27"
+        "controller.py:30"
       ],
       "refCount": 1,
       "line": 77
@@ -3680,7 +3680,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "controller.py:27"
+        "controller.py:28"
       ],
       "refCount": 1,
       "line": 111
@@ -3717,7 +3717,7 @@
       "refs": [
         "combat_fsm.py:439",
         "combat_fsm.py:1127",
-        "controller.py:27"
+        "controller.py:28"
       ],
       "refCount": 3,
       "line": 112
@@ -3752,7 +3752,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "controller.py:27"
+        "controller.py:31"
       ],
       "refCount": 1,
       "line": 113
@@ -3787,7 +3787,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "utils.py:15"
+        "utils.py:17"
       ],
       "refCount": 1,
       "line": 114
@@ -3824,7 +3824,7 @@
       "refs": [
         "combat_fsm.py:1060",
         "combat_fsm.py:1090",
-        "utils.py:15"
+        "utils.py:17"
       ],
       "refCount": 3,
       "line": 115
@@ -3861,7 +3861,7 @@
       "refs": [
         "combat_fsm.py:1062",
         "combat_fsm.py:1091",
-        "utils.py:15"
+        "utils.py:17"
       ],
       "refCount": 3,
       "line": 116
@@ -3896,7 +3896,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "utils.py:15"
+        "utils.py:16"
       ],
       "refCount": 1,
       "line": 117
@@ -3936,7 +3936,7 @@
       "refs": [
         "combat_fsm.py:1041",
         "combat_fsm.py:1092",
-        "utils.py:15"
+        "utils.py:16"
       ],
       "refCount": 3,
       "line": 118
@@ -3971,7 +3971,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "controller.py:27"
+        "controller.py:28"
       ],
       "refCount": 1,
       "line": 119
@@ -4007,7 +4007,7 @@
       },
       "refs": [
         "combat_fsm.py:1542",
-        "controller.py:27",
+        "controller.py:29",
         "step_executor.py:148"
       ],
       "refCount": 3,
@@ -4043,7 +4043,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "controller.py:27"
+        "controller.py:29"
       ],
       "refCount": 1,
       "line": 121
@@ -4078,7 +4078,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "controller.py:27"
+        "controller.py:30"
       ],
       "refCount": 1,
       "line": 122
@@ -4230,7 +4230,7 @@
     },
     {
       "key": "ATTACK_COOLDOWN_JITTER",
-      "label": "攻击冷却抖动",
+      "label": "攻击冷却抖动（遗留）",
       "type": "float",
       "default": 0.1,
       "group": "拟人化（按键保持 / 攻击跳跃冷却抖动）",
@@ -4246,7 +4246,7 @@
       "allowEmpty": false,
       "suggestions": null,
       "placeholder": "",
-      "desc": "在攻击间隔之上额外随机 0~该值，只增加不减少。",
+      "desc": "早期实现的额外冷却抖动；当前攻击间隔抖动改由 ATTACK_INTERVAL_JITTER_RATIO 控制，本键不再被读取。",
       "inline": "攻击冷却在 ATTACK_DELAY 之上额外随机 0~该值",
       "locked": false,
       "lockReason": "",
@@ -5405,7 +5405,7 @@
     },
     {
       "key": "INPUT_DRIVER",
-      "label": "输入驱动名",
+      "label": "输入驱动名（未接线）",
       "type": "str",
       "default": "auto",
       "group": "输入后端（第二阶段 + main 的 Interception 后端）",
@@ -5421,7 +5421,7 @@
       "allowEmpty": true,
       "suggestions": null,
       "placeholder": "",
-      "desc": "auto=交给 keyboard_backend；也可填 key_driver.register_driver() 注册的自定义驱动名。",
+      "desc": "auto=交给 keyboard_backend；自定义驱动只能由自检/扩展通过 key_driver.register_driver() 注册后用 GameController(driver=...) 注入。生产主循环不读取本键，实际后端由 INPUT_BACKEND 决定。",
       "inline": "",
       "locked": false,
       "lockReason": "",
@@ -5429,7 +5429,7 @@
         "level": "unknown",
         "text": "范围未登记，改动前请先真机验证。"
       },
-      "rangeNote": "_SPEC 未登记；取值取决于运行时注册的驱动名，无法给出固定范围。",
+      "rangeNote": "_SPEC 未登记；当前代码未读取该常量，填任何值都不会改变生产按键路径。",
       "source": "table",
       "apply": {
         "mode": "unused",
@@ -7487,7 +7487,7 @@
       "allowEmpty": false,
       "suggestions": null,
       "placeholder": "",
-      "desc": "auto=小地图可用就用、无效回退屏幕；screen=强制屏幕 Y；minimap=优先小地图。",
+      "desc": "auto=小地图可用就用、失效自动回退屏幕；screen=强制屏幕 Y；minimap=强制只用小地图，不可信时暂停等待（不回退屏幕带号）。",
       "inline": "",
       "locked": false,
       "lockReason": "",
@@ -8677,7 +8677,7 @@
       "featureName": "平台拓扑",
       "control": "size",
       "options": null,
-      "min": 0,
+      "min": 1,
       "max": 4096,
       "step": 1,
       "unit": "px",
@@ -10780,7 +10780,7 @@
         "note": "通过 cfg.X 在调用时读取；当前没有热重载入口，改后仍需重启进程。"
       },
       "refs": [
-        "custom_config.py:181",
+        "custom_config.py:186",
         "main.py:2312",
         "preflight.py:553"
       ],
@@ -10915,64 +10915,8 @@
       "groupTitle": "外置配置与多图",
       "feature": "custom",
       "featureName": "外置配置与多图",
-      "control": "key",
+      "control": "select",
       "options": [
-        "esc",
-        "1",
-        "2",
-        "3",
-        "4",
-        "5",
-        "6",
-        "7",
-        "8",
-        "9",
-        "0",
-        "minus",
-        "equal",
-        "backspace",
-        "tab",
-        "q",
-        "w",
-        "e",
-        "r",
-        "t",
-        "y",
-        "u",
-        "i",
-        "o",
-        "p",
-        "leftbracket",
-        "rightbracket",
-        "enter",
-        "ctrl",
-        "a",
-        "s",
-        "d",
-        "f",
-        "g",
-        "h",
-        "j",
-        "k",
-        "l",
-        "semicolon",
-        "quote",
-        "backquote",
-        "shift",
-        "backslash",
-        "z",
-        "x",
-        "c",
-        "v",
-        "b",
-        "n",
-        "m",
-        "comma",
-        "period",
-        "slash",
-        "alt",
-        "space",
-        "capslock",
         "f1",
         "f2",
         "f3",
@@ -10985,16 +10929,22 @@
         "f10",
         "f11",
         "f12",
+        "esc",
+        "enter",
+        "space",
+        "tab",
+        "backspace",
+        "delete",
+        "insert",
         "home",
-        "up",
-        "pageup",
+        "end",
         "left",
         "right",
-        "end",
+        "up",
         "down",
-        "pagedown",
-        "insert",
-        "delete"
+        "ctrl",
+        "alt",
+        "shift"
       ],
       "min": null,
       "max": null,
@@ -11003,7 +10953,7 @@
       "allowEmpty": false,
       "suggestions": null,
       "placeholder": "",
-      "desc": "热键：重载当前地图拓扑并重置寻路。",
+      "desc": "热键：重载当前地图拓扑并重置寻路。只能选 pynput 能绑定的命名键；字母/数字键不会被热键监听绑定。",
       "inline": "热键：重载当前地图拓扑并重置寻路",
       "locked": false,
       "lockReason": "",
@@ -11011,7 +10961,7 @@
         "level": "unknown",
         "text": "范围未登记，改动前请先真机验证。"
       },
-      "rangeNote": "_SPEC 未登记；键名需在键盘后端键表内，由用户按习惯选择。",
+      "rangeNote": "_SPEC 未登记；热键由 main 的 pynput 监听解析，只支持 Key 命名键（f1~f12/方向键等），不含字母数字。",
       "source": "table",
       "apply": {
         "mode": "hot",
@@ -11032,64 +10982,8 @@
       "groupTitle": "外置配置与多图",
       "feature": "custom",
       "featureName": "外置配置与多图",
-      "control": "key",
+      "control": "select",
       "options": [
-        "esc",
-        "1",
-        "2",
-        "3",
-        "4",
-        "5",
-        "6",
-        "7",
-        "8",
-        "9",
-        "0",
-        "minus",
-        "equal",
-        "backspace",
-        "tab",
-        "q",
-        "w",
-        "e",
-        "r",
-        "t",
-        "y",
-        "u",
-        "i",
-        "o",
-        "p",
-        "leftbracket",
-        "rightbracket",
-        "enter",
-        "ctrl",
-        "a",
-        "s",
-        "d",
-        "f",
-        "g",
-        "h",
-        "j",
-        "k",
-        "l",
-        "semicolon",
-        "quote",
-        "backquote",
-        "shift",
-        "backslash",
-        "z",
-        "x",
-        "c",
-        "v",
-        "b",
-        "n",
-        "m",
-        "comma",
-        "period",
-        "slash",
-        "alt",
-        "space",
-        "capslock",
         "f1",
         "f2",
         "f3",
@@ -11102,16 +10996,22 @@
         "f10",
         "f11",
         "f12",
+        "esc",
+        "enter",
+        "space",
+        "tab",
+        "backspace",
+        "delete",
+        "insert",
         "home",
-        "up",
-        "pageup",
+        "end",
         "left",
         "right",
-        "end",
+        "up",
         "down",
-        "pagedown",
-        "insert",
-        "delete"
+        "ctrl",
+        "alt",
+        "shift"
       ],
       "min": null,
       "max": null,
@@ -11120,7 +11020,7 @@
       "allowEmpty": false,
       "suggestions": null,
       "placeholder": "",
-      "desc": "热键：切换到拓扑目录里的下一张图。",
+      "desc": "热键：切换到拓扑目录里的下一张图。只能选 pynput 能绑定的命名键；字母/数字键不会被热键监听绑定。",
       "inline": "热键：切换到拓扑目录里的下一张图",
       "locked": false,
       "lockReason": "",
@@ -11128,7 +11028,7 @@
         "level": "unknown",
         "text": "范围未登记，改动前请先真机验证。"
       },
-      "rangeNote": "_SPEC 未登记；键名需在键盘后端键表内，由用户按习惯选择。",
+      "rangeNote": "_SPEC 未登记；热键由 main 的 pynput 监听解析，只支持 Key 命名键（f1~f12/方向键等），不含字母数字。",
       "source": "table",
       "apply": {
         "mode": "hot",
@@ -11555,8 +11455,8 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:47",
-        "main.py:81"
+        "detector.py:49",
+        "main.py:83"
       ],
       "refCount": 2,
       "line": 473
@@ -11594,8 +11494,8 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:47",
-        "main.py:81"
+        "detector.py:50",
+        "main.py:83"
       ],
       "refCount": 2,
       "line": 474
@@ -11630,7 +11530,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:47"
+        "detector.py:49"
       ],
       "refCount": 1,
       "line": 475
@@ -11665,7 +11565,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "detector.py:47"
+        "detector.py:50"
       ],
       "refCount": 1,
       "line": 476
@@ -11992,7 +11892,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "main.py:81"
+        "main.py:82"
       ],
       "refCount": 1,
       "line": 490
@@ -12027,7 +11927,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "main.py:81"
+        "main.py:83"
       ],
       "refCount": 1,
       "line": 491
@@ -12062,7 +11962,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "controller.py:27"
+        "controller.py:28"
       ],
       "refCount": 1,
       "line": 492
@@ -12097,7 +11997,7 @@
         "note": "预览窗在启动时创建，改后需重启。"
       },
       "refs": [
-        "main.py:81"
+        "main.py:84"
       ],
       "refCount": 1,
       "line": 493
@@ -12132,7 +12032,7 @@
         "note": "日志句柄在启动时创建，改后需重启。"
       },
       "refs": [
-        "main.py:81"
+        "main.py:82"
       ],
       "refCount": 1,
       "line": 494
@@ -12173,7 +12073,7 @@
         "note": "日志级别在启动时设置一次，改后需重启。"
       },
       "refs": [
-        "main.py:81"
+        "main.py:82"
       ],
       "refCount": 1,
       "line": 495
@@ -12371,7 +12271,7 @@
       },
       "refs": [
         "hp_bar_detector.py:39",
-        "ui_detector.py:7"
+        "ui_detector.py:8"
       ],
       "refCount": 2,
       "line": 504
@@ -12414,7 +12314,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "ui_detector.py:7"
+        "ui_detector.py:8"
       ],
       "refCount": 1,
       "line": 505
@@ -12455,7 +12355,7 @@
         "hp_bar_detector.py:39",
         "minimap_tracker.py:407",
         "minimap_tracker.py:407",
-        "ui_detector.py:7"
+        "ui_detector.py:8"
       ],
       "refCount": 4,
       "line": 506
@@ -12493,8 +12393,8 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "controller.py:27",
-        "ui_detector.py:7"
+        "controller.py:29",
+        "ui_detector.py:8"
       ],
       "refCount": 2,
       "line": 507
@@ -12529,8 +12429,8 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "controller.py:27",
-        "ui_detector.py:7"
+        "controller.py:31",
+        "ui_detector.py:8"
       ],
       "refCount": 2,
       "line": 508
@@ -12565,7 +12465,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "controller.py:27"
+        "controller.py:29"
       ],
       "refCount": 1,
       "line": 509
@@ -12600,7 +12500,7 @@
         "note": "代码在模块导入时绑定该常量，修改后需重启进程。"
       },
       "refs": [
-        "controller.py:27"
+        "controller.py:31"
       ],
       "refCount": 1,
       "line": 510
@@ -13661,6 +13561,6 @@
     "当前没有热重载入口：所有配置改动都需重启进程生效。",
     "不改 models/best.pt 与类别映射（CLASS_* 字段只读，不参与导出）。",
     "不动按键释放链路（controller.release_all / keyboard_backend atexit）。",
-    "控制后端 tools/webui_control_server.py 只监听 127.0.0.1，只暴露 start/stop/status。"
+    "控制后端 tools/webui_control_server.py 只监听 127.0.0.1，接口只有 start/stop/command/status/telemetry/topology/maps/nav_state。"
   ]
 }
